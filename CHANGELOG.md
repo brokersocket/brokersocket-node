@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 (7 Dec 2026)
+
+- Added MetaTrader 5 / MT5 search keywords and updated package metadata and support contact. No code or API changes from `0.1.1`.
+
 ## 0.1.1 (7 Dec 2026)
 
 - Re-published through GitHub Actions trusted publishing with npm provenance attestation. No code or API changes from `0.1.0`.

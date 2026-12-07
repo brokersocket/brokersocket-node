@@ -1,14 +1,22 @@
 {
   "name": "brokersocket",
-  "version": "0.1.1",
-  "description": "TypeScript client for the Brokersocket API: REST access to MetaTrader 5 accounts hosted by Brokersocket.",
+  "version": "0.1.2",
+  "description": "Official TypeScript and Node.js SDK for the Brokersocket MetaTrader 5 (MT5) REST API: zero-dependency client for hosted MT5 accounts.",
   "keywords": [
     "brokersocket",
+    "metatrader5",
+    "mt5",
+    "metatrader",
+    "mt5-api",
     "trading",
     "trading-api",
     "forex",
     "algotrading",
-    "typescript"
+    "algorithmic-trading",
+    "rest-api",
+    "sdk",
+    "typescript",
+    "nodejs"
   ],
   "homepage": "https://brokersocket.com",
   "bugs": {

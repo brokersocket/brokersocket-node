@@ -268,7 +268,7 @@ Versions follow [semver](https://semver.org) and stay below 1.0 for now, so a mi
 
 ## Support
 
-Report SDK bugs in [this repository's issues](https://github.com/brokersocket/brokersocket-node/issues). For your account, billing or a trade, write to hello@brokersocket.com. Security issues: see [SECURITY.md](SECURITY.md).
+Report SDK bugs in [this repository's issues](https://github.com/brokersocket/brokersocket-node/issues). For your account, billing or a trade, write to support@brokersocket.com. Security issues: see [SECURITY.md](SECURITY.md).
 
 ## Licence
 
