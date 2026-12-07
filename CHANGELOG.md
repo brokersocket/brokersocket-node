@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 (7 Dec 2026)
+
+- Re-published through GitHub Actions trusted publishing with npm provenance attestation. No code or API changes from `0.1.0`.
+
 ## 0.1.0 (7 Dec 2026)
 
 The first release. Versions stay 0.x for now, so a minor release may still change the API.
