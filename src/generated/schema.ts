@@ -5,7 +5,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -28,7 +28,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -55,7 +55,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -78,7 +78,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -105,7 +105,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -128,7 +128,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -151,7 +151,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -174,7 +174,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -197,7 +197,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -220,7 +220,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -243,7 +243,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -266,7 +266,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -289,7 +289,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -312,7 +312,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -335,7 +335,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -358,7 +358,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -381,7 +381,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -1454,7 +1454,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -1519,7 +1519,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -1596,7 +1596,7 @@ export interface operations {
                 "Idempotency-Key"?: string;
             };
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -1726,7 +1726,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -1827,7 +1827,7 @@ export interface operations {
                 "Idempotency-Key"?: string;
             };
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
                 /**
                  * @description The pending order's ticket.
@@ -1957,7 +1957,7 @@ export interface operations {
                 "Idempotency-Key"?: string;
             };
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
                 /**
                  * @description The pending order's ticket.
@@ -2103,7 +2103,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -2180,7 +2180,7 @@ export interface operations {
                 "Idempotency-Key"?: string;
             };
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -2298,7 +2298,7 @@ export interface operations {
                 "Idempotency-Key"?: string;
             };
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
                 /**
                  * @description The position's ticket.
@@ -2438,7 +2438,7 @@ export interface operations {
                 "Idempotency-Key"?: string;
             };
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
                 /**
                  * @description The position's ticket.
@@ -2579,7 +2579,7 @@ export interface operations {
                 "Idempotency-Key"?: string;
             };
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
                 /**
                  * @description The position's ticket.
@@ -2710,7 +2710,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
                 /**
                  * @description The request's id (`req_...`), from the trade call's answer.
@@ -2783,7 +2783,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -2854,7 +2854,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
                 /**
                  * @description The symbol exactly as the broker names it, such as `EURUSD`.
@@ -2932,7 +2932,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
                 /**
                  * @description The symbol exactly as the broker names it, such as `EURUSD`.
@@ -3033,7 +3033,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
                 /**
                  * @description The symbol exactly as the broker names it, such as `EURUSD`.
@@ -3140,7 +3140,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -3234,7 +3234,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -3317,7 +3317,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -3382,7 +3382,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
@@ -3466,7 +3466,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The account's id, `acc_` and 26 characters, as the dashboard shows it. */
+                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
                 account: string;
             };
             cookie?: never;
