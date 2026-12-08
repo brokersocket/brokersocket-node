@@ -64,7 +64,7 @@ export interface paths {
         put?: never;
         /**
          * Check an order
-         * @description MT5's `OrderCheck`: whether the order would pass, and the margin it would take. Nothing is sent to the trade server. Takes the same body as Place an order.
+         * @description MT5's `OrderCheck`: whether the order would pass, and the margin it would take. Nothing is sent to the trade server. Takes the same body as Place an order. MT5 accounts only: MT4 accounts answer 422 `not_supported_on_mt4`.
          */
         post: operations["check_order"];
         delete?: never;
@@ -95,7 +95,7 @@ export interface paths {
         head?: never;
         /**
          * Modify a pending order
-         * @description Changes a pending order's price, stops and expiry (`TRADE_ACTION_MODIFY`). Every level is given: MT5 replaces them all.
+         * @description Changes a pending order's price, stops and expiry (`TRADE_ACTION_MODIFY`). Every level is given: the terminal replaces them all.
          */
         patch: operations["modify_order"];
         trace?: never;
@@ -227,7 +227,7 @@ export interface paths {
         };
         /**
          * Look up a request
-         * @description A trade request as it stands now: the request as recorded for the terminal, its state, and MT5's answer. A request is kept for 7 days after its outcome is known; one whose outcome is not known (`pending`, `unknown`) is kept until it is.
+         * @description A trade request as it stands now: the request as recorded for the terminal, its state, and the terminal's answer. A request is kept for 7 days after its outcome is known; one whose outcome is not known (`pending`, `unknown`) is kept until it is.
          */
         get: operations["request"];
         put?: never;
@@ -319,7 +319,7 @@ export interface paths {
         };
         /**
          * Get a symbol's bars
-         * @description Price bars (candles) of the symbol from the terminal's history (MT5's `CopyRates`), oldest first. `from` and `to` are broker server time, seconds since 1970, up to MT5's latest datetime (32535215999, 31 December 3000 23:59:59); a later one is 422 `invalid_request`. A symbol or bar size the terminal has not loaded yet answers 503 `history_syncing` while it downloads from the broker: ask again after `Retry-After`. A symbol the terminal cannot add to Market Watch answers 503 `symbol_unavailable`, and a range starting before the oldest bar the terminal keeps answers 422 `history_limit` with what it keeps in the message.
+         * @description Price bars (candles) of the symbol from the terminal's history (MT5's `CopyRates`), oldest first. `from` and `to` are broker server time, seconds since 1970, up to MetaTrader's latest datetime (32535215999, 31 December 3000 23:59:59); a later one is 422 `invalid_request`. A symbol or bar size the terminal has not loaded yet answers 503 `history_syncing` while it downloads from the broker: ask again after `Retry-After`. A symbol the terminal cannot add to Market Watch answers 503 `symbol_unavailable`, and a range starting before the oldest bar the terminal keeps answers 422 `history_limit` with what it keeps in the message.
          */
         get: operations["bars"];
         put?: never;
@@ -342,7 +342,7 @@ export interface paths {
         };
         /**
          * List deals
-         * @description The account's deals in a time range (MT5's `HistorySelect`), read fresh from its terminal.
+         * @description The account's deals in a time range (MT5's `HistorySelect`), read fresh from its terminal. On MT4 accounts, a closing (`out` or `out_by`) deal's `ticket` and `order` are MT4's ticket + 4294967296; an opening (`in`) deal keeps MT4's own ticket, and `position` is the root ticket of the position's chain.
          */
         get: operations["history_deals"];
         put?: never;
@@ -365,7 +365,7 @@ export interface paths {
         };
         /**
          * List past orders
-         * @description The account's orders no longer pending in a time range (MT5's `HistorySelect`), with their final state, read fresh from its terminal.
+         * @description The account's orders no longer pending in a time range (MT5's `HistorySelect`), with their final state, read fresh from its terminal. On MT4 accounts, each order is an MT4 ticket as MT4 keeps it: a closing deal's `order` (its ticket + 4294967296) has no order here.
          */
         get: operations["history_orders"];
         put?: never;
@@ -420,11 +420,16 @@ export interface components {
             id: string;
             /**
              * Format: int64
-             * @description The MT5 login.
+             * @description The broker account login (MT5 or MT4).
              */
             login: number;
             /** @description The broker's trade server. */
             server: string;
+            /**
+             * @description The terminal the account runs in: `mt5` or `mt4`. Some trade shapes are MT5 only: see each
+             *     operation's `x-platforms`.
+             */
+            platform: components["schemas"]["Platform"];
             /**
              * @description What the engine knows of the account's terminal: `starting`, `connected`, `disconnected`,
              *     `unreachable` (the broker's server can't be reached; it keeps trying), `stopped`, or a status
@@ -435,7 +440,7 @@ export interface components {
             /** @description Whether the terminal reports a connection to the trade server. */
             connected: boolean;
             /**
-             * @description Whether MT5 lets this terminal trade: the terminal, the account and automated trading all allow
+             * @description Whether the terminal allows trading: the terminal, the account and automated trading all allow
              *     it. False for an investor (read-only) login.
              */
             trade_allowed?: boolean | null;
@@ -496,7 +501,7 @@ export interface components {
             tick_volume: number;
             /**
              * Format: int64
-             * @description The bar's spread, in points, as MT5 records it.
+             * @description The bar's spread, in points, as the terminal records it.
              */
             spread: number;
             /**
@@ -615,7 +620,7 @@ export interface components {
              *     instant or request execution. 0 if left out.
              */
             deviation?: number | null;
-            /** @description Up to 31 characters, kept by MT5 on each closing deal. */
+            /** @description Up to 31 characters, kept on each closing deal. */
             comment?: string | null;
             /**
              * @description How the closing deals may fill. Left out, each takes the first mode its symbol allows (FOK,
@@ -638,8 +643,11 @@ export interface components {
              * @description Lots to close: the position's whole volume, or part of it.
              */
             volume: number;
-            /** @description How the closing deal may fill. Required: each symbol allows its own modes (its `filling_modes`). */
-            type_filling: components["schemas"]["Filling"];
+            /**
+             * @description How the closing deal may fill. Required on MT5: each symbol allows its own modes (its
+             *     `filling_modes`). Optional and ignored on MT4, which has no filling mode in a trade request.
+             */
+            type_filling?: components["schemas"]["Filling"] | null;
             /**
              * Format: double
              * @description Sent as given (0 if left out): brokers with instant or request execution need it, those with
@@ -648,15 +656,17 @@ export interface components {
             price?: number | null;
             /**
              * Format: int64
-             * @description The largest difference from `price` MT5 accepts, in points, for instant or request execution.
+             * @description The largest difference from `price` the trade server accepts, in points, for instant or request
+             *     execution.
              */
             deviation?: number | null;
             /**
              * Format: int64
-             * @description Your own number, kept by MT5 on the closing deal.
+             * @description Your own number, kept on the closing deal. On MT4 accounts it is at most 2147483647,
+             *     and 2000000000 to 2147483647 is reserved for Brokersocket's hooks.
              */
             magic?: number | null;
-            /** @description Up to 31 characters, kept by MT5 on the closing deal. */
+            /** @description Up to 31 characters, kept on the closing deal. */
             comment?: string | null;
         };
         /** @description A position nothing reached the broker for, and why. */
@@ -740,7 +750,7 @@ export interface components {
         };
         /**
          * @description Engaging the kill switch may carry the deviation (in points) for its closing deals, which brokers
-         *     with instant or request execution need; MT5's empty value, 0, otherwise.
+         *     with instant or request execution need; the empty value, 0, otherwise.
          */
         EngageKillSwitch: {
             /**
@@ -858,8 +868,8 @@ export interface components {
             deviation?: number | null;
         };
         /**
-         * @description A pending order's new levels. `price`, `sl`, `tp` and `type_time` are all required, as MT5 replaces
-         *     every level: give the ones you keep as they are.
+         * @description A pending order's new levels. `price`, `sl`, `tp` and `type_time` are all required, as the terminal
+         *     replaces every level: give the ones you keep as they are.
          */
         ModifyOrder: {
             /**
@@ -877,7 +887,7 @@ export interface components {
              * @description Take profit price; 0 removes it.
              */
             tp: number;
-            /** @description How long the order lasts. */
+            /** @description How long the order lasts. `day` and `specified_day` are MT5 only. */
             type_time: components["schemas"]["TypeTime"];
             /**
              * Format: double
@@ -925,24 +935,27 @@ export interface components {
             position: number;
         };
         /**
-         * @description A market or pending order. Fields left out are sent as MT5's empty values (0, "", `gtc`); there is
-         *     no other default. Fields not listed here are refused.
+         * @description A market or pending order. Fields left out are sent as the trade request's empty values (0, "",
+         *     `gtc`); there is no other default. Fields not listed here are refused.
          */
         PlaceOrder: {
             /** @description The symbol exactly as the broker names it, such as `EURUSD`. */
             symbol: string;
             /**
              * @description What to send. `buy` and `sell` fill now; the others wait at `price`. `close_by` is refused here:
-             *     use Close by.
+             *     use Close by. `buy_stop_limit` and `sell_stop_limit` are MT5 only.
              */
             type: components["schemas"]["OrderType"];
             /**
              * Format: double
-             * @description Lots. MT5 rejects a volume outside the symbol's minimum, maximum and step.
+             * @description Lots. The trade server rejects a volume outside the symbol's minimum, maximum and step.
              */
             volume: number;
-            /** @description How the order may fill. Required: each symbol allows its own modes (its `filling_modes`). */
-            type_filling: components["schemas"]["Filling"];
+            /**
+             * @description How the order may fill. Required on MT5: each symbol allows its own modes (its
+             *     `filling_modes`). Optional and ignored on MT4, which has no filling mode in a trade request.
+             */
+            type_filling?: components["schemas"]["Filling"] | null;
             /**
              * Format: double
              * @description Required for pending orders: the price the order waits for. For a market order it is sent as
@@ -952,8 +965,8 @@ export interface components {
             price?: number | null;
             /**
              * Format: double
-             * @description Required for `buy_stop_limit` and `sell_stop_limit`: the price of the limit order placed once
-             *     `price` is reached.
+             * @description Required for `buy_stop_limit` and `sell_stop_limit` (MT5 only): the price of the limit order
+             *     placed once `price` is reached.
              */
             stoplimit?: number | null;
             /**
@@ -968,10 +981,11 @@ export interface components {
             tp?: number | null;
             /**
              * Format: int64
-             * @description The largest difference from `price` MT5 accepts, in points, for instant or request execution.
+             * @description The largest difference from `price` the trade server accepts, in points, for instant or request
+             *     execution.
              */
             deviation?: number | null;
-            /** @description How long a pending order lasts. `gtc` if left out. */
+            /** @description How long a pending order lasts. `gtc` if left out. `day` and `specified_day` are MT5 only. */
             type_time?: components["schemas"]["TypeTime"] | null;
             /**
              * Format: int64
@@ -981,15 +995,22 @@ export interface components {
             expiration?: number | null;
             /**
              * Format: int64
-             * @description Your own number for the order, kept by MT5 on the order, its deals and its position.
+             * @description Your own number for the order, kept on the order, its deals and its position. On MT4
+             *     accounts it is at most 2147483647, and 2000000000 to 2147483647 is reserved for Brokersocket's
+             *     hooks.
              */
             magic?: number | null;
-            /** @description Up to 31 characters, kept by MT5 on the order. Brokers may replace it. */
+            /** @description Up to 31 characters, kept on the order. Brokers may replace it. */
             comment?: string | null;
         };
         /**
-         * @description A position's stop loss and take profit. Both are required, as MT5 sets both: give the one you keep
-         *     as it is.
+         * @description The terminal the account runs in: `mt5` or `mt4`.
+         * @enum {string}
+         */
+        Platform: "mt5" | "mt4" | (string & {});
+        /**
+         * @description A position's stop loss and take profit. Both are required, as the terminal sets both: give the one
+         *     you keep as it is.
          */
         PositionLevels: {
             /**
@@ -1069,7 +1090,7 @@ export interface components {
         };
         RequestResult: components["schemas"]["TradeResult"] | components["schemas"]["ErrorBody"] | components["schemas"]["HandSettlement"];
         /**
-         * @description A trade request's state. MT5 answered: `completed` (`TRADE_RETCODE_DONE`, 10009), `placed`
+         * @description A trade request's state. The terminal answered: `completed` (`TRADE_RETCODE_DONE`, 10009), `placed`
          *     (`TRADE_RETCODE_PLACED`, 10008), `partial` (`TRADE_RETCODE_DONE_PARTIAL`, 10010) or `rejected`
          *     (any other retcode, from the trade server or from the terminal refusing to send it). No answer
          *     yet: `pending` (sent, never sent again) or `unknown` (no answer within 130 seconds: it may have
@@ -1079,7 +1100,7 @@ export interface components {
          * @enum {string}
          */
         RequestState: "completed" | "placed" | "partial" | "rejected" | "pending" | "unknown" | "not_sent" | "not_executed" | "executed" | (string & {});
-        /** @description A trade request: the request as recorded for the terminal (`sent`), its state, and MT5's answer. */
+        /** @description A trade request: the request as recorded for the terminal (`sent`), its state, and the terminal's answer. */
         RequestView: {
             /** @description The request's id (`req_...`): look it up with `GET /requests/{request}`. */
             request: string;
@@ -1094,7 +1115,7 @@ export interface components {
         };
         /**
          * @description Who settled an `unknown` request: `evidence` (the terminal's own records prove it never passed
-         *     the request to MT5) or `operator` (the account's owner or an admin, after checking the broker:
+         *     the request to the trade server) or `operator` (the account's owner or an admin, after checking the broker:
          *     their finding, which can be wrong; `result` says who and why).
          * @enum {string}
          */
@@ -1216,10 +1237,22 @@ export interface components {
              * @description MT5's flags, as `expirations` spells them out.
              */
             expiration_mode: number;
+            /** @description Whether MT4 allows trading it, false on a quote-only symbol. MT4 accounts only. */
+            trade_allowed?: boolean | null;
+            /**
+             * Format: double
+             * @description MT4's `MODE_SWAPLONG`: the swap charged on a long position. MT4 accounts only.
+             */
+            swap_long?: number | null;
+            /**
+             * Format: double
+             * @description MT4's `MODE_SWAPSHORT`: the swap charged on a short position. MT4 accounts only.
+             */
+            swap_short?: number | null;
             currency_base: string;
             currency_profit: string;
             currency_margin: string;
-            /** @description The `type_filling` modes MT5's `SYMBOL_FILLING_MODE` flags allow. `return` has no flag: whether it is accepted depends on the symbol's execution and the broker. */
+            /** @description The `type_filling` modes MT5's `SYMBOL_FILLING_MODE` flags allow. `return` has no flag: whether it is accepted depends on the symbol's execution and the broker. Empty (`[]`) on MT4, which has no filling modes. */
             filling_modes: ("fok" | "ioc" | "boc" | (string & {}))[];
             /**
              * @description MT5's `SYMBOL_TRADE_EXEMODE`. Instant and request execution need `price` (and use `deviation`).
@@ -1273,14 +1306,14 @@ export interface components {
          */
         TradeConflict: components["schemas"]["SymbolBusy"] | components["schemas"]["RequestView"];
         /**
-         * @description A trade call answered 422: either a refusal (nothing was sent or recorded), or a stored request MT5
-         *     rejected (`trade_rejected`).
+         * @description A trade call answered 422: either a refusal (nothing was sent or recorded), or a stored request the
+         *     trade server or the terminal rejected (`trade_rejected`).
          */
         TradeRejected: components["schemas"]["ErrorBody"] | components["schemas"]["RequestView"];
         /**
-         * @description MT5's `MqlTradeRequest`, field for field, exactly as recorded to send to the terminal: the
-         *     request's `state` and `result` say whether it reached MT5. Fields the call does not use carry MT5's
-         *     empty values (0, "", `fok`, `gtc`).
+         * @description MT5's `MqlTradeRequest`, field for field, exactly as recorded to send to the terminal (MT4 accounts
+         *     too): the request's `state` and `result` say whether it reached the trade server. Fields the call
+         *     does not use carry the request's empty values (0, "", `fok`, `gtc`).
          */
         TradeRequest: {
             /** @description What the request does. */
@@ -1316,7 +1349,7 @@ export interface components {
             tp: number;
             /**
              * Format: int64
-             * @description The largest difference from `price` MT5 accepts, in points.
+             * @description The largest difference from `price` the trade server accepts, in points.
              */
             deviation: number;
             /** @description How the order may fill. */
@@ -1325,7 +1358,7 @@ export interface components {
             type_time: components["schemas"]["TypeTimeOpen"];
             /**
              * Format: int64
-             * @description Broker server time, seconds since 1970, as MT5 takes it.
+             * @description Broker server time, seconds since 1970, as the terminal takes it.
              */
             expiration: number;
             /**
@@ -1345,13 +1378,16 @@ export interface components {
             position_by: number;
             /**
              * Format: int64
-             * @description Your own number, kept by MT5 on the order, its deals and its position.
+             * @description Your own number, kept on the order, its deals and its position.
              */
             magic: number;
-            /** @description Up to 31 characters, kept by MT5 on the order. */
+            /** @description Up to 31 characters, kept on the order. */
             comment: string;
         };
-        /** @description MT5's `MqlTradeResult`, as the trade server (or the terminal, refusing to send) answered. */
+        /**
+         * @description MT5's `MqlTradeResult`, as the trade server (or the terminal, refusing to send) answered. MT4 accounts
+         *     answer in the same shape, with MT4's own error in `mt4_error`.
+         */
         TradeResult: {
             /**
              * Format: int64
@@ -1405,6 +1441,21 @@ export interface components {
              * @description The external trading system's code, if the broker routes to one.
              */
             retcode_external: number;
+            /**
+             * Format: int64
+             * @description MT4 accounts only: MT4's own error (`GetLastError()`), 0 on success. `retcode` is the MT5 code
+             *     it maps to, which is what MT5 accounts answer with.
+             */
+            mt4_error?: number | null;
+            /** @description MT4 accounts only: a readable text for `mt4_error`. */
+            mt4_error_text?: string | null;
+            /**
+             * Format: int64
+             * @description MT4 accounts only: after a partial close, the ticket of the position's remaining volume: MT4
+             *     gives the remainder a new ticket, so use this one for the position from now on. 0 when nothing
+             *     remains.
+             */
+            remainder_ticket?: number | null;
         };
         /**
          * @description A trade call answered 503: either a refusal (the request was not recorded), or a stored request the
@@ -1605,18 +1656,18 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "sl": 1.079,
                  *       "symbol": "EURUSD",
                  *       "type": "buy",
+                 *       "volume": 0.1,
                  *       "type_filling": "ioc",
-                 *       "volume": 0.1
+                 *       "sl": 1.079
                  *     }
                  */
                 "application/json": components["schemas"]["PlaceOrder"];
             };
         };
         responses: {
-            /** @description MT5 accepted the request: `completed`, `placed` or `partial`, as the retcode says. Or, for the same `Idempotency-Key` sent again, a request settled as `executed`. A rejection answers 422 `trade_rejected`. */
+            /** @description The trade server accepted the request: `completed`, `placed` or `partial`, as the retcode says. Or, for the same `Idempotency-Key` sent again, a request settled as `executed`. A rejection answers 422 `trade_rejected`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1657,7 +1708,7 @@ export interface operations {
             };
             /**
              * @description - `symbol_busy`: An earlier request on the same symbol that this one would conflict with has no outcome yet (`blocking` lists them). Nothing was sent (`not_sent`). One still waiting for the trade server clears within seconds: retry after `Retry-After`. An `unknown` one blocks until its outcome is known: look it up instead of retrying.
-             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed: by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
+             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
              */
             409: {
                 headers: {
@@ -1671,8 +1722,9 @@ export interface operations {
             };
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
-             *     - `magic_reserved`: `magic` is in the range Brokersocket keeps for its TradingView hooks' orders (2^52 to 2^53 - 1). Nothing was sent.
-             *     - `trade_rejected`: MT5 rejected the request: `result.retcode` says why. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `not_supported_on_mt4`: The account is MT4 and the request uses something MT4 cannot do: an order check, a stop-limit order or price, or an expiry at the day's end.
+             *     - `magic_reserved`: `magic` is in a range Brokersocket keeps for its own orders: 2^52 to 2^53 - 1 on MT5, and 2000000000 to 2147483647 on MT4. Nothing was sent.
+             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, and on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -1735,11 +1787,11 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "sl": 1.079,
                  *       "symbol": "EURUSD",
                  *       "type": "buy",
+                 *       "volume": 0.1,
                  *       "type_filling": "ioc",
-                 *       "volume": 0.1
+                 *       "sl": 1.079
                  *     }
                  */
                 "application/json": components["schemas"]["PlaceOrder"];
@@ -1776,7 +1828,10 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. */
+            /**
+             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
+             *     - `not_supported_on_mt4`: The account is MT4 and the request uses something MT4 cannot do: an order check, a stop-limit order or price, or an expiry at the day's end.
+             */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1788,7 +1843,7 @@ export interface operations {
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
              *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
-             *     - `bad_command`: The terminal refused the command, for example a negative `expiration`, or a history range MT5 can't select.
+             *     - `bad_command`: The terminal refused the command, for example a negative `expiration`, or a history range the terminal can't select.
              *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
@@ -1839,7 +1894,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description MT5 accepted the request: `completed`, `placed` or `partial`, as the retcode says. Or, for the same `Idempotency-Key` sent again, a request settled as `executed`. A rejection answers 422 `trade_rejected`. */
+            /** @description The trade server accepted the request: `completed`, `placed` or `partial`, as the retcode says. Or, for the same `Idempotency-Key` sent again, a request settled as `executed`. A rejection answers 422 `trade_rejected`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1890,7 +1945,7 @@ export interface operations {
             };
             /**
              * @description - `symbol_busy`: An earlier request on the same symbol that this one would conflict with has no outcome yet (`blocking` lists them). Nothing was sent (`not_sent`). One still waiting for the trade server clears within seconds: retry after `Retry-After`. An `unknown` one blocks until its outcome is known: look it up instead of retrying.
-             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed: by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
+             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
              */
             409: {
                 headers: {
@@ -1904,7 +1959,7 @@ export interface operations {
             };
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
-             *     - `trade_rejected`: MT5 rejected the request: `result.retcode` says why. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, and on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -1981,7 +2036,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description MT5 accepted the request: `completed`, `placed` or `partial`, as the retcode says. Or, for the same `Idempotency-Key` sent again, a request settled as `executed`. A rejection answers 422 `trade_rejected`. */
+            /** @description The trade server accepted the request: `completed`, `placed` or `partial`, as the retcode says. Or, for the same `Idempotency-Key` sent again, a request settled as `executed`. A rejection answers 422 `trade_rejected`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2032,7 +2087,7 @@ export interface operations {
             };
             /**
              * @description - `symbol_busy`: An earlier request on the same symbol that this one would conflict with has no outcome yet (`blocking` lists them). Nothing was sent (`not_sent`). One still waiting for the trade server clears within seconds: retry after `Retry-After`. An `unknown` one blocks until its outcome is known: look it up instead of retrying.
-             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed: by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
+             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
              */
             409: {
                 headers: {
@@ -2046,7 +2101,8 @@ export interface operations {
             };
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
-             *     - `trade_rejected`: MT5 rejected the request: `result.retcode` says why. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `not_supported_on_mt4`: The account is MT4 and the request uses something MT4 cannot do: an order check, a stop-limit order or price, or an expiry at the day's end.
+             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, and on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -2189,16 +2245,16 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "deviation": 20,
+                 *       "symbol": "EURUSD",
                  *       "side": "buy",
-                 *       "symbol": "EURUSD"
+                 *       "deviation": 20
                  *     }
                  */
                 "application/json": components["schemas"]["CloseAllPositions"];
             };
         };
         responses: {
-            /** @description Each close recorded and sent, with MT5's answer; the positions nothing reached the broker for, with why; and how many of this call's positions are still open afterwards. */
+            /** @description Each close recorded and sent, with the terminal's answer; the positions nothing reached the broker for, with why; and how many of this call's positions are still open afterwards. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2320,7 +2376,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description MT5 accepted the request: `completed`, `placed` or `partial`, as the retcode says. Or, for the same `Idempotency-Key` sent again, a request settled as `executed`. A rejection answers 422 `trade_rejected`. */
+            /** @description The trade server accepted the request: `completed`, `placed` or `partial`, as the retcode says. Or, for the same `Idempotency-Key` sent again, a request settled as `executed`. A rejection answers 422 `trade_rejected`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2371,7 +2427,7 @@ export interface operations {
             };
             /**
              * @description - `symbol_busy`: An earlier request on the same symbol that this one would conflict with has no outcome yet (`blocking` lists them). Nothing was sent (`not_sent`). One still waiting for the trade server clears within seconds: retry after `Retry-After`. An `unknown` one blocks until its outcome is known: look it up instead of retrying.
-             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed: by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
+             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
              */
             409: {
                 headers: {
@@ -2385,7 +2441,7 @@ export interface operations {
             };
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
-             *     - `trade_rejected`: MT5 rejected the request: `result.retcode` says why. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, and on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -2452,15 +2508,15 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "type_filling": "ioc",
-                 *       "volume": 0.1
+                 *       "volume": 0.1,
+                 *       "type_filling": "ioc"
                  *     }
                  */
                 "application/json": components["schemas"]["ClosePosition"];
             };
         };
         responses: {
-            /** @description MT5 accepted the request: `completed`, `placed` or `partial`, as the retcode says. Or, for the same `Idempotency-Key` sent again, a request settled as `executed`. A rejection answers 422 `trade_rejected`. */
+            /** @description The trade server accepted the request: `completed`, `placed` or `partial`, as the retcode says. Or, for the same `Idempotency-Key` sent again, a request settled as `executed`. A rejection answers 422 `trade_rejected`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2511,7 +2567,7 @@ export interface operations {
             };
             /**
              * @description - `symbol_busy`: An earlier request on the same symbol that this one would conflict with has no outcome yet (`blocking` lists them). Nothing was sent (`not_sent`). One still waiting for the trade server clears within seconds: retry after `Retry-After`. An `unknown` one blocks until its outcome is known: look it up instead of retrying.
-             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed: by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
+             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
              */
             409: {
                 headers: {
@@ -2525,8 +2581,8 @@ export interface operations {
             };
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
-             *     - `magic_reserved`: `magic` is in the range Brokersocket keeps for its TradingView hooks' orders (2^52 to 2^53 - 1). Nothing was sent.
-             *     - `trade_rejected`: MT5 rejected the request: `result.retcode` says why. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `magic_reserved`: `magic` is in a range Brokersocket keeps for its own orders: 2^52 to 2^53 - 1 on MT5, and 2000000000 to 2147483647 on MT4. Nothing was sent.
+             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, and on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -2600,7 +2656,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description MT5 accepted the request: `completed`, `placed` or `partial`, as the retcode says. Or, for the same `Idempotency-Key` sent again, a request settled as `executed`. A rejection answers 422 `trade_rejected`. */
+            /** @description The trade server accepted the request: `completed`, `placed` or `partial`, as the retcode says. Or, for the same `Idempotency-Key` sent again, a request settled as `executed`. A rejection answers 422 `trade_rejected`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2651,7 +2707,7 @@ export interface operations {
             };
             /**
              * @description - `symbol_busy`: An earlier request on the same symbol that this one would conflict with has no outcome yet (`blocking` lists them). Nothing was sent (`not_sent`). One still waiting for the trade server clears within seconds: retry after `Retry-After`. An `unknown` one blocks until its outcome is known: look it up instead of retrying.
-             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed: by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
+             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
              */
             409: {
                 headers: {
@@ -2665,7 +2721,7 @@ export interface operations {
             };
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
-             *     - `trade_rejected`: MT5 rejected the request: `result.retcode` says why. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, and on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -3093,7 +3149,7 @@ export interface operations {
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
              *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
-             *     - `bad_command`: The terminal refused the command, for example a negative `expiration`, or a history range MT5 can't select.
+             *     - `bad_command`: The terminal refused the command, for example a negative `expiration`, or a history range the terminal can't select.
              *     - `history_syncing`: The terminal is still loading the symbol's history for that bar size from the broker (the first ask for it starts the download). Ask again after `Retry-After`.
              *     - `symbol_unavailable`: The terminal could not add the symbol to Market Watch, so it has no bars for it. Nothing was done.
              *     - `terminal_error`: The terminal did not give the answer asked for.
@@ -3191,7 +3247,7 @@ export interface operations {
             };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `bad_command`: The terminal refused the command, for example a negative `expiration`, or a history range MT5 can't select.
+             *     - `bad_command`: The terminal refused the command, for example a negative `expiration`, or a history range the terminal can't select.
              *     - `terminal_error`: The terminal did not give the answer asked for.
              *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
@@ -3285,7 +3341,7 @@ export interface operations {
             };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `bad_command`: The terminal refused the command, for example a negative `expiration`, or a history range MT5 can't select.
+             *     - `bad_command`: The terminal refused the command, for example a negative `expiration`, or a history range the terminal can't select.
              *     - `terminal_error`: The terminal did not give the answer asked for.
              *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
@@ -3398,7 +3454,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The switch is engaged; each request it sent, with MT5's answer, and whether the account is now flat. */
+            /** @description The switch is engaged; each request it sent, with the terminal's answer, and whether the account is now flat. */
             200: {
                 headers: {
                     [name: string]: unknown;

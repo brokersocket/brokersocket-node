@@ -68,6 +68,8 @@ const keyed = (key: string | undefined) => (key === undefined ? {} : { idempoten
 
 const CALLS: Record<string, (acct: Account, key: string | undefined) => Promise<unknown>> = {
   place_order: (acct, key) => acct.orders.place(ORDER, keyed(key)),
+  // An MT4 account's order: no type_filling, which MT4 has no use for.
+  place_order_mt4: (acct, key) => acct.orders.place({ symbol: "EURUSD", type: "buy", volume: 0.1 }, keyed(key)),
   cancel_order: (acct, key) => acct.orders.cancel(881402377, keyed(key)),
   check_order: (acct) => acct.orders.check(ORDER),
   engage_kill_switch: (acct) => acct.killSwitch.engage(),
@@ -182,7 +184,10 @@ function checkTradeRequest(value: unknown, fields: Record<string, unknown>, key:
         break;
       case "retcode":
       case "retcode_name":
-        expect(request.result?.[name]).toBe(want);
+      case "mt4_error":
+      case "mt4_error_text":
+      case "remainder_ticket":
+        expect(request.result?.[name], name).toBe(want);
         break;
       default:
         expect(request[name], name).toBe(want);

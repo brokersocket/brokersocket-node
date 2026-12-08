@@ -1,13 +1,16 @@
 {
   "name": "brokersocket",
-  "version": "0.1.2",
-  "description": "Official TypeScript and Node.js SDK for the Brokersocket MetaTrader 5 (MT5) REST API: zero-dependency client for hosted MT5 accounts.",
+  "version": "0.2.0",
+  "description": "Official TypeScript and Node.js SDK for the Brokersocket MetaTrader 4 and 5 (MT4/MT5) REST API: zero-dependency client for hosted MT4 and MT5 accounts.",
   "keywords": [
     "brokersocket",
     "metatrader5",
     "mt5",
+    "metatrader4",
+    "mt4",
     "metatrader",
     "mt5-api",
+    "mt4-api",
     "trading",
     "trading-api",
     "forex",

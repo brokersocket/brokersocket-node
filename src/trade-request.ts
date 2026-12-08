@@ -92,7 +92,7 @@ export function toTradeRequest(value: unknown): TradeRequest {
   return tradeRequestFrom(value);
 }
 
-/** MT5 took the request: completed, placed or partial. */
+/** The trade server took the request: completed, placed or partial. */
 export function isAccepted(request: TradeRequest): boolean {
   return ACCEPTED.has(request.kind);
 }

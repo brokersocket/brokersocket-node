@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0 (8 Dec 2026)
+
+MetaTrader 4 support: Brokersocket hosts MT4 accounts beside MT5 ones, and this client calls both with the same methods. Built from the API document that covers MT4 and MT5 accounts.
+
+- Added: MT4 accounts. `acct.get()` answers `platform` (`"mt5"` or `"mt4"`), and the new `Platform` type names it. The README's quickstart and key examples read it and work on both.
+- Added: the `not_supported_on_mt4` error code (422), for something only MT5 does on an MT4 account (`orders.check`, a stop-limit order or price, a `day` or `specified_day` expiry). It throws `InvalidRequest`, like `invalid_request` and `magic_reserved`, and is never retried: nothing was sent.
+- Added: MT4's fields in answers: a trade result's `mt4_error`, `mt4_error_text` and `remainder_ticket` (the ticket of a position's rest after a partial close), and a symbol's `swap_long`, `swap_short` and `trade_allowed`.
+- Changed: `type_filling` is optional in `orders.place` (and `orders.check`) and `positions.close` bodies. MT5 accounts still need it; MT4 accounts ignore it, and a body sent without it has none.
+- Spec: synced `openapi.json` with the published document. MT4 notes on fields and operations (`x-platforms`, `x-platform-note`), MT4 limits on `magic`, `deviation` and tickets (2147483647, with `magic` 2000000000 and above reserved), and MT4's ticket numbering in deal history (closing deals at the ticket + 4294967296).
+- Fixed: `account(id)`'s doc comment and the README examples use the account id format the API has (`acc_` and 32 hex characters).
+
 ## 0.1.2 (7 Dec 2026)
 
 - Added MetaTrader 5 / MT5 search keywords and updated package metadata and support contact. No code or API changes from `0.1.1`.

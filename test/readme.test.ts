@@ -108,6 +108,43 @@ describe("the quickstart reports each outcome for what it is", () => {
   });
 });
 
+test("on an MT4 account the quickstart sends no type_filling, to place or to close", async () => {
+  const quickstart = examples.find((code) => code.includes("orders.place(") && code.includes("switch (order.kind)"));
+  if (!quickstart) throw new Error("The README has no quickstart with a switch on kind");
+  const mt4Result = { retcode: 10009, retcode_name: "TRADE_RETCODE_DONE", deal: 881402311, order: 881402311 };
+  const filled = { request: "req_1", state: "completed", sent: {}, message: "...", result: mt4Result };
+  const api = mockApi((method, path) => {
+    if (method === "GET" && /\/accounts\/[^/]+$/.test(path)) {
+      return {
+        status: 200,
+        body: { id: "acc_1", login: 1, server: "Broker-Demo", platform: "mt4", status: "connected" },
+      };
+    }
+    if (method === "GET" && path.endsWith("/symbols/EURUSD")) {
+      return { status: 200, body: { name: "EURUSD", filling_modes: [], volume_min: 0.01, volume_step: 0.01 } };
+    }
+    if (method === "GET" && path.endsWith("/positions")) {
+      return { status: 200, body: [{ ticket: 881402311, symbol: "EURUSD", type: "buy", volume: 0.01, magic: 4021 }] };
+    }
+    if (method === "POST") return { status: 200, body: filled };
+    return undefined;
+  });
+  vi.stubEnv("BROKERSOCKET_API_KEY", "bsk_example");
+  vi.stubGlobal("fetch", api.fetch);
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const file = new URL("quickstart-mt4.ts", folder);
+  writeFileSync(file, quickstart.replaceAll('from "brokersocket"', `from ${JSON.stringify(entry)}`));
+  await import(file.pathname);
+  expect(log.mock.calls.map((call) => call[0])).toContain("filled: deal");
+  const posted = api.calls.filter((call) => call.method === "POST");
+  expect(posted.map((call) => call.path.split("/").slice(4).join("/"))).toEqual([
+    "orders",
+    "positions/881402311/close",
+  ]);
+  expect(posted[0]?.body).toEqual({ symbol: "EURUSD", type: "buy", volume: 0.01, magic: 4021 });
+  expect(posted[1]?.body).toEqual({ volume: 0.01 });
+});
+
 test("the quickstart refuses a symbol that allows neither fok nor ioc, and sends nothing", async () => {
   const quickstart = examples.find((code) => code.includes("orders.place(") && code.includes("switch (order.kind)"));
   if (!quickstart) throw new Error("The README has no quickstart with a switch on kind");

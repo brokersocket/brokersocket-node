@@ -162,7 +162,7 @@ export interface CallSpec {
  *
  * ```ts
  * const client = new Brokersocket() // reads BROKERSOCKET_API_KEY
- * const acct = client.account("acc_01m6tx3k9f2qw8r7bznd5yvh4c")
+ * const acct = client.account("acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f")
  * console.log(await acct.get())
  * ```
  */
@@ -208,7 +208,7 @@ export class Brokersocket {
     this.#userAgent = `brokersocket-node/${VERSION} ${runtimeName()}`;
   }
 
-  /** A handle for one account, by its id (`acc_` and 26 characters). */
+  /** A handle for one account, MT5 or MT4, by its id (`acc_` and 32 hex characters). */
   account(id: string): Account {
     const accountId = nonEmpty("The account id", id);
     return new Account(accountId, {
@@ -406,7 +406,7 @@ export class Account {
     return settled;
   }
 
-  /** The account: login, status, connection, and balance, equity and margin. */
+  /** The account: login, platform (`mt5` or `mt4`), status, connection, and balance, equity and margin. */
   async get(options?: CallOptions): Promise<AccountView> {
     return this.#send({ call: "read", method: "GET", path: "" }, options) as Promise<AccountView>;
   }
@@ -449,7 +449,10 @@ export class Account {
     /** Sends a trade request: a market order, or a pending order. */
     place: async (order: PlaceOrderBody, options?: TradeCallOptions): Promise<TradeRequest> =>
       this.#trade("place_order", "POST", "/orders", order, options),
-    /** Checks an order without sending it: margin, and whether MT5 would accept it. */
+    /**
+     * Checks an order without sending it: margin, and whether MT5 would accept it. MT5 accounts only:
+     * on an MT4 account it raises InvalidRequest with the code `not_supported_on_mt4`.
+     */
     check: async (order: PlaceOrderBody, options?: CallOptions): Promise<CheckView> =>
       this.#send({ call: "read", method: "POST", path: "/orders/check", body: order }, options) as Promise<CheckView>,
     /** Changes a pending order's price, stops and expiry. */
