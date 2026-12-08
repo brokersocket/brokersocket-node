@@ -2,6 +2,8 @@
 
 import { describe, expectTypeOf, test } from "vitest";
 import type {
+  AccountView,
+  ClosePositionBody,
   ErrorBody,
   HandSettlement,
   PlaceOrderBody,
@@ -28,6 +30,29 @@ describe("enums", () => {
     const order = (body: PlaceOrderBody) => body;
     // @ts-expect-error: "iok" is not a filling mode.
     order({ symbol: "EURUSD", type: "buy", volume: 0.01, type_filling: "iok" });
+  });
+});
+
+describe("MT4 and MT5 accounts", () => {
+  test("type_filling may be left out of an order or a close, for MT4 accounts", () => {
+    const order = (body: PlaceOrderBody) => body;
+    const close = (body: ClosePositionBody) => body;
+    order({ symbol: "EURUSD", type: "buy", volume: 0.01 });
+    close({ volume: 0.01 });
+    expectTypeOf<undefined>().toExtend<PlaceOrderBody["type_filling"]>();
+    expectTypeOf<undefined>().toExtend<ClosePositionBody["type_filling"]>();
+  });
+
+  test("an account says its platform; a platform added later is still a valid answer", () => {
+    expectTypeOf<"mt4">().toExtend<AccountView["platform"]>();
+    expectTypeOf<"mt5">().toExtend<AccountView["platform"]>();
+    expectTypeOf<"a_platform_added_later">().toExtend<AccountView["platform"]>();
+  });
+
+  test("a trade result has MT4's own error and the remainder's ticket, which MT5 accounts leave out", () => {
+    expectTypeOf<TradeResult["mt4_error"]>().toEqualTypeOf<number | null | undefined>();
+    expectTypeOf<TradeResult["mt4_error_text"]>().toEqualTypeOf<string | null | undefined>();
+    expectTypeOf<TradeResult["remainder_ticket"]>().toEqualTypeOf<number | null | undefined>();
   });
 });
 

@@ -8,6 +8,7 @@ import {
   Brokersocket,
   type Clock,
   HistorySyncing,
+  InvalidRequest,
   isAccepted,
   isFinal,
   isOutstanding,
@@ -152,6 +153,48 @@ describe("closing all positions", () => {
     expect(error).toBeInstanceOf(OutcomeUnknown);
     expect(error.cause.name).toBe("AccountUnavailable");
     expect(error.cause.code).toBe("account_not_connected");
+  });
+});
+
+describe("MT4 accounts", () => {
+  const mt4Result = {
+    retcode: 10009,
+    retcode_name: "TRADE_RETCODE_DONE",
+    order: 0,
+    deal: 4294967296 + 881402311,
+    position: 881402311,
+    volume: 0.01,
+    mt4_error: 0,
+    mt4_error_text: "no error",
+    remainder_ticket: 881402399,
+  };
+
+  test("a close without type_filling sends none, and the result keeps MT4's fields", async () => {
+    const { fake, acct } = setUp([answer(200, recorded("completed", { result: mt4Result }))]);
+    const request = await acct.positions.close(881402311, { volume: 0.01 });
+    expect(JSON.parse(fake.sent[0]?.body ?? "")).toEqual({ volume: 0.01 });
+    if (request.kind !== "completed") throw new Error(`expected completed, got ${request.kind}`);
+    expect(request.result).toMatchObject({ mt4_error: 0, mt4_error_text: "no error", remainder_ticket: 881402399 });
+  });
+
+  test("a rejection carries MT4's own error beside the retcode", async () => {
+    const result = { ...mt4Result, retcode: 10019, retcode_name: "TRADE_RETCODE_NO_MONEY", mt4_error: 134 };
+    const { acct } = setUp([
+      answer(422, recorded("rejected", { result: { ...result, mt4_error_text: "not enough money" } })),
+    ]);
+    const request = await acct.orders.place({ symbol: "EURUSD", type: "buy", volume: 0.01 });
+    if (request.kind !== "rejected") throw new Error(`expected rejected, got ${request.kind}`);
+    expect(request.result.mt4_error).toBe(134);
+    expect(request.result.mt4_error_text).toBe("not enough money");
+  });
+
+  test("an MT5-only change to an order raises InvalidRequest with the key, and is not retried", async () => {
+    const { fake, acct } = setUp([answer(422, { error: "not_supported_on_mt4", message: "..." })]);
+    const error = await acct.orders.modify(7, { price: 1.05, sl: 0, tp: 0, type_time: "day" }).catch((e) => e);
+    expect(error).toBeInstanceOf(InvalidRequest);
+    expect(error.code).toBe("not_supported_on_mt4");
+    expect(error.idempotencyKey).toBe(fake.sent[0]?.headers["idempotency-key"]);
+    expect(fake.sent).toHaveLength(1);
   });
 });
 

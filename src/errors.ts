@@ -74,7 +74,10 @@ export class AuthenticationError extends APIError {}
 /** 404: no such account, order, position, request or symbol. */
 export class NotFound extends APIError {}
 
-/** 400 with no body, or 422 `invalid_request` and `magic_reserved`. Nothing was sent. */
+/**
+ * 400 with no body, or 422 `invalid_request`, `magic_reserved` and `not_supported_on_mt4` (an MT4
+ * account and something only MT5 does). Nothing was sent.
+ */
 export class InvalidRequest extends APIError {}
 
 /** 422 `range_too_large`: ask for a shorter history range. */

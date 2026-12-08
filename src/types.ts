@@ -31,7 +31,7 @@ export type SymbolSummaryView = Schemas["SymbolSummaryView"];
 export type SymbolView = Schemas["SymbolView"];
 export type TickView = Schemas["TickView"];
 export type TradeResult = Schemas["TradeResult"];
-/** The MT5 trade request as Brokersocket sent it (a request's `sent`). */
+/** The trade request as Brokersocket sent it (a request's `sent`): MT5's fields, on MT4 accounts too. */
 export type SentRequest = Schemas["TradeRequest"];
 
 // Request bodies: their enums are closed, so a typo is a type error.
@@ -46,6 +46,8 @@ export type PositionLevelsBody = Schemas["PositionLevels"];
 export type Action = Schemas["Action"];
 export type Filling = Schemas["Filling"];
 export type OrderType = Schemas["OrderType"];
+/** The terminal an account runs in: `mt5` or `mt4` (AccountView's `platform`). */
+export type Platform = Schemas["Platform"];
 export type Settlement = Schemas["Settlement"];
 export type Timeframe = Schemas["Timeframe"];
 export type TypeTime = Schemas["TypeTime"];

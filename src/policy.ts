@@ -63,6 +63,8 @@ export const CODE_POLICIES: Record<ErrorCode, CodePolicy> = {
   // Too late to be accepted: nothing was done.
   too_late: { error: APIError, trade: "stop", safe: "stop" },
   magic_reserved: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  // An MT4 account and an MT5-only request (an order check, a stop-limit order, a day expiry).
+  not_supported_on_mt4: { error: InvalidRequest, trade: "stop", safe: "stop" },
   range_too_large: { error: RangeTooLarge, trade: "stop", safe: "stop" },
   trade_rejected: { error: APIError, trade: "recorded", safe: "stop" },
   not_executed: { error: APIError, trade: "recorded", safe: "stop" },

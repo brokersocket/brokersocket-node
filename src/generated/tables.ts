@@ -10,6 +10,7 @@ export const ERROR_STATUS = {
   "no_such_request": 404,
   "no_such_symbol": 404,
   "invalid_request": 422,
+  "not_supported_on_mt4": 422,
   "unsupported_media_type": 415,
   "idempotency_key_reused": 422,
   "too_late": 409,
@@ -138,6 +139,7 @@ export const OPERATIONS = [
       "no_such_account",
       "not_executed",
       "not_sent",
+      "not_supported_on_mt4",
       "symbol_busy",
       "trade_rejected"
     ]
@@ -158,6 +160,7 @@ export const OPERATIONS = [
       "invalid_request",
       "missing_api_key",
       "no_such_account",
+      "not_supported_on_mt4",
       "terminal_timeout"
     ]
   },
@@ -206,6 +209,7 @@ export const OPERATIONS = [
       "no_such_order",
       "not_executed",
       "not_sent",
+      "not_supported_on_mt4",
       "symbol_busy",
       "terminal_timeout",
       "trade_rejected"
