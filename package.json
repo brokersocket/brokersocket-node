@@ -71,7 +71,7 @@
     "@types/node": "22.20.7",
     "openapi-typescript": "7.13.0",
     "typescript": "5.9.3",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   },
   "packageManager": "pnpm@10.20.0"
 }
