@@ -11,9 +11,9 @@ export const ERROR_STATUS = {
   "no_such_symbol": 404,
   "invalid_request": 422,
   "not_supported_on_mt4": 422,
+  "not_supported_on_ctrader": 422,
   "unsupported_media_type": 415,
   "idempotency_key_reused": 422,
-  "too_late": 409,
   "history_limit": 422,
   "symbol_unavailable": 503,
   "magic_reserved": 422,
@@ -23,6 +23,7 @@ export const ERROR_STATUS = {
   "range_too_large": 422,
   "kill_switch_engaged": 423,
   "billing_hold": 423,
+  "rate_limited": 429,
   "account_not_connected": 503,
   "bridge_outdated": 503,
   "account_restarting": 503,
@@ -99,7 +100,8 @@ export const OPERATIONS = [
       "engine_unavailable",
       "invalid_api_key",
       "missing_api_key",
-      "no_such_account"
+      "no_such_account",
+      "rate_limited"
     ]
   },
   {
@@ -115,6 +117,7 @@ export const OPERATIONS = [
       "invalid_api_key",
       "missing_api_key",
       "no_such_account",
+      "rate_limited",
       "terminal_timeout"
     ]
   },
@@ -139,7 +142,9 @@ export const OPERATIONS = [
       "no_such_account",
       "not_executed",
       "not_sent",
+      "not_supported_on_ctrader",
       "not_supported_on_mt4",
+      "rate_limited",
       "symbol_busy",
       "trade_rejected"
     ]
@@ -160,7 +165,9 @@ export const OPERATIONS = [
       "invalid_request",
       "missing_api_key",
       "no_such_account",
+      "not_supported_on_ctrader",
       "not_supported_on_mt4",
+      "rate_limited",
       "terminal_timeout"
     ]
   },
@@ -183,6 +190,7 @@ export const OPERATIONS = [
       "no_such_order",
       "not_executed",
       "not_sent",
+      "rate_limited",
       "symbol_busy",
       "terminal_timeout",
       "trade_rejected"
@@ -209,7 +217,9 @@ export const OPERATIONS = [
       "no_such_order",
       "not_executed",
       "not_sent",
+      "not_supported_on_ctrader",
       "not_supported_on_mt4",
+      "rate_limited",
       "symbol_busy",
       "terminal_timeout",
       "trade_rejected"
@@ -228,6 +238,7 @@ export const OPERATIONS = [
       "invalid_api_key",
       "missing_api_key",
       "no_such_account",
+      "rate_limited",
       "terminal_timeout"
     ]
   },
@@ -246,8 +257,9 @@ export const OPERATIONS = [
       "invalid_request",
       "missing_api_key",
       "no_such_account",
+      "not_supported_on_ctrader",
+      "rate_limited",
       "terminal_timeout",
-      "too_late",
       "unsupported_media_type"
     ]
   },
@@ -270,6 +282,7 @@ export const OPERATIONS = [
       "no_such_position",
       "not_executed",
       "not_sent",
+      "rate_limited",
       "symbol_busy",
       "terminal_timeout",
       "trade_rejected"
@@ -295,6 +308,8 @@ export const OPERATIONS = [
       "no_such_position",
       "not_executed",
       "not_sent",
+      "not_supported_on_ctrader",
+      "rate_limited",
       "symbol_busy",
       "terminal_timeout",
       "trade_rejected"
@@ -319,6 +334,8 @@ export const OPERATIONS = [
       "no_such_position",
       "not_executed",
       "not_sent",
+      "not_supported_on_ctrader",
+      "rate_limited",
       "symbol_busy",
       "terminal_timeout",
       "trade_rejected"
@@ -336,7 +353,8 @@ export const OPERATIONS = [
       "invalid_api_key",
       "missing_api_key",
       "no_such_account",
-      "no_such_request"
+      "no_such_request",
+      "rate_limited"
     ]
   },
   {
@@ -352,6 +370,7 @@ export const OPERATIONS = [
       "invalid_api_key",
       "missing_api_key",
       "no_such_account",
+      "rate_limited",
       "symbol_too_large",
       "terminal_error",
       "terminal_timeout"
@@ -371,6 +390,7 @@ export const OPERATIONS = [
       "missing_api_key",
       "no_such_account",
       "no_such_symbol",
+      "rate_limited",
       "terminal_error",
       "terminal_timeout"
     ]
@@ -390,6 +410,7 @@ export const OPERATIONS = [
       "no_price",
       "no_such_account",
       "no_such_symbol",
+      "rate_limited",
       "terminal_error",
       "terminal_timeout"
     ]
@@ -413,6 +434,7 @@ export const OPERATIONS = [
       "missing_api_key",
       "no_such_account",
       "no_such_symbol",
+      "rate_limited",
       "symbol_unavailable",
       "terminal_error",
       "terminal_timeout"
@@ -434,6 +456,7 @@ export const OPERATIONS = [
       "missing_api_key",
       "no_such_account",
       "range_too_large",
+      "rate_limited",
       "terminal_error",
       "terminal_timeout"
     ]
@@ -454,6 +477,7 @@ export const OPERATIONS = [
       "missing_api_key",
       "no_such_account",
       "range_too_large",
+      "rate_limited",
       "terminal_error",
       "terminal_timeout"
     ]
@@ -469,7 +493,8 @@ export const OPERATIONS = [
       "engine_unavailable",
       "invalid_api_key",
       "missing_api_key",
-      "no_such_account"
+      "no_such_account",
+      "rate_limited"
     ]
   },
   {
@@ -485,7 +510,8 @@ export const OPERATIONS = [
       "invalid_api_key",
       "invalid_request",
       "missing_api_key",
-      "no_such_account"
+      "no_such_account",
+      "rate_limited"
     ]
   },
   {
@@ -500,7 +526,393 @@ export const OPERATIONS = [
       "invalid_api_key",
       "invalid_request",
       "missing_api_key",
-      "no_such_account"
+      "no_such_account",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "list_copiers",
+    "method": "GET",
+    "path": "/v1/copiers",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "create_copier",
+    "method": "POST",
+    "path": "/v1/copiers",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "preview_copier",
+    "method": "GET",
+    "path": "/v1/copiers/preview",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "launch_sandbox_copier",
+    "method": "POST",
+    "path": "/v1/copiers/sandbox",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "copier",
+    "method": "GET",
+    "path": "/v1/copiers/{copier}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "delete_copier",
+    "method": "DELETE",
+    "path": "/v1/copiers/{copier}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "update_copier",
+    "method": "PATCH",
+    "path": "/v1/copiers/{copier}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "engage_copier_kill_switch",
+    "method": "POST",
+    "path": "/v1/copiers/{copier}/kill-switch",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "lift_copier_kill_switch",
+    "method": "DELETE",
+    "path": "/v1/copiers/{copier}/kill-switch",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "add_follower",
+    "method": "POST",
+    "path": "/v1/copiers/{copier}/followers",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "remove_follower",
+    "method": "DELETE",
+    "path": "/v1/copiers/{copier}/followers/{follower}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "change_follower",
+    "method": "PATCH",
+    "path": "/v1/copiers/{copier}/followers/{follower}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "follower_symbols",
+    "method": "GET",
+    "path": "/v1/copiers/{copier}/followers/{follower}/symbols",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "put_follower_symbols",
+    "method": "PUT",
+    "path": "/v1/copiers/{copier}/followers/{follower}/symbols",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "rescan_follower_symbols",
+    "method": "POST",
+    "path": "/v1/copiers/{copier}/followers/{follower}/symbols/rescan",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "copier_status",
+    "method": "GET",
+    "path": "/v1/copiers/{copier}/status",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "sandbox_test",
+    "method": "POST",
+    "path": "/v1/copiers/{copier}/sandbox-tests",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "copy_traces",
+    "method": "GET",
+    "path": "/v1/copiers/{copier}/traces",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "copy_trace",
+    "method": "GET",
+    "path": "/v1/copiers/{copier}/traces/{trace}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "copier_scorecard",
+    "method": "GET",
+    "path": "/v1/copiers/{copier}/scorecard",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "list_webhooks",
+    "method": "GET",
+    "path": "/v1/webhooks",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "create_webhook",
+    "method": "POST",
+    "path": "/v1/webhooks",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "webhook",
+    "method": "GET",
+    "path": "/v1/webhooks/{webhook}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "delete_webhook",
+    "method": "DELETE",
+    "path": "/v1/webhooks/{webhook}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "update_webhook",
+    "method": "PATCH",
+    "path": "/v1/webhooks/{webhook}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "rotate_webhook_secret",
+    "method": "POST",
+    "path": "/v1/webhooks/{webhook}/rotate",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "pause_webhook",
+    "method": "POST",
+    "path": "/v1/webhooks/{webhook}/pause",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "resume_webhook",
+    "method": "POST",
+    "path": "/v1/webhooks/{webhook}/resume",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "test_webhook",
+    "method": "POST",
+    "path": "/v1/webhooks/{webhook}/test",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "webhook_deliveries",
+    "method": "GET",
+    "path": "/v1/webhooks/{webhook}/deliveries",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "webhook_delivery",
+    "method": "GET",
+    "path": "/v1/webhooks/{webhook}/deliveries/{delivery}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "replay_webhook_delivery",
+    "method": "POST",
+    "path": "/v1/webhooks/{webhook}/deliveries/{delivery}/replay",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ]
+  },
+  {
+    "operationId": "retry_webhook_delivery",
+    "method": "POST",
+    "path": "/v1/webhooks/{webhook}/deliveries/{delivery}/retry",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
     ]
   }
 ] as const;
