@@ -1,4 +1,5 @@
 import { type AttemptResult, attempt, type FetchLike, type HttpRequest } from "./attempt.js";
+import { Copiers, Webhooks } from "./control.js";
 import { backoffMs, type CallKind, interpret } from "./core.js";
 import { APIError, APITimeoutError, BrokersocketError, OutcomeUnknown } from "./errors.js";
 import { OPERATIONS, type OperationId } from "./generated/tables.js";
@@ -43,7 +44,10 @@ export interface ClientOptions {
   apiKey?: string;
   /** Defaults to https://api.brokersocket.com. */
   baseUrl?: string;
-  /** How long one attempt may take. Defaults to 40000 (the API itself waits up to 30 s). */
+  /**
+   * How long one attempt may take. Defaults to 40000 (the API itself waits up to 30 s), and to 95000
+   * for copier calls, which can wait on several accounts' hosts for up to 90 s.
+   */
   timeoutMs?: number;
   /** Retries after the first attempt. Defaults to 2; 0 turns retries off. */
   maxRetries?: number;
@@ -142,10 +146,10 @@ function wholeNumber(name: string, value: unknown): number {
 
 type Send = (spec: CallSpec, options?: TradeCallOptions) => Promise<unknown>;
 
-/** What one call sends. `path` is under /v1/accounts/{account}. */
+/** What one call sends. `path` is from the base URL, such as `/v1/copiers`. */
 export interface CallSpec {
   call: CallKind;
-  method: "GET" | "POST" | "PATCH" | "DELETE";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   path: string;
   body?: unknown;
   /** For a trade call: the operation, whose documented error codes decide how a refusal is read. */
@@ -157,13 +161,18 @@ export interface CallSpec {
   successJson?: boolean;
 }
 
+/** How long a copier call may take by default: the gateway gives one up to 90 s. */
+const COPIER_TIMEOUT_MS = 95_000;
+
 /**
- * The Brokersocket API client. Every call is for one account: get a handle with `account(id)`.
+ * The Brokersocket API client. An account's calls are on a handle from `account(id)`; the workspace's
+ * Trade copiers and webhooks are on `copiers` and `webhooks`.
  *
  * ```ts
  * const client = new Brokersocket() // reads BROKERSOCKET_API_KEY
  * const acct = client.account("acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f")
  * console.log(await acct.get())
+ * console.log(await client.copiers.list())
  * ```
  */
 export class Brokersocket {
@@ -171,6 +180,10 @@ export class Brokersocket {
   readonly timeoutMs: number;
   readonly maxRetries: number;
   readonly retryDeadlineMs: number;
+  /** The workspace's Trade copiers. */
+  readonly copiers: Copiers;
+  /** The workspace's webhooks. */
+  readonly webhooks: Webhooks;
   // Private fields stay out of console.log and util.inspect, so the key is never printed.
   readonly #apiKey: string;
   readonly #transport: { fetch: FetchLike; runtimeFetch: boolean };
@@ -206,20 +219,27 @@ export class Brokersocket {
     this.#clock = options.clock ?? realClock;
     this.#random = options.random ?? Math.random;
     this.#userAgent = `brokersocket-node/${VERSION} ${runtimeName()}`;
+    const control = {
+      send: (spec: CallSpec, callOptions?: CallOptions) => this.#send(spec, callOptions),
+      copierTimeoutMs: options.timeoutMs ?? COPIER_TIMEOUT_MS,
+    };
+    this.copiers = new Copiers(control);
+    this.webhooks = new Webhooks(control);
   }
 
-  /** A handle for one account, MT5 or MT4, by its id (`acc_` and 32 hex characters). */
+  /** A handle for one account, MT5, MT4 or cTrader, by its id (`acc_` and 32 hex characters). */
   account(id: string): Account {
     const accountId = nonEmpty("The account id", id);
+    const prefix = `/v1/accounts/${encodeURIComponent(accountId)}`;
     return new Account(accountId, {
-      send: (spec, options) => this.#send(accountId, spec, options),
+      send: (spec, options) => this.#send({ ...spec, path: prefix + spec.path }, options),
       clock: this.#clock,
       timeoutMs: this.timeoutMs,
     });
   }
 
   /** Sends one call, with retries. */
-  async #send(accountId: string, spec: CallSpec, options: TradeCallOptions = {}): Promise<unknown> {
+  async #send(spec: CallSpec, options: TradeCallOptions = {}): Promise<unknown> {
     const trade = spec.call === "trade";
     // One key per call: every attempt sends the same one. Checked before anything is sent.
     const key = trade ? checkKey(options.idempotencyKey) : undefined;
@@ -231,7 +251,7 @@ export class Brokersocket {
     if (key !== undefined) headers["Idempotency-Key"] = key;
     const request: HttpRequest = {
       method: spec.method,
-      url: `${this.baseUrl}/v1/accounts/${encodeURIComponent(accountId)}${spec.path}`,
+      url: `${this.baseUrl}${spec.path}`,
       headers,
     };
     if (spec.body !== undefined) {
@@ -350,6 +370,7 @@ export interface WaitOptions {
 }
 
 interface AccountContext {
+  /** Sends a call whose `path` is under /v1/accounts/{account}. */
   send: Send;
   clock: Clock;
   timeoutMs: number;
@@ -406,7 +427,10 @@ export class Account {
     return settled;
   }
 
-  /** The account: login, platform (`mt5` or `mt4`), status, connection, and balance, equity and margin. */
+  /**
+   * The account: login, platform (`mt5`, `mt4` or `ctrader`), status, connection, and balance, equity
+   * and margin.
+   */
   async get(options?: CallOptions): Promise<AccountView> {
     return this.#send({ call: "read", method: "GET", path: "" }, options) as Promise<AccountView>;
   }
@@ -437,7 +461,10 @@ export class Account {
     /** Closes all or part of a position. */
     close: async (ticket: number, body: ClosePositionBody, options?: TradeCallOptions): Promise<TradeRequest> =>
       this.#trade("close_position", "POST", `${ticketPath("/positions", ticket)}/close`, body, options),
-    /** Closes a position by an opposite one (`position_by`). */
+    /**
+     * Closes a position by an opposite one (`position_by`). On a cTrader account it raises
+     * InvalidRequest with the code `not_supported_on_ctrader`, and nothing is sent.
+     */
     closeBy: async (ticket: number, body: CloseByBody, options?: TradeCallOptions): Promise<TradeRequest> =>
       this.#trade("close_by", "POST", `${ticketPath("/positions", ticket)}/close-by`, body, options),
   };
@@ -451,7 +478,8 @@ export class Account {
       this.#trade("place_order", "POST", "/orders", order, options),
     /**
      * Checks an order without sending it: margin, and whether MT5 would accept it. MT5 accounts only:
-     * on an MT4 account it raises InvalidRequest with the code `not_supported_on_mt4`.
+     * it raises InvalidRequest with the code `not_supported_on_mt4` on an MT4 account, and
+     * `not_supported_on_ctrader` on a cTrader account.
      */
     check: async (order: PlaceOrderBody, options?: CallOptions): Promise<CheckView> =>
       this.#send({ call: "read", method: "POST", path: "/orders/check", body: order }, options) as Promise<CheckView>,

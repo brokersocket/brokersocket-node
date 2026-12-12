@@ -28,6 +28,7 @@ No test talks to Brokersocket. They use a scripted `fetch`, a fake clock and a m
 
 - A retry never changes the `Idempotency-Key`, the method, the URL or the body.
 - Once an attempt of a trade call may have reached the account's host, the call never reports that nothing was sent.
+- A Trade copier or webhook change (any of their calls but a `GET`) is never retried, whatever `maxRetries` says: it carries no idempotency key, so a repeat could make the change twice.
 - Field names stay exactly as the API sends them (`type_filling`, `position_by`).
 - When the API document gains an operation, an error code or a request state, a contract test fails until the SDK handles it.
 

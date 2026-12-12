@@ -1,18 +1,47 @@
 // Type-level contracts, checked by `pnpm typecheck` (tsc over test/) and by vitest's expectTypeOf.
 
-import { describe, expectTypeOf, test } from "vitest";
+import { readFileSync } from "node:fs";
+import { describe, expect, expectTypeOf, test } from "vitest";
 import type {
   AccountView,
+  ChangeFollower,
   ClosePositionBody,
+  Copier,
+  CopierFollower,
+  CopyTracesQuery,
+  CreateCopier,
   ErrorBody,
   HandSettlement,
+  NewWebhook,
   PlaceOrderBody,
+  Platform,
   PositionView,
   SentRequest,
   SymbolView,
   TradeRequest,
   TradeResult,
+  Webhook,
+  WebhookDelivery,
+  WebhookDeliveryDetail,
+  Webhooks,
+  WebhookTestRequest,
 } from "../src/index.js";
+
+type FollowerSettingsAnswer = Copier["followers"][number]["settings"];
+type FollowerSettingsBody = NonNullable<CreateCopier["followers"][number]["settings"]>;
+
+describe("src/types.ts", () => {
+  // Schemas the SDK names differently: the plain names belong to its own types.
+  const NOT_ALIASED = new Set(["RequestState", "TradeRequest"]);
+
+  test("every schema in the document has a named type", () => {
+    const document = JSON.parse(readFileSync(new URL("../openapi.json", import.meta.url), "utf8"));
+    const source = readFileSync(new URL("../src/types.ts", import.meta.url), "utf8");
+    const aliased = new Set([...source.matchAll(/Schemas\["(\w+)"\]/g)].map((match) => match[1]));
+    const names = Object.keys(document.components.schemas).filter((name) => !NOT_ALIASED.has(name));
+    expect(names.filter((name) => !aliased.has(name))).toEqual([]);
+  });
+});
 
 describe("enums", () => {
   test("enums in answers are open: a value the API adds later is still a valid answer", () => {
@@ -30,6 +59,61 @@ describe("enums", () => {
     const order = (body: PlaceOrderBody) => body;
     // @ts-expect-error: "iok" is not a filling mode.
     order({ symbol: "EURUSD", type: "buy", volume: 0.01, type_filling: "iok" });
+  });
+});
+
+describe("copier and webhook enums", () => {
+  test("answers are open all the way down, through schemas requests share", () => {
+    expectTypeOf<"a_sizing_added_later">().toExtend<FollowerSettingsAnswer["sizing"]["mode"]>();
+    expectTypeOf<"a_unit_added_later">().toExtend<FollowerSettingsAnswer["max_price_distance"]["unit"]>();
+    expectTypeOf<"an_event_added_later">().toExtend<Webhook["events"][number]>();
+    expectTypeOf<"a_status_added_later">().toExtend<CopierFollower["engine_status"]>();
+    expectTypeOf<null>().toExtend<CopierFollower["engine_status"]>();
+  });
+
+  test("request bodies and query strings are closed", () => {
+    expectTypeOf<"multiplier">().toExtend<NonNullable<FollowerSettingsBody["sizing"]>["mode"]>();
+    expectTypeOf<"multiplyer">().not.toExtend<NonNullable<FollowerSettingsBody["sizing"]>["mode"]>();
+    expectTypeOf<"multiplyer">().not.toExtend<NonNullable<NonNullable<ChangeFollower["settings"]>["sizing"]>["mode"]>();
+    expectTypeOf<"deal.created">().toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"deal.creatd">().not.toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"stale_prize">().not.toExtend<CopyTracesQuery["code"]>();
+    const create = (body: NewWebhook) => body;
+    // @ts-expect-error: "deal.creatd" is not an event pattern.
+    create({ name: "Journal", url: "https://example.com/hook", events: ["deal.creatd"] });
+  });
+
+  test("a number enum in an answer opens to more numbers, not to strings", () => {
+    expectTypeOf<3>().toExtend<WebhookDelivery["max_attempts"]>();
+    expectTypeOf<3>().toExtend<WebhookDeliveryDetail["max_attempts"]>();
+    expectTypeOf<"8">().not.toExtend<WebhookDelivery["max_attempts"]>();
+  });
+});
+
+describe("webhook test sends", () => {
+  test("resume may be left out, as the API defaults it to false, and is a boolean when given", () => {
+    expectTypeOf<WebhookTestRequest["resume"]>().toEqualTypeOf<boolean | undefined>();
+    const send = (webhooks: Webhooks) => {
+      webhooks.test("wh_1", {});
+      webhooks.test("wh_1", { resume: true });
+      // @ts-expect-error: resume is a boolean.
+      webhooks.test("wh_1", { resume: "yes" });
+    };
+    expectTypeOf(send).toBeFunction();
+  });
+});
+
+describe("cTrader accounts", () => {
+  test("an account can be cTrader", () => {
+    expectTypeOf<"ctrader">().toExtend<Platform>();
+    expectTypeOf<"ctrader">().toExtend<AccountView["platform"]>();
+  });
+
+  test("a trade result has cTrader's own error and the levels set", () => {
+    expectTypeOf<TradeResult["ctrader_error"]>().toEqualTypeOf<string | null | undefined>();
+    expectTypeOf<TradeResult["ctrader_error_text"]>().toEqualTypeOf<string | null | undefined>();
+    expectTypeOf<TradeResult["sl"]>().toEqualTypeOf<number | null | undefined>();
+    expectTypeOf<TradeResult["tp"]>().toEqualTypeOf<number | null | undefined>();
   });
 });
 

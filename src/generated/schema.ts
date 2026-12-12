@@ -41,7 +41,7 @@ export interface paths {
         put?: never;
         /**
          * Place an order
-         * @description Sends one trade request (MT5's `TRADE_ACTION_DEAL` for `buy` and `sell`, `TRADE_ACTION_PENDING` for the rest) to the account's terminal, with the stop loss and take profit in the same request, and waits up to 5 seconds for the trade server's answer. The request goes as you send it: nothing is split, retried, rounded or adjusted.
+         * @description Sends one trade request (MT5's `TRADE_ACTION_DEAL` for `buy` and `sell`, `TRADE_ACTION_PENDING` for the rest) to the account's broker, with the stop loss and take profit in the same request, and waits up to 5 seconds for the trade server's answer. The request goes as you send it: nothing is split, retried, rounded or adjusted.
          */
         post: operations["place_order"];
         delete?: never;
@@ -64,7 +64,7 @@ export interface paths {
         put?: never;
         /**
          * Check an order
-         * @description MT5's `OrderCheck`: whether the order would pass, and the margin it would take. Nothing is sent to the trade server. Takes the same body as Place an order. MT5 accounts only: MT4 accounts answer 422 `not_supported_on_mt4`.
+         * @description MT5's `OrderCheck`: whether the order would pass, and the margin it would take. Nothing is sent to the trade server. Takes the same body as Place an order. MT4 accounts answer 422 `not_supported_on_mt4`, and cTrader accounts 422 `not_supported_on_ctrader`.
          */
         post: operations["check_order"];
         delete?: never;
@@ -137,7 +137,7 @@ export interface paths {
         put?: never;
         /**
          * Close all positions
-         * @description Closes every open position that matches the filters (all of them with an empty body or `{}`), each with a deal the other way for its whole volume at the current price, sent once like `POST /positions/{position}/close`. Unlike the kill switch, it blocks nothing afterwards and leaves pending orders alone. It works while the kill switch is engaged or the account is close-only. The body is optional. When there is one, it must be JSON (Content-Type: application/json, else 415) and is refused with 422 if it is not a filters object. Positions are read fresh first, and the whole call answers within 12 seconds, or sooner when the `brokersocket-deadline` header says so (409 `too_late` if it already passed). With an `Idempotency-Key`, the first call records the positions it matched; a repeat with the same key returns their closes and never closes positions opened since, and never sends a second close for a position. Its filters must match the first call's, else 422 `idempotency_key_reused`.
+         * @description Closes every open position that matches the filters (all of them with an empty body or `{}`), each with a deal the other way for its whole volume at the current price, sent once like `POST /positions/{position}/close`. Unlike the kill switch, it blocks nothing afterwards and leaves pending orders alone. It works while the kill switch is engaged or the account is close-only. The body is optional. When there is one, it must be JSON (Content-Type: application/json, else 415) and is refused with 422 if it is not a filters object. Positions are read fresh first, and the whole call answers within 12 seconds. With an `Idempotency-Key`, the first call records the positions it matched; a repeat with the same key returns their closes and never closes positions opened since, and never sends a second close for a position. Its filters must match the first call's, else 422 `idempotency_key_reused`.
          */
         post: operations["close_all_positions"];
         delete?: never;
@@ -206,7 +206,7 @@ export interface paths {
         put?: never;
         /**
          * Close by an opposite position
-         * @description Closes a position against an opposite position on the same symbol (`TRADE_ACTION_CLOSE_BY`).
+         * @description Closes a position against an opposite position on the same symbol (`TRADE_ACTION_CLOSE_BY`). cTrader accounts answer 422 `not_supported_on_ctrader`.
          */
         post: operations["close_by"];
         delete?: never;
@@ -250,7 +250,7 @@ export interface paths {
         };
         /**
          * List symbols
-         * @description Every symbol the broker offers the account, in Market Watch or not, read from the terminal. Large brokers list thousands; read a symbol for its full specification.
+         * @description Every symbol the broker offers the account, in Market Watch or not, read from the terminal. Large brokers list thousands; read a symbol for its full specification. The whole list is read within 12 seconds: a terminal that has not listed every symbol by then answers 504 `terminal_timeout`.
          */
         get: operations["symbols"];
         put?: never;
@@ -407,6 +407,524 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/copiers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List copiers
+         * @description Every copier of the key's workspace, briefly: each Follower as its `id`, `account` and `enabled`, and no `pending_hosts`, `created_by` or `updated_at`. The sandbox copier comes last.
+         */
+        get: operations["list_copiers"];
+        put?: never;
+        /**
+         * Create a copier
+         * @description Makes a copier from a Master account to 1 to 20 Followers, all accounts of the key's workspace, and it starts at once. An account is the Master of at most one copier and a Follower in at most one, never both; a TradingView hook target can't be a Follower. Each Follower's symbols are scanned as it is made: exact matches are confirmed, and the rest wait for you to confirm them with `PUT .../symbols`. Nothing copies on a symbol until its mapping is confirmed. The copier records the workspace's owner as its maker.
+         */
+        post: operations["create_copier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/copiers/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview a Follower's lots
+         * @description What a 1.00 lot Master trade would be on a Follower with a sizing, before you add it or change its settings. It lists the Master symbols worth mapping (those traded in the last 90 days, and the FX majors) that have a match on the Follower, reading both accounts' symbols and balances from their hosts. It stores nothing.
+         */
+        get: operations["preview_copier"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/copiers/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Launch the sandbox copier
+         * @description Makes the workspace's free sandbox copier, with its sandbox Master and sandbox Follower (a second sandbox account at twice the Master's balance) when they don't exist yet, and answers it with `created: true`. A workspace that has one gets it back with `created: false`, so it is safe to call again. It takes no body.
+         */
+        post: operations["launch_sandbox_copier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/copiers/{copier}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a copier
+         * @description One copier of the key's workspace, with its Followers, their settings and symbol counts, and whether every host has taken its current revision.
+         */
+        get: operations["copier"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a copier
+         * @description Deletes a copier, and every host is told to drop it. Copied positions stay open on the Followers and nothing closes them any more: to keep closes flowing, pause the copier instead.
+         */
+        delete: operations["delete_copier"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a copier
+         * @description Renames, pauses or resumes a copier. Pausing stops new copies; closes and reductions of copied positions still reach the Followers. Send either field or both.
+         */
+        patch: operations["update_copier"];
+        trace?: never;
+    };
+    "/v1/copiers/{copier}/kill-switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Engage a copier's kill switch
+         * @description Engages the copier's kill switch: every copied position on every Follower is closed, and new copies are skipped `kill_switch` until it is lifted. The Master is not touched. Engaging it when it is engaged already changes nothing. The answer has `kill_switch: true` as soon as it is stored; the hosts carry it out, and `applied` turns `true` once every one has it. It takes no body. An account's own kill switch is a different call.
+         */
+        post: operations["engage_copier_kill_switch"];
+        /**
+         * Lift a copier's kill switch
+         * @description Lifts the copier's kill switch: the Master's next trades copy again, and nothing closed is reopened. Lifting it when it isn't engaged changes nothing. It takes no body.
+         */
+        delete: operations["lift_copier_kill_switch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/copiers/{copier}/followers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a Follower
+         * @description Adds a Follower to a copier, with optional settings (any left out get the default), by the same rules as making a copier. Its symbols are scanned as it joins: read them and confirm the matches that wait. A copier has at most 20 Followers, and the sandbox copier keeps its one sandbox Follower.
+         */
+        post: operations["add_follower"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/copiers/{copier}/followers/{follower}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a Follower
+         * @description Removes a Follower. Nothing copies to it any more, closes included, so its copied positions stay open for you to manage: to keep closes flowing, turn its copying off instead. Removing the last one leaves the copier with no Followers until you add one. The sandbox copier keeps its sandbox Follower.
+         */
+        delete: operations["remove_follower"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a Follower
+         * @description Changes a Follower's settings (the fields you send; the rest keep their values, `max_lots` too), turns its copying off or on (`enabled`: closes of copied positions keep flowing while it is off), or resumes it after the equity protector paused it or a symbol went into `conflict` (`resume: true`, copying starts again with the Master's next trade).
+         */
+        patch: operations["change_follower"];
+        trace?: never;
+    };
+    "/v1/copiers/{copier}/followers/{follower}/symbols": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a Follower's symbols
+         * @description Reads both accounts' symbols from their hosts and answers each mapping as a scan would leave it, storing nothing: a fresh match shows unconfirmed. When a host doesn't answer, the mappings are the stored ones and its `..._specs_read` is `false`.
+         */
+        get: operations["follower_symbols"];
+        /**
+         * Save a Follower's symbols
+         * @description Saves your choices for Master symbols, 1 to 500 at a time; those you leave out stay as they are. A confirmation stores both specifications' fingerprints as they are now, a Follower symbol other than the suggested one is a manual mapping, and `follower: null` unmaps. Both hosts must answer, and nothing is saved unless every choice is valid. The hosts get the new list.
+         */
+        put: operations["put_follower_symbols"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/copiers/{copier}/followers/{follower}/symbols/rescan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rescan a Follower's symbols
+         * @description Scans both accounts' symbols again and stores what changed: new Master symbols get a match, exact matches are confirmed, and the mappings you confirmed or chose stay as they are. Rescan after a broker renames or adds symbols, then confirm what it found. When a host doesn't answer, nothing changes. It takes no body.
+         */
+        post: operations["rescan_follower_symbols"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/copiers/{copier}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a copier's live status
+         * @description Asks every host the copier involves, at once, for what it holds now: the Master's and each Follower's connection, money and positions, and each Follower's copy status. A host has 3 seconds; one that doesn't answer is listed in `unanswered_hosts`, and its Followers show `disconnected`.
+         */
+        get: operations["copier_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/copiers/{copier}/sandbox-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a sandbox test
+         * @description Runs one quick test on the sandbox copier: a trade on the sandbox Master for the copy to follow, or the copier's kill switch. `buy` buys 1.00 EURUSD with a 20 pip stop loss and a 40 pip take profit; `partial_close` closes half the newest open position; `move_sl_breakeven` moves its stop loss to the entry price; `stale_price` buys 15 pips better than the market, so a Follower with the default price guard skips it `stale_price`; `kill_switch` engages the sandbox copier's kill switch.
+         */
+        post: operations["sandbox_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/copiers/{copier}/traces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List copy traces
+         * @description The copier's Copy trace, newest Master fill first: each copy of a Master trade to a Follower, its outcome and its timings. The first page also shows copies the Followers' hosts have made that haven't reached the trace store yet, so a copy shows at once. Traces are kept for 90 days.
+         */
+        get: operations["copy_traces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/copiers/{copier}/traces/{trace}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a copy trace
+         * @description One copy with its steps: the Master's fill, when the copier saw it, decided and sent it, and the Follower's fill, each with how long after the step before it.
+         */
+        get: operations["copy_trace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/copiers/{copier}/scorecard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a copier's scorecard
+         * @description How the copier did over its last days, for every Follower or one: delay, fill rate, slippage and the worst daily drawdown.
+         */
+        get: operations["copier_scorecard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List webhooks
+         * @description Every webhook of the key's workspace, oldest first. A workspace has at most 20.
+         */
+        get: operations["list_webhooks"];
+        put?: never;
+        /**
+         * Create a webhook
+         * @description Makes a webhook for the key's workspace. It answers the webhook without its signing secret: over the API only `secret_hint` shows, and the secret itself is in the dashboard. A workspace can have at most 20 webhooks.
+         *
+         *     The checks run in order: the body, `name`, `url`, `events`, `accounts`, then the count.
+         */
+        post: operations["create_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{webhook}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a webhook
+         * @description One webhook of the key's workspace, with its health and delivery counts.
+         */
+        get: operations["webhook"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a webhook
+         * @description Deletes the webhook. Its deliveries and their attempts go with it, and nothing more is sent to it.
+         */
+        delete: operations["delete_webhook"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a webhook
+         * @description Changes any of `name`, `url`, `events` and `accounts`, with the same rules as at create. A field left out, or `null`, keeps its value, except `accounts: null`, which opens the webhook to every account. The body is checked before the webhook is looked up, so a refused value is `422` even for an id that does not exist.
+         */
+        patch: operations["update_webhook"];
+        trace?: never;
+    };
+    "/v1/webhooks/{webhook}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate the signing secret
+         * @description Makes a new signing secret. The previous one keeps signing for 24 hours, so every attempt in that window carries both signatures, the new one first. The answer is the webhook with its new `secret_hint` and `rotation`, never the secret itself, which is only in the dashboard. Rotating again inside the window drops the older previous secret. Ending the window early is the dashboard's alone.
+         */
+        post: operations["rotate_webhook_secret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{webhook}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a webhook
+         * @description Pauses the webhook: it receives no new events, and deliveries already waiting wait for the resume. Pausing a paused or auto-paused webhook keeps its `paused_at` and makes it `paused`.
+         */
+        post: operations["pause_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{webhook}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a webhook
+         * @description Makes a paused or auto-paused webhook active again, with its failure count back at 0 and its health cleared. Waiting deliveries continue. Resuming an active webhook clears its health the same way.
+         */
+        post: operations["resume_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{webhook}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test event
+         * @description Sends a `webhook.test` event to the webhook now, with one attempt and no retries, and answers once that attempt is done: at most 15 seconds, 5 to resolve your host and 10 to send. It sends while the webhook is paused too. A test never changes the webhook's health, except that with `resume: true` a `2xx` makes a paused or auto-paused webhook active again. The body is optional: none is the same as `{}`.
+         */
+        post: operations["test_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{webhook}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a webhook's deliveries
+         * @description The webhook's deliveries from the last 30 days, newest first, filtered by the query. A page holds `limit` deliveries (50 by default). When there are more, `next` is the last one's id: pass it as `before` for the next page, until `next` is `null`.
+         */
+        get: operations["webhook_deliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{webhook}/deliveries/{delivery}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a delivery
+         * @description One delivery with the payload sent, the latest attempt's request headers and every attempt's answer.
+         */
+        get: operations["webhook_delivery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{webhook}/deliveries/{delivery}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay a delivery
+         * @description Sends a `delivered` or `failed` delivery's event again, as a new delivery, now, and answers the new delivery after its first attempt (at most 15 seconds). It keeps the event's id, so `Webhook-Id` is the same, and `replay_of` names the original. A failed first attempt is retried on the usual schedule; a replay of a test delivery is a test, with one attempt. The webhook must be active.
+         */
+        post: operations["replay_webhook_delivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{webhook}/deliveries/{delivery}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry a delivery now
+         * @description Makes a `pending` or `retrying` delivery's next attempt now instead of on the schedule, and answers the delivery after it (at most 15 seconds). If another attempt of it is already under way, none is added and the answer is the delivery as it stands. The webhook must be active.
+         */
+        post: operations["retry_webhook_delivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -420,14 +938,14 @@ export interface components {
             id: string;
             /**
              * Format: int64
-             * @description The broker account login (MT5 or MT4).
+             * @description The broker account login (MT5 or MT4), or the cTrader account's trader login.
              */
             login: number;
             /** @description The broker's trade server. */
             server: string;
             /**
-             * @description The terminal the account runs in: `mt5` or `mt4`. Some trade shapes are MT5 only: see each
-             *     operation's `x-platforms`.
+             * @description The platform the account runs on: `mt5`, `mt4` or `ctrader`. Some trade shapes are MT5 only:
+             *     see each operation's `x-platforms`.
              */
             platform: components["schemas"]["Platform"];
             /**
@@ -643,10 +1161,7 @@ export interface components {
              * @description Lots to close: the position's whole volume, or part of it.
              */
             volume: number;
-            /**
-             * @description How the closing deal may fill. Required on MT5: each symbol allows its own modes (its
-             *     `filling_modes`). Optional and ignored on MT4, which has no filling mode in a trade request.
-             */
+            /** @description How the closing deal may fill. On MT5 each symbol allows its own modes (its `filling_modes`). */
             type_filling?: components["schemas"]["Filling"] | null;
             /**
              * Format: double
@@ -662,8 +1177,7 @@ export interface components {
             deviation?: number | null;
             /**
              * Format: int64
-             * @description Your own number, kept on the closing deal. On MT4 accounts it is at most 2147483647,
-             *     and 2000000000 to 2147483647 is reserved for Brokersocket's hooks.
+             * @description Your own number, kept on the closing deal.
              */
             magic?: number | null;
             /** @description Up to 31 characters, kept on the closing deal. */
@@ -887,7 +1401,7 @@ export interface components {
              * @description Take profit price; 0 removes it.
              */
             tp: number;
-            /** @description How long the order lasts. `day` and `specified_day` are MT5 only. */
+            /** @description How long the order lasts. */
             type_time: components["schemas"]["TypeTime"];
             /**
              * Format: double
@@ -943,7 +1457,7 @@ export interface components {
             symbol: string;
             /**
              * @description What to send. `buy` and `sell` fill now; the others wait at `price`. `close_by` is refused here:
-             *     use Close by. `buy_stop_limit` and `sell_stop_limit` are MT5 only.
+             *     use Close by.
              */
             type: components["schemas"]["OrderType"];
             /**
@@ -951,10 +1465,7 @@ export interface components {
              * @description Lots. The trade server rejects a volume outside the symbol's minimum, maximum and step.
              */
             volume: number;
-            /**
-             * @description How the order may fill. Required on MT5: each symbol allows its own modes (its
-             *     `filling_modes`). Optional and ignored on MT4, which has no filling mode in a trade request.
-             */
+            /** @description How the order may fill. On MT5 each symbol allows its own modes (its `filling_modes`). */
             type_filling?: components["schemas"]["Filling"] | null;
             /**
              * Format: double
@@ -985,7 +1496,7 @@ export interface components {
              *     execution.
              */
             deviation?: number | null;
-            /** @description How long a pending order lasts. `gtc` if left out. `day` and `specified_day` are MT5 only. */
+            /** @description How long a pending order lasts. `gtc` if left out. */
             type_time?: components["schemas"]["TypeTime"] | null;
             /**
              * Format: int64
@@ -995,19 +1506,17 @@ export interface components {
             expiration?: number | null;
             /**
              * Format: int64
-             * @description Your own number for the order, kept on the order, its deals and its position. On MT4
-             *     accounts it is at most 2147483647, and 2000000000 to 2147483647 is reserved for Brokersocket's
-             *     hooks.
+             * @description Your own number for the order, kept on the order, its deals and its position.
              */
             magic?: number | null;
             /** @description Up to 31 characters, kept on the order. Brokers may replace it. */
             comment?: string | null;
         };
         /**
-         * @description The terminal the account runs in: `mt5` or `mt4`.
+         * @description The platform the account runs on: `mt5`, `mt4` or `ctrader`.
          * @enum {string}
          */
-        Platform: "mt5" | "mt4" | (string & {});
+        Platform: "mt5" | "mt4" | "ctrader" | (string & {});
         /**
          * @description A position's stop loss and take profit. Both are required, as the terminal sets both: give the one
          *     you keep as it is.
@@ -1386,7 +1895,8 @@ export interface components {
         };
         /**
          * @description MT5's `MqlTradeResult`, as the trade server (or the terminal, refusing to send) answered. MT4 accounts
-         *     answer in the same shape, with MT4's own error in `mt4_error`.
+         *     answer in the same shape, with MT4's own error in `mt4_error`, and cTrader accounts too, with
+         *     cTrader's error in `ctrader_error`.
          */
         TradeResult: {
             /**
@@ -1456,6 +1966,29 @@ export interface components {
              *     remains.
              */
             remainder_ticket?: number | null;
+            /**
+             * Format: double
+             * @description cTrader accounts only, on pending order, modify, remove (0) and set-stops (sltp) results: the
+             *     stop loss the pending order or position has after the request, 0 for none. Absent on market
+             *     orders and closes: cTrader attaches a market order's stops after the fill, so read the
+             *     position (`GET /positions`) for the levels set.
+             */
+            sl?: number | null;
+            /**
+             * Format: double
+             * @description cTrader accounts only, on pending order, modify, remove (0) and set-stops (sltp) results: the
+             *     take profit the pending order or position has after the request, 0 for none. Absent on market
+             *     orders and closes: cTrader attaches a market order's stops after the fill, so read the
+             *     position (`GET /positions`) for the levels set.
+             */
+            tp?: number | null;
+            /**
+             * @description cTrader accounts only, when cTrader refused the request: its error code (a ProtoOA error code,
+             *     such as `MARKET_CLOSED`). `retcode` is the MT5 code it maps to.
+             */
+            ctrader_error?: string | null;
+            /** @description cTrader accounts only: cTrader's description of `ctrader_error`. */
+            ctrader_error_text?: string | null;
         };
         /**
          * @description A trade call answered 503: either a refusal (the request was not recorded), or a stored request the
@@ -1469,6 +2002,1217 @@ export interface components {
          * @enum {string}
          */
         TypeTime: "gtc" | "day" | "specified" | "specified_day";
+        /** @description An answer the gateway at api.brokersocket.com gives before the call reaches the copier and webhook service: a missing or unknown API key, a rate limit, a body that is too large or not JSON, or the service not answering. */
+        GatewayError: {
+            /** @description A stable code, such as `rate_limited`. */
+            error: string;
+            /** @description What went wrong, in a sentence. */
+            message: string;
+        };
+        /** @description A refusal from the Trade copier. `errors` comes with `invalid` only: each field's messages, keyed by the field's path in the request (such as `followers.0.settings.sizing.value` or `mappings.2.follower`). It is empty when the body or query string as a whole isn't the call's shape, and `message` then says what is wrong. Over an API key, `forbidden` never comes back: the key acts for the workspace. */
+        CopierRefusal: {
+            /**
+             * @description Why the call was refused.
+             * @enum {string}
+             */
+            error: "not_found" | "invalid" | "conflict" | "forbidden" | "host_unavailable" | (string & {});
+            /** @description What went wrong, in a sentence. On `invalid`, the first field's message. */
+            message: string;
+            /** @description On `invalid` only: each field's messages, by the field's path. */
+            errors?: {
+                [key: string]: string[];
+            };
+        };
+        /** @description An account as the copier sees it: its broker login and the host it runs on. */
+        CopierAccount: {
+            /** @description The account's id (`acc_...`). */
+            id: string;
+            /** @description The broker login. */
+            login: number;
+            /** @description The broker server. */
+            server: string;
+            /**
+             * @description The account's platform.
+             * @enum {string}
+             */
+            platform: "mt5" | "mt4" | "ctrader" | (string & {});
+            /** @description The region of the account's host, such as `london`. */
+            region: string;
+            /** @description Where the account's host is, such as `London`. */
+            location: string;
+            /**
+             * @description The kind of host the account runs on.
+             * @enum {string}
+             */
+            host_kind: "shared" | "dedicated" | "internal" | "sandbox" | (string & {});
+            /** @description Whether it is a sandbox account. */
+            sandbox: boolean;
+            /**
+             * @description `copy_follower` for the sandbox copier's Follower, otherwise `null`.
+             * @enum {string|null}
+             */
+            sandbox_role: "copy_follower" | null | (string & {});
+        };
+        /** @description How many symbol mappings wait for a confirmation (`to_check`), have no match (`unmapped`), or are confirmed and in use (`confirmed`). */
+        CopierSymbolCounts: {
+            /** @description Matched mappings waiting for you to confirm them, and confirmed ones whose specifications drifted. */
+            to_check: number;
+            /** @description Master symbols with no Follower symbol. */
+            unmapped: number;
+            /** @description Confirmed mappings that copies use. */
+            confirmed: number;
+        };
+        /** @description Copies over the last 24 hours. */
+        CopierLast24h: {
+            /** @description Copies filled. */
+            copied: number;
+            /** @description Copies skipped. */
+            skipped: number;
+            /** @description When the Master's trade behind the last filled copy filled, in Unix milliseconds, or `null` when none filled. */
+            last_copy_ms: number | null;
+        };
+        /** @description How a Follower sizes a copy. `value` is above 0: at most 100 for a ratio, a multiplier or risk %, and at most 1000 lots for `fixed`. */
+        CopierSizing: {
+            /**
+             * @description `balance_ratio` and `equity_ratio` scale by the two accounts' balances or equities (both in one account currency), `multiplier` multiplies the Master's lots, `fixed` copies a fixed lot size, and `risk_pct` risks a share of the Follower's balance on the Master's stop loss.
+             * @enum {string}
+             */
+            mode: "balance_ratio" | "equity_ratio" | "multiplier" | "fixed" | "risk_pct";
+            /** @description The ratio, multiplier, lots or percent. */
+            value: number;
+        };
+        /** @description The price guard: how far the Follower's price may be from the Master's fill. Above 0, at most 10000 pips or 100%. */
+        CopierPriceDistance: {
+            /**
+             * @description The unit of `value`.
+             * @enum {string}
+             */
+            unit: "pips" | "percent";
+            /** @description The distance. */
+            value: number;
+        };
+        /** @description A Follower's copy settings, every field set. */
+        FollowerSettings: {
+            sizing: components["schemas"]["CopierSizingOpen"];
+            /** @description The largest copy, in lots, or `null` for no cap. */
+            max_lots: number | null;
+            /**
+             * @description How stops copy: `distance` keeps the Master's distance from entry, `exact_price` copies the Master's prices (Master and Follower on the same platform and broker server), `none` copies no stops.
+             * @enum {string}
+             */
+            sltp: "distance" | "exact_price" | "none" | (string & {});
+            /** @description Whether the Follower trades the opposite side. */
+            reverse: boolean;
+            /**
+             * @description `copy_on_fill` copies a pending order once it fills; `mirror_pending` places it on the Follower too.
+             * @enum {string}
+             */
+            pending: "copy_on_fill" | "mirror_pending" | (string & {});
+            /** @description The stale guard: a Master trade older than this when the Follower gets it is skipped `stale_age`. 100 to 600000. */
+            max_age_ms: number;
+            max_price_distance: components["schemas"]["CopierPriceDistanceOpen"];
+            /** @description The equity protector's daily drawdown limit in percent, or `null` when it is off. */
+            daily_drawdown_pct: number | null;
+        };
+        /** @description Follower settings to set. When a Follower is added, a field left out gets its default; when one is changed, a field left out keeps its value. `null` is the same as leaving a field out, except for `max_lots` (no cap) and `daily_drawdown_pct` (the equity protector off). A field not listed here is refused. */
+        FollowerSettingsInput: {
+            /** @description `mode` and `value`, both. Default: `balance_ratio`, 1.0. */
+            sizing?: components["schemas"]["CopierSizing"] | null;
+            /** @description Above 0 and at most 1000, or `null` for no cap. Default: 3 times the sizing factor (both accounts' balances for a ratio), at most 1000, or 5.0 for `risk_pct`. */
+            max_lots?: number | null;
+            /**
+             * @description Default: `distance`. `exact_price` needs the Master and Follower on the same platform and broker server.
+             * @enum {string|null}
+             */
+            sltp?: "distance" | "exact_price" | "none" | null;
+            /** @description Default: `false`. */
+            reverse?: boolean | null;
+            /**
+             * @description Default: `copy_on_fill`.
+             * @enum {string|null}
+             */
+            pending?: "copy_on_fill" | "mirror_pending" | null;
+            /** @description 100 to 600000. Default: 5000. */
+            max_age_ms?: number | null;
+            /** @description `unit` and `value`, both. Default: 5 pips. */
+            max_price_distance?: components["schemas"]["CopierPriceDistance"] | null;
+            /** @description Above 0 and below 100, or `null` for off. Default: off. */
+            daily_drawdown_pct?: number | null;
+        };
+        /** @description A Follower in a copier list. */
+        CopierFollowerBrief: {
+            /** @description The Follower's id (`cf_...`), for the Follower calls. */
+            id: string;
+            account: components["schemas"]["CopierAccount"];
+            /** @description `false` while its copying is off. */
+            enabled: boolean;
+        };
+        /** @description A Follower of a copier. */
+        CopierFollower: {
+            /** @description The Follower's id (`cf_...`), for the Follower calls. Not its account id. */
+            id: string;
+            account: components["schemas"]["CopierAccount"];
+            /** @description `false` while its copying is off; closes of copied positions still reach it. */
+            enabled: boolean;
+            settings: components["schemas"]["FollowerSettings"];
+            /** @description How many times the Follower was resumed (`resume: true`). */
+            resume_seq: number;
+            /**
+             * @description `same_host` when the Follower runs on the Master's host, otherwise `cross_host`.
+             * @enum {string}
+             */
+            hop: "same_host" | "cross_host" | (string & {});
+            /**
+             * @description What the Follower's host last reported, or `null` before it has.
+             * @enum {string|null}
+             */
+            engine_status: "synced" | "paused" | "conflict" | "spec_drift" | "stalled" | "equity_protector" | "kill_switch" | "billing_hold" | "disconnected" | null | (string & {});
+            /** @description Why, when the host said. */
+            engine_reason: string | null;
+            /** @description The symbol the status is about, when it is one symbol's. */
+            engine_symbol: string | null;
+            /** @description When the host reported the status, in Unix milliseconds. */
+            engine_status_at: number | null;
+            symbols: components["schemas"]["CopierSymbolCounts"];
+        };
+        /** @description A copier as the list shows it. */
+        CopierSummary: {
+            /** @description The copier's id (`cp_...`). */
+            id: string;
+            /** @description Its name, 1 to 64 characters. */
+            name: string;
+            /**
+             * @description `paused` stops new copies; closes and reductions of copied positions still reach the Followers.
+             * @enum {string}
+             */
+            status: "active" | "paused" | (string & {});
+            /** @description Whether the copier's kill switch is engaged. */
+            kill_switch: boolean;
+            /** @description When the kill switch was engaged, in Unix milliseconds, or `null` while it is not. */
+            kill_switch_at: number | null;
+            /** @description Whether it is the workspace's sandbox copier. */
+            is_sandbox: boolean;
+            /** @description The version of the copier's setup its hosts run, which `applied` compares against. It goes up when the copier is paused or resumed, its kill switch is engaged or lifted, a Follower is added, changed or removed, symbol mappings change, or one of its accounts gets new broker details. A rename alone doesn't raise it. */
+            revision: number;
+            /** @description `true` once every host the copier involves has taken the current revision. */
+            applied: boolean;
+            master: components["schemas"]["CopierAccount"];
+            /** @description Its Followers. */
+            followers: components["schemas"]["CopierFollowerBrief"][];
+            symbols: components["schemas"]["CopierSymbolCounts"];
+            /** @description Copies over the last 24 hours. */
+            last_24h: components["schemas"]["CopierLast24h"] | null;
+            /** @description When it was made, in Unix milliseconds. */
+            created_at: number;
+        };
+        /** @description A copier: a Master account whose trades its Followers copy. */
+        Copier: {
+            /** @description The copier's id (`cp_...`). */
+            id: string;
+            /** @description Its name, 1 to 64 characters. */
+            name: string;
+            /**
+             * @description `paused` stops new copies; closes and reductions of copied positions still reach the Followers.
+             * @enum {string}
+             */
+            status: "active" | "paused" | (string & {});
+            /** @description Whether the copier's kill switch is engaged. */
+            kill_switch: boolean;
+            /** @description When the kill switch was engaged, in Unix milliseconds, or `null` while it is not. */
+            kill_switch_at: number | null;
+            /** @description Whether it is the workspace's sandbox copier. */
+            is_sandbox: boolean;
+            /** @description The version of the copier's setup its hosts run, which `applied` compares against. It goes up when the copier is paused or resumed, its kill switch is engaged or lifted, a Follower is added, changed or removed, symbol mappings change, or one of its accounts gets new broker details. A rename alone doesn't raise it. */
+            revision: number;
+            /** @description `true` once every host the copier involves has taken the current revision. */
+            applied: boolean;
+            /** @description The hosts that haven't taken the current revision yet; they are retried until they do. */
+            pending_hosts: string[];
+            master: components["schemas"]["CopierAccount"];
+            /** @description Its Followers, up to 20; none once the last one is removed. */
+            followers: components["schemas"]["CopierFollower"][];
+            symbols: components["schemas"]["CopierSymbolCounts"];
+            /** @description Copies over the last 24 hours. */
+            last_24h: components["schemas"]["CopierLast24h"] | null;
+            /** @description The name of who made it: the workspace's owner for a copier made with an API key. */
+            created_by: string;
+            /** @description When it was made, in Unix milliseconds. */
+            created_at: number;
+            /** @description When it last changed, in Unix milliseconds. */
+            updated_at: number;
+        };
+        /** @description The workspace's copiers, the sandbox copier last. */
+        CopierList: {
+            /** @description Every copier. */
+            copiers: components["schemas"]["CopierSummary"][];
+        };
+        /** @description A deleted copier. */
+        CopierDeleted: {
+            /** @description The deleted copier's id. */
+            copier: string;
+            /**
+             * @description Always `true`.
+             * @constant
+             */
+            deleted: true;
+            /** @description A reminder that copied positions stay open and nothing manages them any more. */
+            message: string;
+        };
+        /** @description The copier after a Follower left it. */
+        CopierFollowerRemoved: {
+            copier: components["schemas"]["Copier"];
+            /** @description A reminder that the Follower's copied positions stay open and nothing manages them any more. */
+            message: string;
+        };
+        /** @description The workspace's sandbox copier. */
+        SandboxCopierLaunch: {
+            copier: components["schemas"]["Copier"];
+            /** @description `true` when this call made it, `false` when the workspace had it already. */
+            created: boolean;
+        };
+        /** @description One quick test on the sandbox copier. */
+        CopierSandboxTest: {
+            /**
+             * @description The test to run.
+             * @enum {string}
+             */
+            action: "buy" | "partial_close" | "move_sl_breakeven" | "stale_price" | "kill_switch";
+        };
+        /** @description What a quick test did. */
+        CopierSandboxTestResult: {
+            /**
+             * @description The test that ran.
+             * @enum {string}
+             */
+            action: "buy" | "partial_close" | "move_sl_breakeven" | "stale_price" | "kill_switch" | (string & {});
+            /** @description The sandbox Master's position the test traded, or `null` (the kill switch). */
+            ticket: number | null;
+            /** @description What happened, in a sentence. */
+            message: string;
+        };
+        /** @description What a 1.00 lot Master trade on one symbol becomes on the Follower. */
+        CopierLotPreviewRow: {
+            /** @description The Master's symbol. */
+            master_symbol: string;
+            /** @description The Follower symbol it matches. */
+            follower_symbol: string;
+            /**
+             * @description How sure the match is.
+             * @enum {string}
+             */
+            tier: "exact" | "suffix" | "alias" | (string & {});
+            /** @description The Master symbol's contract size. */
+            master_contract_size: number;
+            /** @description The Follower symbol's contract size. */
+            follower_contract_size: number;
+            /** @description The Follower's lots, or `null` when the sizing factor can't be known. */
+            lots: number | null;
+            /** @description Whether max lots cut it. */
+            capped: boolean;
+            /** @description Whether the contract sizes differ by more than 30%, so the lots differ from the sizing alone. */
+            normalized: boolean;
+        };
+        /** @description A lot preview: nothing is stored. */
+        CopierLotPreview: {
+            /** @description The Master's account id. */
+            master: string;
+            /** @description The Follower's account id. */
+            follower: string;
+            sizing: components["schemas"]["CopierSizingOpen"];
+            /** @description The cap the preview used, or `null` for none. */
+            max_lots: number | null;
+            /** @description The sizing factor before contract sizes, or `null` when it can't be known (risk % needs the Master's stop, a ratio both balances). */
+            factor: number | null;
+            /** @description `null` when the Master's host didn't answer. */
+            master_balance: number | null;
+            /** @description `null` when the Follower's host didn't answer. */
+            follower_balance: number | null;
+            /** @description `null` when the Master's host didn't answer. */
+            master_equity: number | null;
+            /** @description `null` when the Follower's host didn't answer. */
+            follower_equity: number | null;
+            /** @description `null` while unknown. */
+            master_currency: string | null;
+            /** @description `null` while unknown. */
+            follower_currency: string | null;
+            /** @description One row for each Master symbol worth mapping that has a match on the Follower. */
+            rows: components["schemas"]["CopierLotPreviewRow"][];
+        };
+        /** @description A symbol's specification as its broker lists it now. */
+        CopierSymbolSpec: {
+            /** @description The symbol. */
+            name: string;
+            /** @description Units in 1.00 lot. */
+            contract_size: number;
+            /** @description Price digits. */
+            digits: number;
+            /** @description The currency profit is in. */
+            profit_currency: string;
+            /** @description The smallest lot size. */
+            volume_min: number;
+            /** @description The lot step. */
+            volume_step: number;
+            /** @description The largest lot size. */
+            volume_max: number;
+        };
+        /** @description What a side's specification was when the mapping was matched or saved: a change means the broker changed the contract. */
+        CopierSymbolFingerprint: {
+            /** @description Units in 1.00 lot. */
+            contract_size: number;
+            /** @description Price digits. */
+            digits: number;
+            /** @description The currency profit is in. */
+            profit_currency: string;
+        };
+        /** @description Which Follower symbol trades a Master symbol. */
+        CopierSymbolMapping: {
+            /** @description The Master's symbol. */
+            master: string;
+            /** @description The Follower's symbol, or `null` while unmapped. */
+            follower: string | null;
+            /**
+             * @description How it was matched: `exact`, `suffix` (a broker suffix or prefix), `alias` (another name), `manual` (chosen by hand) or `unmapped`.
+             * @enum {string}
+             */
+            tier: "exact" | "suffix" | "alias" | "manual" | "unmapped" | (string & {});
+            /** @description Whether copies use it. Nothing copies on a symbol until its mapping is confirmed. */
+            confirmed: boolean;
+            /**
+             * @description Why the Master symbol is listed: `traded` in the last 90 days, `fx_major`, `listed` (the sandbox, where every symbol is), or `stored`.
+             * @enum {string}
+             */
+            source: "traded" | "fx_major" | "listed" | "stored" | (string & {});
+            /** @description The Master symbol's specification now, or `null` when its host didn't answer. */
+            master_spec: components["schemas"]["CopierSymbolSpec"] | null;
+            /** @description The Follower symbol's specification now, or `null` (unmapped, or its host didn't answer). */
+            follower_spec: components["schemas"]["CopierSymbolSpec"] | null;
+            /** @description `null` while unmapped. */
+            master_fingerprint: components["schemas"]["CopierSymbolFingerprint"] | null;
+            /** @description `null` while unmapped. */
+            follower_fingerprint: components["schemas"]["CopierSymbolFingerprint"] | null;
+            /** @description `true` when the mapping is confirmed and a broker has changed a specification since. */
+            drift: boolean;
+            /** @description A 1.00 lot Master trade on the Follower with its settings, or `null` when it can't be known. */
+            preview_lots: number | null;
+            /** @description Whether max lots cut `preview_lots`. */
+            capped: boolean;
+            /** @description Whether the contract sizes differ by more than 30%. */
+            normalized: boolean;
+        };
+        /** @description A Follower's symbol mappings. */
+        CopierFollowerSymbols: {
+            /** @description The copier's id. */
+            copier: string;
+            /** @description The Follower's id (`cf_...`). */
+            follower: string;
+            /** @description The Master's account id. */
+            master_account: string;
+            /** @description The Follower's account id. */
+            follower_account: string;
+            /** @description By Master symbol. */
+            mappings: components["schemas"]["CopierSymbolMapping"][];
+            counts: components["schemas"]["CopierSymbolCounts"];
+            /** @description Every symbol the Follower's broker lists, to map one by hand; empty when its host didn't answer. */
+            follower_symbols: string[];
+            /** @description `false` when the Master's host didn't answer: the mappings are then the stored ones. */
+            master_specs_read: boolean;
+            /** @description `false` when the Follower's host didn't answer. */
+            follower_specs_read: boolean;
+        };
+        /** @description Your choice for one Master symbol. */
+        CopierSymbolChoice: {
+            /** @description The Master's symbol. */
+            master: string;
+            /** @description The Follower's symbol, or `null` (or left out) to unmap it. One other than the suggested match is a manual mapping. */
+            follower?: string | null;
+            /** @description Whether copies use it. An unmapped symbol can't be confirmed. */
+            confirmed: boolean;
+        };
+        /** @description Mappings to save; Master symbols left out stay as they are. */
+        PutFollowerSymbols: {
+            /** @description 1 to 500 choices. */
+            mappings: components["schemas"]["CopierSymbolChoice"][];
+        };
+        /** @description An open position on an account, copied or not. */
+        CopierPosition: {
+            /** @description The position's ticket. */
+            ticket: number;
+            /** @description The symbol. */
+            symbol: string;
+            /**
+             * @description The position's side.
+             * @enum {string}
+             */
+            side: "buy" | "sell" | (string & {});
+            /** @description Lots. */
+            volume: number;
+            /** @description The entry price. */
+            price_open: number;
+            /** @description The stop loss, or `null` when none is set. */
+            sl: number | null;
+            /** @description The take profit, or `null` when none is set. */
+            tp: number | null;
+            /** @description The floating profit in the account currency. */
+            profit: number | null;
+        };
+        /** @description The Master as its host reports it now. */
+        CopierMasterLive: {
+            /** @description The Master's account id. */
+            account: string;
+            /** @description Whether its terminal is connected to the broker. */
+            connected: boolean;
+            /** @description `null` while unknown. */
+            balance: number | null;
+            /** @description `null` while unknown. */
+            equity: number | null;
+            /** @description `null` while unknown. */
+            currency: string | null;
+            /** @description How many positions are open. */
+            open_positions: number;
+            /** @description Its open positions. */
+            positions: components["schemas"]["CopierPosition"][];
+            /**
+             * @description How the host learns of the Master's trades: `push`, or `poll` for an MT4 Master. `null` when the host didn't say.
+             * @enum {string|null}
+             */
+            feed: "push" | "poll" | null | (string & {});
+        };
+        /** @description A symbol the Follower's host is holding back. */
+        CopierSymbolBlock: {
+            /** @description The symbol. */
+            symbol: string;
+            /** @description Why it is held back, such as `conflict`, `spec_drift` or `stalled`. */
+            status: string;
+            /** @description More about it, when the host said. */
+            reason: string | null;
+        };
+        /** @description A Follower as its host reports it now. */
+        CopierFollowerLive: {
+            /** @description The Follower's id (`cf_...`). */
+            follower: string;
+            /** @description The Follower's account id. */
+            account: string;
+            /**
+             * @description Its copy status. `disconnected` too when its host didn't answer, or has no word on it yet.
+             * @enum {string}
+             */
+            status: "synced" | "paused" | "conflict" | "spec_drift" | "stalled" | "equity_protector" | "kill_switch" | "billing_hold" | "disconnected" | (string & {});
+            /** @description Why, when there is more to say. */
+            reason: string | null;
+            /** @description The symbol the status is about, when it is one symbol's. */
+            symbol: string | null;
+            /** @description Symbols its host is holding back. */
+            symbols: components["schemas"]["CopierSymbolBlock"][];
+            /** @description `null` while unknown. */
+            balance: number | null;
+            /** @description `null` while unknown. */
+            equity: number | null;
+            /** @description `null` while unknown. */
+            currency: string | null;
+            /** @description How many copied positions are open. */
+            open_positions: number;
+            /** @description Every open position on the account, copied or not. */
+            positions: components["schemas"]["CopierPosition"][];
+            /** @description How far equity is below the broker day's starting balance now, in percent. */
+            daily_drawdown_pct: number | null;
+            /** @description The equity protector's limit, or `null` when it is off. */
+            daily_drawdown_limit_pct: number | null;
+            /** @description When the host last read the account, in Unix milliseconds. */
+            last_snapshot_ms: number | null;
+            /**
+             * @description `same_host` when the Follower runs on the Master's host, otherwise `cross_host`.
+             * @enum {string}
+             */
+            hop: "same_host" | "cross_host" | (string & {});
+        };
+        /** @description A copier's live status, from every host it involves. */
+        CopierStatus: {
+            /** @description The copier's id. */
+            copier: string;
+            /** @description The lowest revision the answering hosts hold, or `null` when none answered. */
+            revision: number | null;
+            /** @description `null` when the Master's host didn't answer. */
+            master: components["schemas"]["CopierMasterLive"] | null;
+            /** @description Each Follower. */
+            followers: components["schemas"]["CopierFollowerLive"][];
+            /** @description The hosts that didn't answer within 3 seconds. */
+            unanswered_hosts: string[];
+            /** @description When the status was read, in Unix milliseconds. */
+            checked_ms: number;
+        };
+        /** @description One copy of one Master trade to one Follower. */
+        CopyTrace: {
+            /** @description `{master}-{seq}-{follower}`: the Master's account, its trade's sequence number and the Follower's account. */
+            id: string;
+            /** @description The copier's id. */
+            copier: string;
+            /** @description The Master's account id. */
+            master: string;
+            /** @description The sequence number of the Master's trade. */
+            seq: number;
+            /** @description The Follower's account id. */
+            follower: string;
+            /** @description The Master's position the trade was on. */
+            position: string;
+            /**
+             * @description What the Master did.
+             * @enum {string}
+             */
+            kind: "open" | "partial_close" | "close" | "modify_sltp" | "pending_place" | "pending_modify" | "pending_cancel" | (string & {});
+            /** @description The Master's symbol. */
+            master_symbol: string;
+            /** @description The Follower's symbol, or `null` when it had none. */
+            follower_symbol: string | null;
+            /**
+             * @description The Follower's side (the opposite of the Master's on a reversed Follower).
+             * @enum {string}
+             */
+            side: "buy" | "sell" | (string & {});
+            /**
+             * @description The Master's side, or `null` from a host from before it was recorded.
+             * @enum {string|null}
+             */
+            master_side: "buy" | "sell" | null | (string & {});
+            /** @description The Master's lots. */
+            master_volume: number;
+            /** @description The Follower's lots. */
+            follower_volume: number;
+            /**
+             * @description The outcome.
+             * @enum {string}
+             */
+            result: "filled" | "skipped" | "failed" | "pending" | (string & {});
+            /**
+             * @description Why: `copied` and `max_lots` (capped) are fills; the rest say why a copy was skipped or failed.
+             * @enum {string}
+             */
+            code: "copied" | "max_lots" | "stale_price" | "stale_age" | "unmapped_symbol" | "kill_switch" | "conflict" | "follower_unreachable" | "billing_hold" | "spec_drift" | "paused" | "equity_protector" | "below_min_lot" | "sizing_refused" | "broker_rejected" | "unknown_outcome" | "not_copied_existing" | (string & {});
+            /** @description More about a skip or a failure, such as a broker's retcode. */
+            message: string | null;
+            /** @description When the Master's trade filled, in Unix milliseconds. */
+            master_fill_ms: number;
+            /** @description When the copier saw it. */
+            seen_ms: number;
+            /** @description When the copier decided, or `null`. */
+            decided_ms: number | null;
+            /** @description When the copy was sent, or `null`. */
+            sent_ms: number | null;
+            /** @description When the copy filled, or `null`. */
+            follower_fill_ms: number | null;
+            /** @description The Master's fill price. */
+            master_price: number;
+            /** @description The Follower's fill price, or `null`. */
+            follower_price: number | null;
+            /** @description The Follower's fill against the Master's, in pips. */
+            slippage_pips: number | null;
+            /** @description The slippage in money, in `currency`. */
+            slippage_money: number | null;
+            /** @description The currency of `slippage_money`. */
+            currency: string | null;
+            /** @description The Follower's ticket, or `null`. */
+            ticket: number | null;
+            /** @description The copier's internal plan id for the copy, or `null`. */
+            plan: string | null;
+            /** @description The Master's fill to the Follower's, when both are known. */
+            delay_ms: number | null;
+        };
+        /** @description One step of a copy. */
+        CopyTraceStep: {
+            /**
+             * @description The step.
+             * @enum {string}
+             */
+            name: "master_fill" | "seen" | "decided" | "sent" | "follower_fill" | (string & {});
+            /** @description When it happened, in Unix milliseconds, or `null` when it didn't. */
+            at_ms: number | null;
+            /** @description How long after the known step before it, or `null`. */
+            ms: number | null;
+        };
+        /** @description One copy with its steps. */
+        CopyTraceDetail: {
+            /** @description `{master}-{seq}-{follower}`: the Master's account, its trade's sequence number and the Follower's account. */
+            id: string;
+            /** @description The copier's id. */
+            copier: string;
+            /** @description The Master's account id. */
+            master: string;
+            /** @description The sequence number of the Master's trade. */
+            seq: number;
+            /** @description The Follower's account id. */
+            follower: string;
+            /** @description The Master's position the trade was on. */
+            position: string;
+            /**
+             * @description What the Master did.
+             * @enum {string}
+             */
+            kind: "open" | "partial_close" | "close" | "modify_sltp" | "pending_place" | "pending_modify" | "pending_cancel" | (string & {});
+            /** @description The Master's symbol. */
+            master_symbol: string;
+            /** @description The Follower's symbol, or `null` when it had none. */
+            follower_symbol: string | null;
+            /**
+             * @description The Follower's side (the opposite of the Master's on a reversed Follower).
+             * @enum {string}
+             */
+            side: "buy" | "sell" | (string & {});
+            /**
+             * @description The Master's side, or `null` from a host from before it was recorded.
+             * @enum {string|null}
+             */
+            master_side: "buy" | "sell" | null | (string & {});
+            /** @description The Master's lots. */
+            master_volume: number;
+            /** @description The Follower's lots. */
+            follower_volume: number;
+            /**
+             * @description The outcome.
+             * @enum {string}
+             */
+            result: "filled" | "skipped" | "failed" | "pending" | (string & {});
+            /**
+             * @description Why: `copied` and `max_lots` (capped) are fills; the rest say why a copy was skipped or failed.
+             * @enum {string}
+             */
+            code: "copied" | "max_lots" | "stale_price" | "stale_age" | "unmapped_symbol" | "kill_switch" | "conflict" | "follower_unreachable" | "billing_hold" | "spec_drift" | "paused" | "equity_protector" | "below_min_lot" | "sizing_refused" | "broker_rejected" | "unknown_outcome" | "not_copied_existing" | (string & {});
+            /** @description More about a skip or a failure, such as a broker's retcode. */
+            message: string | null;
+            /** @description When the Master's trade filled, in Unix milliseconds. */
+            master_fill_ms: number;
+            /** @description When the copier saw it. */
+            seen_ms: number;
+            /** @description When the copier decided, or `null`. */
+            decided_ms: number | null;
+            /** @description When the copy was sent, or `null`. */
+            sent_ms: number | null;
+            /** @description When the copy filled, or `null`. */
+            follower_fill_ms: number | null;
+            /** @description The Master's fill price. */
+            master_price: number;
+            /** @description The Follower's fill price, or `null`. */
+            follower_price: number | null;
+            /** @description The Follower's fill against the Master's, in pips. */
+            slippage_pips: number | null;
+            /** @description The slippage in money, in `currency`. */
+            slippage_money: number | null;
+            /** @description The currency of `slippage_money`. */
+            currency: string | null;
+            /** @description The Follower's ticket, or `null`. */
+            ticket: number | null;
+            /** @description The copier's internal plan id for the copy, or `null`. */
+            plan: string | null;
+            /** @description The Master's fill to the Follower's, when both are known. */
+            delay_ms: number | null;
+            /** @description Master fill, seen, decided, sent and Follower fill, in order. */
+            steps: components["schemas"]["CopyTraceStep"][];
+        };
+        /** @description A page of copy traces, newest Master fill first. */
+        CopyTracePage: {
+            /** @description The page. */
+            traces: components["schemas"]["CopyTrace"][];
+            /** @description Pass as `cursor` for the next (older) page; `null` on the last page. */
+            next: string | null;
+            /** @description On the first page only: the last 24 hours' traces that pass the filters. `null` on later pages. */
+            count_24h: number | null;
+        };
+        /** @description How a copier did over its last days. Anything with nothing to measure is `null`. */
+        CopierScorecard: {
+            /** @description The window used, 1 to 90. */
+            days: number;
+            /** @description The median Master fill to Follower fill of filled copies. */
+            median_delay_ms: number | null;
+            /** @description The 95th percentile of the same. */
+            p95_delay_ms: number | null;
+            /** @description 0 to 1. Deliberate skips (`paused`, `kill_switch`, `billing_hold`, `equity_protector`, `not_copied_existing`) and mirrored pending orders count neither for nor against it. */
+            fill_rate: number | null;
+            /** @description The average slippage of filled copies, in pips. */
+            avg_slippage_pips: number | null;
+            /** @description The same in money, only when every filled copy's slippage is in one currency. */
+            avg_slippage_money: number | null;
+            /** @description That currency. */
+            currency: string | null;
+            /** @description The worst daily drawdown a Follower reported. */
+            worst_daily_drawdown_pct: number | null;
+            /** @description When a Follower's host last read its account, in Unix milliseconds. */
+            last_snapshot_ms: number | null;
+        };
+        /** @description A Follower to add. */
+        CreateCopierFollower: {
+            /** @description The Follower's account id (`acc_...`). */
+            account: string;
+            /** @description Settings; any left out get the default. */
+            settings?: components["schemas"]["FollowerSettingsInput"] | null;
+        };
+        /** @description A new copier. */
+        CreateCopier: {
+            /** @description 1 to 64 characters. */
+            name: string;
+            /** @description The Master's account id (`acc_...`). */
+            master_account: string;
+            /** @description At least one Follower and at most 20, each a different account. */
+            followers: components["schemas"]["CreateCopierFollower"][];
+        };
+        /** @description A change to a copier: either field or both. A field left out (or `null`) keeps its value. */
+        UpdateCopier: {
+            /** @description 1 to 64 characters. */
+            name?: string | null;
+            /**
+             * @description `paused` stops new copies; closes still reach the Followers. `active` resumes.
+             * @enum {string|null}
+             */
+            status?: "active" | "paused" | null;
+        };
+        /** @description A change to a Follower: any of the fields. */
+        ChangeFollower: {
+            /** @description The settings to change; the rest keep their values. */
+            settings?: components["schemas"]["FollowerSettingsInput"] | null;
+            /** @description `false` turns its copying off (closes keep flowing); `true` turns it back on. */
+            enabled?: boolean | null;
+            /** @description `true` resumes a Follower the equity protector paused, or a symbol in `conflict`. `false` is refused. */
+            resume?: boolean | null;
+        };
+        /**
+         * @description One of the 13 webhook event types, in catalog order: Trading, then Account health, then TradingView.
+         * @enum {string}
+         */
+        WebhookEventType: "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | (string & {});
+        /**
+         * @description A subscription pattern: `*` for every event, an event type such as `deal.created`, a group (`trading.*`, `account_health.*`, `tradingview.*`), or a prefix (`deal.*`, `request.*`, `order.*`, `account.*`, `kill_switch.*`, `billing_hold.*`, `alert.*`, `delivery.*`). `account.*` covers the three `account.` events only, not the whole Account health group. `webhook.test` is not a pattern.
+         * @enum {string}
+         */
+        WebhookEventPattern: "*" | "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "trading.*" | "account_health.*" | "tradingview.*" | "deal.*" | "request.*" | "order.*" | "account.*" | "kill_switch.*" | "billing_hold.*" | "alert.*" | "delivery.*";
+        /** @description A signing secret rotation whose 24 hour window is still open. During it every attempt is signed with the new secret and the previous one. */
+        WebhookRotation: {
+            /**
+             * Format: int64
+             * @description When the previous secret stops signing, Unix milliseconds: 24 hours after the rotation.
+             */
+            previous_expires_at: number;
+            /**
+             * Format: int64
+             * @description When the secret was rotated, Unix milliseconds.
+             */
+            rotated_at: number;
+            /** @description The name of the person who rotated it, or `null` when an API key did (or the person is gone). */
+            rotated_by: string | null;
+        };
+        /** @description How the webhook's deliveries have been going. Test deliveries never change it. */
+        WebhookHealth: {
+            /**
+             * Format: int64
+             * @description Deliveries in a row that failed after their last attempt. At 24 an active webhook is auto-paused. A delivered delivery or a resume sets it back to 0.
+             */
+            consecutive_failures: number;
+            /**
+             * Format: int64
+             * @description When the current run of failed attempts started, Unix milliseconds, or `null`.
+             */
+            failing_since: number | null;
+            /**
+             * Format: int32
+             * @description The HTTP status of the last failed attempt, or `null` when it got no HTTP answer or nothing has failed.
+             */
+            last_failure_status: number | null;
+            /**
+             * @description Why the last failed attempt got no HTTP answer: `timeout`, `connect_failed`, `dns_failed` or `blocked_address`. `null` when it had an HTTP status or nothing has failed.
+             * @enum {string|null}
+             */
+            last_failure_error: "timeout" | "connect_failed" | "dns_failed" | "blocked_address" | null | (string & {});
+        };
+        /** @description Delivery counts. Test deliveries count in `deliveries_30d` and `last_delivery_at` only. */
+        WebhookStats: {
+            /**
+             * Format: int64
+             * @description When the latest attempt to this webhook started, Unix milliseconds, or `null` before any.
+             */
+            last_delivery_at: number | null;
+            /**
+             * Format: int64
+             * @description Deliveries delivered in the last 24 hours, tests left out.
+             */
+            delivered_24h: number;
+            /**
+             * Format: int64
+             * @description Deliveries failed in the last 24 hours, tests left out.
+             */
+            failed_24h: number;
+            /**
+             * Format: int64
+             * @description Every delivery made in the last 30 days, the time deliveries are kept.
+             */
+            deliveries_30d: number;
+        };
+        /** @description A webhook: where Brokersocket posts the events it subscribes to. Answers never carry the signing secret. */
+        Webhook: {
+            /** @description The webhook's id, `wh_` and 26 characters. */
+            id: string;
+            /** @description The webhook's name, 1 to 64 characters. */
+            name: string;
+            /**
+             * Format: uri
+             * @description The https URL each delivery is posted to.
+             */
+            url: string;
+            /** @description The subscription as stored: its patterns, deduplicated and sorted. */
+            events: components["schemas"]["WebhookEventPatternOpen"][];
+            /** @description The event types the patterns cover, in catalog order. */
+            matches: components["schemas"]["WebhookEventType"][];
+            /** @description The account ids the webhook is limited to, sorted, or `null` for every account of the workspace. An event with no account goes to the webhook either way. */
+            accounts: string[] | null;
+            /**
+             * @description `active` receives events. `paused` (by a person or a key) and `auto_paused` (after 24 failed deliveries in a row) receive no new events, and their waiting deliveries wait.
+             * @enum {string}
+             */
+            status: "active" | "paused" | "auto_paused" | (string & {});
+            /**
+             * Format: int64
+             * @description When it was paused, Unix milliseconds, or `null` while active.
+             */
+            paused_at: number | null;
+            /** @description The last 4 characters of the signing secret, without the base64 padding. */
+            secret_hint: string;
+            /** @description The open signing secret rotation, or `null` when there is none. */
+            rotation: components["schemas"]["WebhookRotation"] | null;
+            health: components["schemas"]["WebhookHealth"];
+            stats: components["schemas"]["WebhookStats"];
+            /** @description The name of the person who made it, or `null` when an API key made it (or the person is gone). */
+            created_by: string | null;
+            /**
+             * @description Where it was made.
+             * @enum {string}
+             */
+            created_via: "dashboard" | "api" | "mcp" | (string & {});
+            /**
+             * Format: int64
+             * @description When it was made, Unix milliseconds.
+             */
+            created_at: number;
+            /**
+             * Format: int64
+             * @description When it was last changed, paused, resumed or rotated, Unix milliseconds. Deliveries don't change it, except an auto-pause.
+             */
+            updated_at: number;
+        };
+        /** @description Every webhook of the key's workspace, oldest first. A workspace has at most 20. */
+        WebhookList: {
+            /** @description The webhooks, oldest first. */
+            webhooks: components["schemas"]["Webhook"][];
+        };
+        /** @description A new webhook. Unknown fields are refused. */
+        NewWebhook: {
+            /** @description 1 to 64 characters once trimmed, with no control characters. Stored trimmed. */
+            name: string;
+            /** @description An `https://` URL on port 443, with no username, password or fragment, whose host is not a local name or a private, local or reserved address. */
+            url: string;
+            /** @description 1 to 32 patterns. They are stored deduplicated and sorted. */
+            events: components["schemas"]["WebhookEventPattern"][];
+            /** @description 1 to 100 distinct account ids of the workspace to limit the webhook to, or `null` (the default) for every account. */
+            accounts?: string[] | null;
+        };
+        /** @description The fields to change. A field left out keeps its value; so does `null`, except for `accounts`, where `null` opens the webhook to every account. `{}` changes nothing. Unknown fields are refused. */
+        ChangeWebhook: {
+            /** @description 1 to 64 characters once trimmed, with no control characters. */
+            name?: string | null;
+            /** @description The same rules as at create: `https://`, port 443, no private or local address. */
+            url?: string | null;
+            /** @description 1 to 32 patterns, replacing the subscription. */
+            events?: components["schemas"]["WebhookEventPattern"][] | null;
+            /** @description 1 to 100 distinct account ids of the workspace, or `null` for every account. */
+            accounts?: string[] | null;
+        };
+        /** @description The webhook is gone, with its deliveries. */
+        WebhookDeleted: {
+            /**
+             * @description Always `true`.
+             * @constant
+             */
+            deleted: true;
+            /** @description The id from the path. */
+            id: string;
+        };
+        /** @description Options for a test send. An empty body is the same as `{}`. Unknown fields are refused. */
+        WebhookTestRequest: {
+            /**
+             * @description When the test is delivered (a `2xx`), make a `paused` or `auto_paused` webhook active again, with its failures back at 0.
+             * @default false
+             */
+            resume?: boolean;
+        };
+        /** @description The webhook a delivery is for. */
+        WebhookDeliveryEndpoint: {
+            /** @description The webhook's id. */
+            id: string;
+            /** @description The webhook's name now. */
+            name: string;
+            /** @description The webhook's URL now. Only in a delivery's detail, not in a list. */
+            url?: string;
+        };
+        /** @description The account the event happened on, as the event's payload carries it. */
+        WebhookDeliveryAccount: {
+            /** @description The account's id. */
+            id: string;
+            /** @description The broker's trade server, or `null` if the account was gone when the event was made. */
+            server: string | null;
+            /**
+             * Format: int64
+             * @description The account's login, or `null` if the account was gone when the event was made.
+             */
+            login: number | null;
+        };
+        /** @description One event sent to one webhook, as a list shows it. */
+        WebhookDelivery: {
+            /** @description The delivery's id, `wdl_` and 26 characters. Ids sort by creation time. */
+            id: string;
+            /** @description The event's id, `evt_` and 26 characters: the `Webhook-Id` header. A replay keeps it. */
+            event_id: string;
+            /**
+             * @description The event's type, or `webhook.test` for a test.
+             * @enum {string}
+             */
+            event_type: "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "webhook.test" | (string & {});
+            endpoint: components["schemas"]["WebhookDeliveryEndpoint"];
+            /** @description The account the event happened on, or `null` for an event with no account. */
+            account: components["schemas"]["WebhookDeliveryAccount"] | null;
+            /** @description Whether this is a test delivery (or a replay of one). */
+            test: boolean;
+            /** @description The id of the delivery this one replays, or `null`. */
+            replay_of: string | null;
+            /**
+             * @description `pending` before the first attempt, `retrying` while more attempts are due, then `delivered` (a `2xx`) or `failed` (the last attempt failed).
+             * @enum {string}
+             */
+            state: "pending" | "retrying" | "delivered" | "failed" | (string & {});
+            /**
+             * Format: int32
+             * @description Attempts made so far.
+             */
+            attempts: number;
+            /**
+             * @description 8, or 1 for a test delivery.
+             * @enum {integer}
+             */
+            max_attempts: 1 | 8 | (number & {});
+            /**
+             * Format: int32
+             * @description The HTTP status of the latest attempt, or `null` before any or when it got no HTTP answer.
+             */
+            last_status: number | null;
+            /**
+             * @description Why the latest attempt got no HTTP answer, or `null`.
+             * @enum {string|null}
+             */
+            last_error: "timeout" | "connect_failed" | "dns_failed" | "blocked_address" | null | (string & {});
+            /**
+             * Format: int32
+             * @description How long the latest attempt took, in milliseconds, or `null` before any.
+             */
+            last_latency_ms: number | null;
+            /**
+             * Format: int64
+             * @description When the next attempt is due, Unix milliseconds. Only while `pending` or `retrying`, `null` otherwise.
+             */
+            next_attempt_at: number | null;
+            /**
+             * Format: int64
+             * @description When it was delivered, Unix milliseconds, or `null`.
+             */
+            delivered_at: number | null;
+            /**
+             * Format: int64
+             * @description When the event happened, Unix milliseconds.
+             */
+            happened_at: number;
+            /**
+             * Format: int64
+             * @description When the delivery was made, Unix milliseconds.
+             */
+            created_at: number;
+        };
+        /** @description A page of deliveries, newest first. */
+        WebhookDeliveryPage: {
+            /** @description The deliveries on this page, newest first. */
+            deliveries: components["schemas"]["WebhookDelivery"][];
+            /** @description The last delivery's id when there are more: pass it as `before` for the next page. `null` on the last page. */
+            next: string | null;
+        };
+        /** @description One POST of a delivery. */
+        WebhookAttempt: {
+            /**
+             * Format: int32
+             * @description The attempt's number, from 1.
+             */
+            number: number;
+            /**
+             * Format: int64
+             * @description When it started, Unix milliseconds.
+             */
+            started_at: number;
+            /**
+             * Format: int32
+             * @description The HTTP status your server answered, or `null` when there was no HTTP answer.
+             */
+            status: number | null;
+            /**
+             * @description Why there was no HTTP answer: `timeout`, `connect_failed`, `dns_failed` or `blocked_address` (the host resolved to a blocked address, so nothing was sent). `null` with a status.
+             * @enum {string|null}
+             */
+            error: "timeout" | "connect_failed" | "dns_failed" | "blocked_address" | null | (string & {});
+            /**
+             * Format: int32
+             * @description How long the attempt took, in milliseconds.
+             */
+            latency_ms: number;
+            /** @description What your server answered. */
+            response: {
+                /** @description The two response headers an attempt keeps, when your server sent them. */
+                headers: {
+                    /** @description Your server's `Content-Type` header. */
+                    "content-type"?: string;
+                    /** @description Your server's `Retry-After` header. */
+                    "retry-after"?: string;
+                };
+                /** @description The first 2048 bytes of the body, as text. Empty with no HTTP answer. */
+                body: string;
+            };
+        };
+        /** @description The latest attempt's request, as sent. `User-Agent` (`Brokersocket-Webhooks/1`) is sent too but not listed. */
+        WebhookDeliveryRequest: {
+            /**
+             * @description Always `POST`.
+             * @constant
+             */
+            method: "POST";
+            /** @description The URL's path and query. */
+            path: string;
+            /** @description `Webhook-Timestamp` and `Webhook-Signature` are there once an attempt is made. */
+            headers: {
+                /**
+                 * @description Always `application/json`.
+                 * @constant
+                 */
+                "Content-Type": "application/json";
+                /** @description The event's id. */
+                "Webhook-Id": string;
+                /** @description The latest attempt's time in whole seconds since 1970, as a string. */
+                "Webhook-Timestamp"?: string;
+                /** @description `v1,` and the signature; during a rotation two, space separated, the new secret's first. */
+                "Webhook-Signature"?: string;
+            };
+        };
+        /** @description One delivery with everything sent and answered. Its `endpoint` carries the webhook's `url`. */
+        WebhookDeliveryDetail: {
+            /** @description The delivery's id, `wdl_` and 26 characters. Ids sort by creation time. */
+            id: string;
+            /** @description The event's id, `evt_` and 26 characters: the `Webhook-Id` header. A replay keeps it. */
+            event_id: string;
+            /**
+             * @description The event's type, or `webhook.test` for a test.
+             * @enum {string}
+             */
+            event_type: "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "webhook.test" | (string & {});
+            endpoint: components["schemas"]["WebhookDeliveryEndpoint"];
+            /** @description The account the event happened on, or `null` for an event with no account. */
+            account: components["schemas"]["WebhookDeliveryAccount"] | null;
+            /** @description Whether this is a test delivery (or a replay of one). */
+            test: boolean;
+            /** @description The id of the delivery this one replays, or `null`. */
+            replay_of: string | null;
+            /**
+             * @description `pending` before the first attempt, `retrying` while more attempts are due, then `delivered` (a `2xx`) or `failed` (the last attempt failed).
+             * @enum {string}
+             */
+            state: "pending" | "retrying" | "delivered" | "failed" | (string & {});
+            /**
+             * Format: int32
+             * @description Attempts made so far.
+             */
+            attempts: number;
+            /**
+             * @description 8, or 1 for a test delivery.
+             * @enum {integer}
+             */
+            max_attempts: 1 | 8 | (number & {});
+            /**
+             * Format: int32
+             * @description The HTTP status of the latest attempt, or `null` before any or when it got no HTTP answer.
+             */
+            last_status: number | null;
+            /**
+             * @description Why the latest attempt got no HTTP answer, or `null`.
+             * @enum {string|null}
+             */
+            last_error: "timeout" | "connect_failed" | "dns_failed" | "blocked_address" | null | (string & {});
+            /**
+             * Format: int32
+             * @description How long the latest attempt took, in milliseconds, or `null` before any.
+             */
+            last_latency_ms: number | null;
+            /**
+             * Format: int64
+             * @description When the next attempt is due, Unix milliseconds. Only while `pending` or `retrying`, `null` otherwise.
+             */
+            next_attempt_at: number | null;
+            /**
+             * Format: int64
+             * @description When it was delivered, Unix milliseconds, or `null`.
+             */
+            delivered_at: number | null;
+            /**
+             * Format: int64
+             * @description When the event happened, Unix milliseconds.
+             */
+            happened_at: number;
+            /**
+             * Format: int64
+             * @description When the delivery was made, Unix milliseconds.
+             */
+            created_at: number;
+            /** @description The event's JSON body exactly as sent: the envelope with `id`, `type`, `created_at`, `account`, `data` and, for some events, `provenance`. */
+            payload: Record<string, never> | null;
+            request: components["schemas"]["WebhookDeliveryRequest"];
+            /** @description Every attempt, newest first. */
+            attempt_log: components["schemas"]["WebhookAttempt"][];
+        };
+        /** @description The test delivery after its one attempt, and the webhook as it is now. */
+        WebhookTestOutcome: {
+            delivery: components["schemas"]["WebhookDeliveryDetail"];
+            webhook: components["schemas"]["Webhook"];
+        };
+        /** @description A refused webhook call: `error` is a stable code and `message` says what to do. */
+        WebhookRefusal: {
+            /**
+             * @description A stable code for the refusal.
+             * @enum {string}
+             */
+            error: "not_found" | "invalid_request" | "too_many_webhooks" | "endpoint_paused" | "not_retrying" | "not_replayable" | (string & {});
+            /** @description What went wrong and what to do. */
+            message: string;
+        };
+        /**
+         * @description A subscription pattern: `*` for every event, an event type such as `deal.created`, a group (`trading.*`, `account_health.*`, `tradingview.*`), or a prefix (`deal.*`, `request.*`, `order.*`, `account.*`, `kill_switch.*`, `billing_hold.*`, `alert.*`, `delivery.*`). `account.*` covers the three `account.` events only, not the whole Account health group. `webhook.test` is not a pattern.
+         * @enum {string}
+         */
+        WebhookEventPatternOpen: "*" | "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "trading.*" | "account_health.*" | "tradingview.*" | "deal.*" | "request.*" | "order.*" | "account.*" | "kill_switch.*" | "billing_hold.*" | "alert.*" | "delivery.*" | (string & {});
+        /** @description The price guard: how far the Follower's price may be from the Master's fill. Above 0, at most 10000 pips or 100%. */
+        CopierPriceDistanceOpen: {
+            /**
+             * @description The unit of `value`.
+             * @enum {string}
+             */
+            unit: "pips" | "percent" | (string & {});
+            /** @description The distance. */
+            value: number;
+        };
+        /** @description How a Follower sizes a copy. `value` is above 0: at most 100 for a ratio, a multiplier or risk %, and at most 1000 lots for `fixed`. */
+        CopierSizingOpen: {
+            /**
+             * @description `balance_ratio` and `equity_ratio` scale by the two accounts' balances or equities (both in one account currency), `multiplier` multiplies the Master's lots, `fixed` copies a fixed lot size, and `risk_pct` risks a share of the Follower's balance on the Master's stop loss.
+             * @enum {string}
+             */
+            mode: "balance_ratio" | "equity_ratio" | "multiplier" | "fixed" | "risk_pct" | (string & {});
+            /** @description The ratio, multiplier, lots or percent. */
+            value: number;
+        };
         /**
          * @description MT5's `ENUM_ORDER_TYPE_TIME`: `gtc` (`ORDER_TIME_GTC`, until cancelled), `day` (`ORDER_TIME_DAY`,
          *     the trading day), `specified` (`ORDER_TIME_SPECIFIED`, until `expiration`) and `specified_day`
@@ -1542,8 +3286,19 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
-             * @description - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             * @description - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
@@ -1607,13 +3362,26 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
                 headers: {
+                    /** @description 1, with `engine_busy`: try again after that many seconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1639,10 +3407,10 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Your own key for this request, 1 to 128 characters, not starting with `hk:` (Brokersocket's own
-                 *     requests use that). A request with a key the account has used before (while that request is
-                 *     kept: until 7 days after it settled) is not sent: the first request's answer comes back
-                 *     instead, as it stands now.
+                 * @description Your own key for this request, 1 to 128 characters, not starting with `hk:`
+                 *     (Brokersocket's own requests use that). A request with a key the account has used before
+                 *     (while that request is kept: until 7 days after it settled) is not sent: the first
+                 *     request's answer comes back instead, as it stands now.
                  */
                 "Idempotency-Key"?: string;
             };
@@ -1723,8 +3491,9 @@ export interface operations {
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
              *     - `not_supported_on_mt4`: The account is MT4 and the request uses something MT4 cannot do: an order check, a stop-limit order or price, or an expiry at the day's end.
-             *     - `magic_reserved`: `magic` is in a range Brokersocket keeps for its own orders: 2^52 to 2^53 - 1 on MT5, and 2000000000 to 2147483647 on MT4. Nothing was sent.
-             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, and on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
+             *     - `magic_reserved`: `magic` is in a range Brokersocket keeps for its own orders: 2^52 to 2^53 - 1 on MT5 and cTrader, and 2000000000 to 2147483647 on MT4. Nothing was sent.
+             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -1746,12 +3515,23 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
              *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
              *     - `account_restarting`: The account's terminal is being replaced. Nothing was sent; try again in a minute.
              *     - `not_sent`: The terminal did not send the request, for example `busy` with 1,000 trades already waiting for the trade server (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
@@ -1831,9 +3611,21 @@ export interface operations {
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
              *     - `not_supported_on_mt4`: The account is MT4 and the request uses something MT4 cannot do: an order check, a stop-limit order or price, or an expiry at the day's end.
+             *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
              */
             422: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1844,11 +3636,13 @@ export interface operations {
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
              *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
              *     - `bad_command`: The terminal refused the command, for example a negative `expiration`, or a history range the terminal can't select.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
                 headers: {
+                    /** @description 1, with `engine_busy`: try again after that many seconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1874,10 +3668,10 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Your own key for this request, 1 to 128 characters, not starting with `hk:` (Brokersocket's own
-                 *     requests use that). A request with a key the account has used before (while that request is
-                 *     kept: until 7 days after it settled) is not sent: the first request's answer comes back
-                 *     instead, as it stands now.
+                 * @description Your own key for this request, 1 to 128 characters, not starting with `hk:`
+                 *     (Brokersocket's own requests use that). A request with a key the account has used before
+                 *     (while that request is kept: until 7 days after it settled) is not sent: the first
+                 *     request's answer comes back instead, as it stands now.
                  */
                 "Idempotency-Key"?: string;
             };
@@ -1959,7 +3753,7 @@ export interface operations {
             };
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
-             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, and on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -1969,12 +3763,23 @@ export interface operations {
                     "application/json": components["schemas"]["TradeRejected"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
              *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
              *     - `account_restarting`: The account's terminal is being replaced. Nothing was sent; try again in a minute.
              *     - `not_sent`: The terminal did not send the request, for example `busy` with 1,000 trades already waiting for the trade server (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
@@ -2004,10 +3809,10 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Your own key for this request, 1 to 128 characters, not starting with `hk:` (Brokersocket's own
-                 *     requests use that). A request with a key the account has used before (while that request is
-                 *     kept: until 7 days after it settled) is not sent: the first request's answer comes back
-                 *     instead, as it stands now.
+                 * @description Your own key for this request, 1 to 128 characters, not starting with `hk:`
+                 *     (Brokersocket's own requests use that). A request with a key the account has used before
+                 *     (while that request is kept: until 7 days after it settled) is not sent: the first
+                 *     request's answer comes back instead, as it stands now.
                  */
                 "Idempotency-Key"?: string;
             };
@@ -2102,7 +3907,8 @@ export interface operations {
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
              *     - `not_supported_on_mt4`: The account is MT4 and the request uses something MT4 cannot do: an order check, a stop-limit order or price, or an expiry at the day's end.
-             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, and on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
+             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -2124,12 +3930,23 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
              *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
              *     - `account_restarting`: The account's terminal is being replaced. Nothing was sent; try again in a minute.
              *     - `not_sent`: The terminal did not send the request, for example `busy` with 1,000 trades already waiting for the trade server (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
@@ -2196,13 +4013,26 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
                 headers: {
+                    /** @description 1, with `engine_busy`: try again after that many seconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2228,10 +4058,10 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Your own key for this request, 1 to 128 characters, not starting with `hk:` (Brokersocket's own
-                 *     requests use that). A request with a key the account has used before (while that request is
-                 *     kept: until 7 days after it settled) is not sent: the first request's answer comes back
-                 *     instead, as it stands now.
+                 * @description Your own key for this request, 1 to 128 characters, not starting with `hk:`
+                 *     (Brokersocket's own requests use that). A request with a key the account has used before
+                 *     (while that request is kept: until 7 days after it settled) is not sent: the first
+                 *     request's answer comes back instead, as it stands now.
                  */
                 "Idempotency-Key"?: string;
             };
@@ -2284,15 +4114,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `too_late`: The call reached the account after its `brokersocket-deadline` header (Unix milliseconds), so nothing was done. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
             /** @description - `unsupported_media_type`: A body was sent without `Content-Type: application/json` (parameters such as `; charset=utf-8` are fine). Nothing was sent. An empty body needs no Content-Type. */
             415: {
                 headers: {
@@ -2304,6 +4125,7 @@ export interface operations {
             };
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
+             *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
              *     - `idempotency_key_reused`: The `Idempotency-Key` was used before for a close-all with other filters. Nothing was sent: send the same filters, or use a new key.
              */
             422: {
@@ -2314,9 +4136,20 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
@@ -2346,10 +4179,10 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Your own key for this request, 1 to 128 characters, not starting with `hk:` (Brokersocket's own
-                 *     requests use that). A request with a key the account has used before (while that request is
-                 *     kept: until 7 days after it settled) is not sent: the first request's answer comes back
-                 *     instead, as it stands now.
+                 * @description Your own key for this request, 1 to 128 characters, not starting with `hk:`
+                 *     (Brokersocket's own requests use that). A request with a key the account has used before
+                 *     (while that request is kept: until 7 days after it settled) is not sent: the first
+                 *     request's answer comes back instead, as it stands now.
                  */
                 "Idempotency-Key"?: string;
             };
@@ -2441,7 +4274,7 @@ export interface operations {
             };
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
-             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, and on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -2451,12 +4284,23 @@ export interface operations {
                     "application/json": components["schemas"]["TradeRejected"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
              *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
              *     - `account_restarting`: The account's terminal is being replaced. Nothing was sent; try again in a minute.
              *     - `not_sent`: The terminal did not send the request, for example `busy` with 1,000 trades already waiting for the trade server (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
@@ -2486,10 +4330,10 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Your own key for this request, 1 to 128 characters, not starting with `hk:` (Brokersocket's own
-                 *     requests use that). A request with a key the account has used before (while that request is
-                 *     kept: until 7 days after it settled) is not sent: the first request's answer comes back
-                 *     instead, as it stands now.
+                 * @description Your own key for this request, 1 to 128 characters, not starting with `hk:`
+                 *     (Brokersocket's own requests use that). A request with a key the account has used before
+                 *     (while that request is kept: until 7 days after it settled) is not sent: the first
+                 *     request's answer comes back instead, as it stands now.
                  */
                 "Idempotency-Key"?: string;
             };
@@ -2581,8 +4425,9 @@ export interface operations {
             };
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
-             *     - `magic_reserved`: `magic` is in a range Brokersocket keeps for its own orders: 2^52 to 2^53 - 1 on MT5, and 2000000000 to 2147483647 on MT4. Nothing was sent.
-             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, and on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
+             *     - `magic_reserved`: `magic` is in a range Brokersocket keeps for its own orders: 2^52 to 2^53 - 1 on MT5 and cTrader, and 2000000000 to 2147483647 on MT4. Nothing was sent.
+             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -2592,12 +4437,23 @@ export interface operations {
                     "application/json": components["schemas"]["TradeRejected"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
              *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
              *     - `account_restarting`: The account's terminal is being replaced. Nothing was sent; try again in a minute.
              *     - `not_sent`: The terminal did not send the request, for example `busy` with 1,000 trades already waiting for the trade server (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
@@ -2627,10 +4483,10 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Your own key for this request, 1 to 128 characters, not starting with `hk:` (Brokersocket's own
-                 *     requests use that). A request with a key the account has used before (while that request is
-                 *     kept: until 7 days after it settled) is not sent: the first request's answer comes back
-                 *     instead, as it stands now.
+                 * @description Your own key for this request, 1 to 128 characters, not starting with `hk:`
+                 *     (Brokersocket's own requests use that). A request with a key the account has used before
+                 *     (while that request is kept: until 7 days after it settled) is not sent: the first
+                 *     request's answer comes back instead, as it stands now.
                  */
                 "Idempotency-Key"?: string;
             };
@@ -2721,7 +4577,8 @@ export interface operations {
             };
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
-             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, and on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
+             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -2731,12 +4588,23 @@ export interface operations {
                     "application/json": components["schemas"]["TradeRejected"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
              *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
              *     - `account_restarting`: The account's terminal is being replaced. Nothing was sent; try again in a minute.
              *     - `not_sent`: The terminal did not send the request, for example `busy` with 1,000 trades already waiting for the trade server (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
@@ -2811,8 +4679,19 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
-             * @description - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             * @description - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
@@ -2876,15 +4755,28 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
              *     - `terminal_error`: The terminal did not give the answer asked for.
              *     - `symbol_too_large`: One symbol's entry is too large for the terminal to list.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
                 headers: {
+                    /** @description 1, with `engine_busy`: try again after that many seconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2955,14 +4847,27 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
              *     - `terminal_error`: The terminal did not give the answer asked for.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
                 headers: {
+                    /** @description 1, with `engine_busy`: try again after that many seconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3033,15 +4938,28 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
              *     - `terminal_error`: The terminal did not give the answer asked for.
              *     - `no_price`: The terminal has no price for the symbol yet (it waited 2 seconds).
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
                 headers: {
+                    /** @description 1, with `engine_busy`: try again after that many seconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3146,6 +5064,17 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
              *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
@@ -3153,12 +5082,12 @@ export interface operations {
              *     - `history_syncing`: The terminal is still loading the symbol's history for that bar size from the broker (the first ask for it starts the download). Ask again after `Retry-After`.
              *     - `symbol_unavailable`: The terminal could not add the symbol to Market Watch, so it has no bars for it. Nothing was done.
              *     - `terminal_error`: The terminal did not give the answer asked for.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
                 headers: {
-                    /** @description 1, with `history_syncing`: ask again after that many seconds. */
+                    /** @description 1, with `engine_busy` or `history_syncing`: ask again after that many seconds. */
                     "Retry-After"?: number;
                     [name: string]: unknown;
                 };
@@ -3245,15 +5174,28 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
              *     - `bad_command`: The terminal refused the command, for example a negative `expiration`, or a history range the terminal can't select.
              *     - `terminal_error`: The terminal did not give the answer asked for.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
                 headers: {
+                    /** @description 1, with `engine_busy`: try again after that many seconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3339,15 +5281,28 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
              *     - `bad_command`: The terminal refused the command, for example a negative `expiration`, or a history range the terminal can't select.
              *     - `terminal_error`: The terminal did not give the answer asked for.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
                 headers: {
+                    /** @description 1, with `engine_busy`: try again after that many seconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3410,8 +5365,19 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
-             * @description - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             * @description - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
@@ -3493,9 +5459,20 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
              * @description - `account_not_connected`, with `kill_switch`: the switch is engaged (and stays engaged), but the terminal stopped answering: no position was closed, though pending orders may already have been deleted. Engage it again once the terminal is connected; a sweep also runs when it reconnects.
-             *     - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
@@ -3568,8 +5545,19 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Whole seconds to wait before sending the call again, at least 1. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /**
-             * @description - `engine_busy`: The account's engine host has too many calls in flight (256). Nothing was done; try again.
+             * @description - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
             503: {
@@ -3587,6 +5575,3216 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_copiers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace's copiers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierList"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    create_copier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Prop 100k to 200k",
+                 *       "master_account": "acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f",
+                 *       "followers": [
+                 *         {
+                 *           "account": "acc_0195f1e2a3b47c8d9e0f1a2b3c4d7a10"
+                 *         },
+                 *         {
+                 *           "account": "acc_0195f1e2a3b47c8d9e0f1a2b3c4d8b21",
+                 *           "settings": {
+                 *             "sizing": {
+                 *               "mode": "risk_pct",
+                 *               "value": 0.5
+                 *             },
+                 *             "daily_drawdown_pct": 4
+                 *           }
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateCopier"];
+            };
+        };
+        responses: {
+            /** @description The new copier. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Copier"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such account: another workspace's look the same. `message` says which. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `conflict`: Another call gave one of the accounts a copier role meanwhile, or made a copier from the same Master. Read the copiers, then try again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: A field is wrong: `errors` names each one with its position in `followers`, and `message` is the first. Or the body isn't the call's shape (no body, not JSON for its content type, a missing field, a field the call doesn't take, a wrong type): `errors` is then empty and `message` says what's wrong.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    preview_copier: {
+        parameters: {
+            query: {
+                /**
+                 * @description The Master's account id.
+                 * @example acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f
+                 */
+                master: string;
+                /**
+                 * @description The Follower's account id.
+                 * @example acc_0195f1e2a3b47c8d9e0f1a2b3c4d7a10
+                 */
+                follower: string;
+                /**
+                 * @description The sizing mode.
+                 * @example balance_ratio
+                 */
+                mode: "balance_ratio" | "equity_ratio" | "multiplier" | "fixed" | "risk_pct";
+                /**
+                 * @description The sizing value, above 0.
+                 * @example 1
+                 */
+                value: number;
+                /**
+                 * @description A number above 0, or `off` for no cap. Left out (or empty), the default a new Follower would get for this sizing and these balances.
+                 * @example 6
+                 */
+                max_lots?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierLotPreview"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such account: another workspace's look the same. `message` says which. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `invalid`: A parameter is missing or wrong (a missing `follower`, an unknown `mode`, a `value` or `max_lots` that isn't a number above 0): `message` names it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    launch_sandbox_copier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sandbox copier. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxCopierLaunch"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `conflict`: The sandbox isn't available right now, or its accounts changed meanwhile. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: The workspace's sandbox account can't be the sandbox copier's Master: it is already the Master or a Follower of another copier (`errors.master_account`; also when the sandbox copier was just deleted and a host hasn't dropped it yet), or it was reset to EUR or GBP while the Sandbox Follower is in USD, so the default balance ratio can't size copies (`followers.0.settings.sizing.mode`). Take it out of the other copier or reset it to USD, then launch again.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `host_unavailable`: The sandbox accounts are still being set up. Try again in a moment.
+             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    copier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copier. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Copier"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    delete_copier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierDeleted"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid_request`: The body is not valid JSON. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    update_copier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Prop 100k to 200k (paused)",
+                 *       "status": "paused"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateCopier"];
+            };
+        };
+        responses: {
+            /** @description The copier as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Copier"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: `name` isn't 1 to 64 characters, or `status` isn't `active` or `paused`. Or the body isn't the call's shape (no body, not JSON for its content type, a missing field, a field the call doesn't take, a wrong type): `errors` is then empty and `message` says what's wrong.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    engage_copier_kill_switch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copier, its kill switch engaged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Copier"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid_request`: The body is not valid JSON. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    lift_copier_kill_switch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copier, its kill switch lifted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Copier"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid_request`: The body is not valid JSON. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    add_follower: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "account": "acc_0195f1e2a3b47c8d9e0f1a2b3c4d8b21",
+                 *       "settings": {
+                 *         "sizing": {
+                 *           "mode": "multiplier",
+                 *           "value": 0.5
+                 *         }
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateCopierFollower"];
+            };
+        };
+        responses: {
+            /** @description The copier with its new Follower. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Copier"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier, no such account: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `conflict`: The copier is the sandbox copier, which has its one sandbox Follower; or another call gave the account a copier role meanwhile. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: A field is wrong (the account is in a copier already, is a hook target or the Master itself, a setting is out of range, or the copier has 20 Followers): `errors` names each one. Or the body isn't the call's shape (no body, not JSON for its content type, a missing field, a field the call doesn't take, a wrong type): `errors` is then empty and `message` says what's wrong.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    remove_follower: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+                /**
+                 * @description The Follower's own id (`cf_...`), from the copier's `followers`; not its account id.
+                 * @example cf_01kc3m9qf3a1b2c3d4e5f6g7h8
+                 */
+                follower: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copier without the Follower, and a reminder. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierFollowerRemoved"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `conflict`: The copier is the sandbox copier: delete the copier instead. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid_request`: The body is not valid JSON. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    change_follower: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+                /**
+                 * @description The Follower's own id (`cf_...`), from the copier's `followers`; not its account id.
+                 * @example cf_01kc3m9qf3a1b2c3d4e5f6g7h8
+                 */
+                follower: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "enabled": false,
+                 *       "settings": {
+                 *         "daily_drawdown_pct": 4
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ChangeFollower"];
+            };
+        };
+        responses: {
+            /** @description The copier as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Copier"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier, no such account: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: A setting is out of range, `resume` is `false`, or the sizing needs one account currency: `errors` names each field. Or the body isn't the call's shape (no body, not JSON for its content type, a missing field, a field the call doesn't take, a wrong type): `errors` is then empty and `message` says what's wrong.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    follower_symbols: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+                /**
+                 * @description The Follower's own id (`cf_...`), from the copier's `followers`; not its account id.
+                 * @example cf_01kc3m9qf3a1b2c3d4e5f6g7h8
+                 */
+                follower: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Follower's mappings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierFollowerSymbols"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier, no such account: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    put_follower_symbols: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+                /**
+                 * @description The Follower's own id (`cf_...`), from the copier's `followers`; not its account id.
+                 * @example cf_01kc3m9qf3a1b2c3d4e5f6g7h8
+                 */
+                follower: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "mappings": [
+                 *         {
+                 *           "master": "XAUUSD",
+                 *           "follower": "GOLD",
+                 *           "confirmed": true
+                 *         },
+                 *         {
+                 *           "master": "US30",
+                 *           "follower": "DJ30",
+                 *           "confirmed": true
+                 *         },
+                 *         {
+                 *           "master": "NAS100",
+                 *           "follower": null,
+                 *           "confirmed": false
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["PutFollowerSymbols"];
+            };
+        };
+        responses: {
+            /** @description The Follower's mappings as saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierFollowerSymbols"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier, no such account: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: Not 1 to 500 mappings, a symbol the broker doesn't have, or an unmapped symbol sent as confirmed: `errors` names each (`mappings.2.follower`), and nothing is saved. Or the body isn't the call's shape (no body, not JSON for its content type, a missing field, a field the call doesn't take, a wrong type): `errors` is then empty and `message` says what's wrong.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `host_unavailable`: An account's host didn't answer, so the symbols can't be checked. Nothing was saved.
+             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    rescan_follower_symbols: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+                /**
+                 * @description The Follower's own id (`cf_...`), from the copier's `followers`; not its account id.
+                 * @example cf_01kc3m9qf3a1b2c3d4e5f6g7h8
+                 */
+                follower: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Follower's mappings as stored now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierFollowerSymbols"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier, no such account: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid_request`: The body is not valid JSON. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    copier_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierStatus"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    sandbox_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "action": "buy"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CopierSandboxTest"];
+            };
+        };
+        responses: {
+            /** @description What the test did. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierSandboxTestResult"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier, no such account: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `conflict`: The copier isn't the sandbox copier, or the sandbox can't run the test now (no open position to close, the Master's own kill switch engaged): `message` says why. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: `action` is missing or not one of the tests. Or the body isn't the call's shape (no body, not JSON for its content type, a missing field, a field the call doesn't take, a wrong type): `errors` is then empty and `message` says what's wrong.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `host_unavailable`: The sandbox didn't answer: read the copier's status before you try again.
+             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    copy_traces: {
+        parameters: {
+            query?: {
+                /**
+                 * @description A Follower's account id (`acc_...`): only its traces.
+                 * @example acc_0195f1e2a3b47c8d9e0f1a2b3c4d7a10
+                 */
+                follower?: string;
+                /**
+                 * @description Only traces with this code.
+                 * @example stale_price
+                 */
+                code?: "copied" | "max_lots" | "stale_price" | "stale_age" | "unmapped_symbol" | "kill_switch" | "conflict" | "follower_unreachable" | "billing_hold" | "spec_drift" | "paused" | "equity_protector" | "below_min_lot" | "sizing_refused" | "broker_rejected" | "unknown_outcome" | "not_copied_existing";
+                /**
+                 * @description Only traces with this outcome.
+                 * @example skipped
+                 */
+                result?: "filled" | "skipped" | "failed" | "pending";
+                /**
+                 * @description The `next` of the page before: the page after it.
+                 * @example 1796911402110-acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f-1841-acc_0195f1e2a3b47c8d9e0f1a2b3c4d7a10
+                 */
+                cursor?: string;
+                /**
+                 * @description Traces per page, 1 to 100. Default 50.
+                 * @example 50
+                 */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of traces. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyTracePage"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `invalid`: A `code`, `result`, `limit` or `cursor` that isn't one this list takes: `message` names it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    copy_trace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+                /**
+                 * @description The trace's id, `{master}-{seq}-{follower}`.
+                 * @example acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f-1842-acc_0195f1e2a3b47c8d9e0f1a2b3c4d7a10
+                 */
+                trace: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The trace. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyTraceDetail"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier, no such trace of this copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    copier_scorecard: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The window, 1 to 90 days. Default 7; a number outside that is taken as 1 or 90.
+                 * @example 7
+                 */
+                days?: number;
+                /**
+                 * @description A Follower's account id (`acc_...`): only that Follower.
+                 * @example acc_0195f1e2a3b47c8d9e0f1a2b3c4d7a10
+                 */
+                follower?: string;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The copier's id (`cp_...`).
+                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                copier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scorecard. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierScorecard"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `invalid`: `days` isn't a whole number. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopierRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    list_webhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace's webhooks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookList"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    create_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Trade journal sync",
+                 *       "url": "https://example.com/hooks/brokersocket",
+                 *       "events": [
+                 *         "trading.*",
+                 *         "account.disconnected"
+                 *       ],
+                 *       "accounts": null
+                 *     }
+                 */
+                "application/json": components["schemas"]["NewWebhook"];
+            };
+        };
+        responses: {
+            /** @description The new webhook, active. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `too_many_webhooks`: The workspace already has 20 webhooks. Delete one first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid_request`: The body is missing, not valid JSON, not this request's shape (an unknown field, a wrong type), or a value is refused: a name that is empty, over 64 characters or has control characters, a URL that breaks the URL rules, an empty, unknown or over-32 event pattern list, or accounts that are empty, over 100 or not the workspace's. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The webhook's id, `wh_` and 26 characters.
+                 * @example wh_01j7k3m9qf2v8s5t6x4b0c1d2e
+                 */
+                webhook: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhook. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    delete_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The webhook's id, `wh_` and 26 characters.
+                 * @example wh_01j7k3m9qf2v8s5t6x4b0c1d2e
+                 */
+                webhook: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhook is gone. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeleted"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid_request`: The body is not valid JSON. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    update_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The webhook's id, `wh_` and 26 characters.
+                 * @example wh_01j7k3m9qf2v8s5t6x4b0c1d2e
+                 */
+                webhook: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Trade journal sync (EU)",
+                 *       "events": [
+                 *         "trading.*",
+                 *         "kill_switch.*"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["ChangeWebhook"];
+            };
+        };
+        responses: {
+            /** @description The webhook as changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid_request`: The body is missing, not valid JSON, not this request's shape (an unknown field, a wrong type), or a value is refused, as at create. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    rotate_webhook_secret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The webhook's id, `wh_` and 26 characters.
+                 * @example wh_01j7k3m9qf2v8s5t6x4b0c1d2e
+                 */
+                webhook: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhook with its new secret hint and rotation window. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid_request`: The body is not valid JSON. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    pause_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The webhook's id, `wh_` and 26 characters.
+                 * @example wh_01j7k3m9qf2v8s5t6x4b0c1d2e
+                 */
+                webhook: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhook, paused. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid_request`: The body is not valid JSON. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    resume_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The webhook's id, `wh_` and 26 characters.
+                 * @example wh_01j7k3m9qf2v8s5t6x4b0c1d2e
+                 */
+                webhook: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhook, active. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid_request`: The body is not valid JSON. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    test_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The webhook's id, `wh_` and 26 characters.
+                 * @example wh_01j7k3m9qf2v8s5t6x4b0c1d2e
+                 */
+                webhook: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "resume": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["WebhookTestRequest"];
+            };
+        };
+        responses: {
+            /** @description The test delivery and the webhook. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookTestOutcome"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid_request`: The body is not valid JSON or not this request's shape: an unknown field, or a `resume` that is not a boolean. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    webhook_deliveries: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only deliveries of this event type, such as `deal.created`, or `webhook.test` for tests. An unknown type matches nothing.
+                 * @example deal.created
+                 */
+                event?: string;
+                /**
+                 * @description Only deliveries of events on this account id.
+                 * @example acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f
+                 */
+                account?: string;
+                /**
+                 * @description Only deliveries in this state. Any other value is `422 invalid_request`.
+                 * @example failed
+                 */
+                status?: "pending" | "retrying" | "delivered" | "failed";
+                /**
+                 * @description Only deliveries older than this delivery id. Pass the previous page's `next` to get the next page.
+                 * @example wdl_01j7k2c8pe1v7r4s5w3a9b0c1d
+                 */
+                before?: string;
+                /**
+                 * @description How many deliveries a page holds, 1 to 100. Outside that, or a value that is not a whole number, is `422 invalid_request`.
+                 * @example 50
+                 */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The webhook's id, `wh_` and 26 characters.
+                 * @example wh_01j7k3m9qf2v8s5t6x4b0c1d2e
+                 */
+                webhook: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of deliveries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryPage"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"];
+                };
+            };
+            /** @description - `invalid_request`: A `limit` that is not a whole number or is outside 1 to 100, a `status` that is not a delivery state, or a query string that doesn't parse (such as a repeated key). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    webhook_delivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The webhook's id, `wh_` and 26 characters.
+                 * @example wh_01j7k3m9qf2v8s5t6x4b0c1d2e
+                 */
+                webhook: string;
+                /**
+                 * @description The delivery's id, `wdl_` and 26 characters. It must be a delivery of the webhook in the path.
+                 * @example wdl_01j7k3m9qf2v8s5t6x4b0c1d2e
+                 */
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The delivery's detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryDetail"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: There is no such delivery for this webhook in the key's workspace ("There is no such delivery."). An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    replay_webhook_delivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The webhook's id, `wh_` and 26 characters.
+                 * @example wh_01j7k3m9qf2v8s5t6x4b0c1d2e
+                 */
+                webhook: string;
+                /**
+                 * @description The delivery's id, `wdl_` and 26 characters. It must be a delivery of the webhook in the path.
+                 * @example wdl_01j7k3m9qf2v8s5t6x4b0c1d2e
+                 */
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new delivery's detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryDetail"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: There is no such delivery for this webhook in the key's workspace ("There is no such delivery."). An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"];
+                };
+            };
+            /**
+             * @description - `not_replayable`: The delivery is `pending` or `retrying`. Only a delivered or failed delivery can be replayed.
+             *     - `endpoint_paused`: The webhook is paused or auto-paused. Resume it first.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid_request`: The body is not valid JSON. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    retry_webhook_delivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The webhook's id, `wh_` and 26 characters.
+                 * @example wh_01j7k3m9qf2v8s5t6x4b0c1d2e
+                 */
+                webhook: string;
+                /**
+                 * @description The delivery's id, `wdl_` and 26 characters. It must be a delivery of the webhook in the path.
+                 * @example wdl_01j7k3m9qf2v8s5t6x4b0c1d2e
+                 */
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The delivery's detail after the attempt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryDetail"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: There is no such delivery for this webhook in the key's workspace ("There is no such delivery."). An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"];
+                };
+            };
+            /**
+             * @description - `not_retrying`: The delivery is already `delivered` or `failed`. Replay it instead.
+             *     - `endpoint_paused`: The webhook is paused or auto-paused. Resume it first.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid_request`: The body is not valid JSON. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
                 };
             };
         };

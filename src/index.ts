@@ -11,6 +11,7 @@ export {
   type TradeCallOptions,
   type WaitOptions,
 } from "./client.js";
+export { Copiers, Webhooks, type WriteOptions } from "./control.js";
 export {
   AccountUnavailable,
   APIConnectionError,
@@ -19,6 +20,7 @@ export {
   AuthenticationError,
   BillingHold,
   BrokersocketError,
+  Conflict,
   EngineBusy,
   HistorySyncing,
   InvalidRequest,
@@ -27,6 +29,7 @@ export {
   NotFound,
   OutcomeUnknown,
   RangeTooLarge,
+  RateLimited,
   SymbolBusy,
   TerminalError,
   TerminalTimeout,
