@@ -71,14 +71,53 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 /** 401: the key is missing, wrong, or was rolled. */
 export class AuthenticationError extends APIError {}
 
-/** 404: no such account, order, position, request or symbol. */
+/** 404: no such account, order, position, request or symbol, or no such copier, webhook or route (`not_found`). */
 export class NotFound extends APIError {}
 
 /**
- * 400 with no body, or 422 `invalid_request`, `magic_reserved` and `not_supported_on_mt4` (an MT4
- * account and something only MT5 does). Nothing was sent.
+ * 400 with no body, 413 `payload_too_large`, or 422 `invalid_request`, `invalid`, `magic_reserved`,
+ * `not_supported_on_mt4` or `not_supported_on_ctrader` (an MT4 or cTrader account and something its
+ * platform can't do). Nothing was sent or changed.
  */
-export class InvalidRequest extends APIError {}
+export class InvalidRequest extends APIError {
+  /**
+   * On a copier's 422 `invalid`: each field's messages, by the field's path in the request (such as
+   * `followers.0.settings.sizing.value`). Empty when the refusal names no field.
+   */
+  readonly fieldErrors: Record<string, string[]>;
+
+  constructor(fields: APIErrorFields) {
+    super(fields);
+    const errors = isRecord(fields.body) ? fields.body.errors : undefined;
+    this.fieldErrors = {};
+    if (isRecord(errors)) {
+      for (const [path, messages] of Object.entries(errors)) {
+        if (Array.isArray(messages)) this.fieldErrors[path] = messages.filter((m) => typeof m === "string");
+      }
+    }
+  }
+}
+
+/**
+ * 429 `rate_limited`: too many calls for the key or the client's address, or too many reads in
+ * progress on the account. Nothing was sent. Reads and keyed trade calls wait `retryAfter` seconds and
+ * try again on their own, while retries and time allow; copier and webhook changes never do.
+ */
+export class RateLimited extends APIError {
+  /** Seconds to wait before sending again, from the Retry-After header; null when it had none. */
+  readonly retryAfter: number | null;
+
+  constructor(fields: APIErrorFields & { retryAfter: number | null }) {
+    super(fields);
+    this.retryAfter = fields.retryAfter;
+  }
+}
+
+/**
+ * 409 from the copier or webhook API: the change doesn't fit what is there now (`conflict`,
+ * `too_many_webhooks`, `endpoint_paused`, `not_retrying`, `not_replayable`). Nothing was changed.
+ */
+export class Conflict extends APIError {}
 
 /** 422 `range_too_large`: ask for a shorter history range. */
 export class RangeTooLarge extends APIError {}
@@ -122,7 +161,10 @@ export class AccountUnavailable extends APIError {
 /** 503 `engine_busy`: the account's host had too many calls in flight. Nothing was done. */
 export class EngineBusy extends APIError {}
 
-/** 503 `engine_unavailable` or 504 `engine_timeout` on a call that is safe to repeat. */
+/**
+ * 503 `engine_unavailable` or 504 `engine_timeout` on a call that is safe to repeat, or 503
+ * `host_unavailable`, `control_unavailable` or `not_ready` from the copier and webhook API.
+ */
 export class Unavailable extends APIError {}
 
 /** 504 `terminal_timeout`: the account's terminal did not answer within 5 seconds. */

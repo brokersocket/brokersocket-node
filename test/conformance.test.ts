@@ -2,7 +2,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { type Account, Brokersocket } from "../src/index.js";
+import { Brokersocket } from "../src/index.js";
 import { ACCOUNT_ID, API_KEY, FakeClock, type Scripted, type ScriptedAnswer, ScriptedFetch } from "./support/fakes.js";
 
 interface CaseFile {
@@ -66,20 +66,37 @@ const extra: CaseFile | undefined =
 const ORDER = { symbol: "EURUSD", type: "buy", volume: 0.1, type_filling: "ioc", sl: 1.079 } as const;
 const keyed = (key: string | undefined) => (key === undefined ? {} : { idempotencyKey: key });
 
-const CALLS: Record<string, (acct: Account, key: string | undefined) => Promise<unknown>> = {
-  place_order: (acct, key) => acct.orders.place(ORDER, keyed(key)),
+const COPIER = "cp_01kc3m9qf2v8s5t6x4b0c1d2e7";
+
+const CALLS: Record<string, (client: Brokersocket, key: string | undefined) => Promise<unknown>> = {
+  place_order: (client, key) => client.account(ACCOUNT_ID).orders.place(ORDER, keyed(key)),
   // An MT4 account's order: no type_filling, which MT4 has no use for.
-  place_order_mt4: (acct, key) => acct.orders.place({ symbol: "EURUSD", type: "buy", volume: 0.1 }, keyed(key)),
-  cancel_order: (acct, key) => acct.orders.cancel(881402377, keyed(key)),
-  check_order: (acct) => acct.orders.check(ORDER),
-  engage_kill_switch: (acct) => acct.killSwitch.engage(),
-  close_all_positions: (acct, key) => acct.positions.closeAll({ symbol: "EURUSD" }, keyed(key)),
-  get_request: (acct) => acct.requests.get("req_5f0c2a9e41d7b3a8c6e2f190"),
-  list_positions: (acct) => acct.positions.list(),
-  list_symbols: (acct) => acct.symbols.list(),
-  get_tick: (acct) => acct.symbols.tick("EURUSD"),
-  get_bars: (acct) => acct.symbols.bars("EURUSD", { timeframe: "H1", count: 2 }),
-  history_deals: (acct) => acct.history.deals({ from: 1794009600, to: 1794095999 }),
+  place_order_mt4: (client, key) =>
+    client.account(ACCOUNT_ID).orders.place({ symbol: "EURUSD", type: "buy", volume: 0.1 }, keyed(key)),
+  cancel_order: (client, key) => client.account(ACCOUNT_ID).orders.cancel(881402377, keyed(key)),
+  check_order: (client) => client.account(ACCOUNT_ID).orders.check(ORDER),
+  engage_kill_switch: (client) => client.account(ACCOUNT_ID).killSwitch.engage(),
+  close_all_positions: (client, key) => client.account(ACCOUNT_ID).positions.closeAll({ symbol: "EURUSD" }, keyed(key)),
+  get_request: (client) => client.account(ACCOUNT_ID).requests.get("req_5f0c2a9e41d7b3a8c6e2f190"),
+  list_positions: (client) => client.account(ACCOUNT_ID).positions.list(),
+  list_symbols: (client) => client.account(ACCOUNT_ID).symbols.list(),
+  get_tick: (client) => client.account(ACCOUNT_ID).symbols.tick("EURUSD"),
+  get_bars: (client) => client.account(ACCOUNT_ID).symbols.bars("EURUSD", { timeframe: "H1", count: 2 }),
+  history_deals: (client) => client.account(ACCOUNT_ID).history.deals({ from: 1794009600, to: 1794095999 }),
+  close_by: (client, key) =>
+    client.account(ACCOUNT_ID).positions.closeBy(881402311, { position_by: 881402312 }, keyed(key)),
+  list_copiers: (client) => client.copiers.list(),
+  get_copier: (client) => client.copiers.get(COPIER),
+  update_copier: (client) => client.copiers.update(COPIER, { status: "paused" }),
+  remove_follower: (client) => client.copiers.removeFollower(COPIER, "cf_01kc3m9qf3a1b2c3d4e5f6g7h8"),
+  create_webhook: (client) =>
+    client.webhooks.create({
+      name: "Trade journal sync",
+      url: "https://example.com/hooks/brokersocket",
+      events: ["order.*"],
+    }),
+  replay_webhook_delivery: (client) =>
+    client.webhooks.replayDelivery("wh_01j7k3m9qf2v8s5t6x4b0c1d2e", "wdl_01j7k3m9qf2v8s5t6x4b0c1d2e"),
 };
 
 /** Replaces `{"use": name}` with the named body. */
@@ -123,7 +140,7 @@ async function run(file: CaseFile, c: ConformanceCase): Promise<void> {
   let raised: unknown;
   let threw = false;
   try {
-    returned = await make(client.account(ACCOUNT_ID), c.idempotency_key);
+    returned = await make(client, c.idempotency_key);
   } catch (error) {
     threw = true;
     raised = error;
@@ -132,8 +149,10 @@ async function run(file: CaseFile, c: ConformanceCase): Promise<void> {
   expect(fake.overrun, "the client made more attempts than the script has").toBe(false);
   expect(fake.sent).toHaveLength(c.expect.attempts);
 
-  // Every attempt is the same method, URL and body.
-  const url = `https://api.brokersocket.com/v1/accounts/${ACCOUNT_ID}${call.path}`;
+  // Every attempt is the same method, URL and body. A path from /v1/ is from the base URL; any other
+  // is under the account.
+  const base = call.path.startsWith("/v1/") ? "" : `/v1/accounts/${ACCOUNT_ID}`;
+  const url = `https://api.brokersocket.com${base}${call.path}`;
   for (const sent of fake.sent) {
     expect(sent.method).toBe(call.method);
     expect(sent.url).toBe(url);

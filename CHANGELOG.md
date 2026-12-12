@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0 (12 Dec 2026)
+
+cTrader accounts, the Trade copier and webhooks. The client now covers all 54 operations of the API document: 21 account calls, 20 Trade copier calls and 13 webhook calls.
+
+- Added: `client.copiers`, the workspace's Trade copier: `list`, `get`, `create`, `update`, `delete`, `preview`, `launchSandbox`, `engageKillSwitch`, `liftKillSwitch`, `addFollower`, `changeFollower`, `removeFollower`, `followerSymbols`, `putFollowerSymbols`, `rescanFollowerSymbols`, `status`, `sandboxTest`, `traces`, `trace` and `scorecard`. Answers are the API's JSON as it is: `list()` answers `{ copiers }`, and `traces` a page with `next`.
+- Added: `client.webhooks`, the workspace's outbound webhooks: `list`, `get`, `create`, `update`, `delete`, `rotateSecret`, `pause`, `resume`, `test`, `deliveries`, `delivery`, `replayDelivery` and `retryDelivery`. `list()` answers `{ webhooks }`, and `deliveries` a page with `next`. No answer carries a signing secret, only `secret_hint`.
+- Added: cTrader accounts. `platform` can be `"ctrader"`, and the `not_supported_on_ctrader` error code (422) throws `InvalidRequest`, never retried: nothing was sent. A trade's `result` can carry `ctrader_error`, `ctrader_error_text`, and on cTrader a pending order's, modify's or set stops' `sl` and `tp`.
+- Added: `RateLimited`, for `429 rate_limited` from the gateway or from an account's read limits, with `retryAfter` in seconds. Nothing was sent.
+- Added: `Conflict`, for a copier or webhook call's `409` (`conflict`, `too_many_webhooks`, `endpoint_paused`, `not_retrying`, `not_replayable`), and `InvalidRequest.fieldErrors`, each field's messages from a copier's `422 invalid`. Their `not_found` throws `NotFound`, and their `503`s (`host_unavailable`, `control_unavailable`, `not_ready`) throw `Unavailable`.
+- Changed: a copier call's attempt may take 95 seconds by default (the gateway gives it up to 90), where other calls keep 40. A `timeoutMs` you set, on the client or the call, replaces both defaults.
+- Changed: a `429 rate_limited` with a `Retry-After` is retried on every account call (reads, order checks, the kill switch and trade calls) and on the copier and webhook reads, waiting what `Retry-After` says; without one it throws `RateLimited` at once. A copier or webhook change is never retried.
+- Changed: the copier and webhook changes (every call but their `GET`s) are never retried, whatever `maxRetries` says: they carry no idempotency key, so a lost answer (`APIConnectionError`, or `Unavailable` for `503 control_unavailable`) may have made the change. Their reads retry like the account reads.
+- Changed: the README covers cTrader, lists every call, and adds Trade copier and webhook sections with examples that use only the sandbox copier and reads. Its quickstart leaves `type_filling` out on cTrader as on MT4, runs only on a demo hedging account, and closes only the position its order opened: the one whose ticket is `result.position` (on MT5 and MT4, the order's ticket when the result gives none), where it used to close every EURUSD position with its magic number.
+- Spec: synced `openapi.json` with the published document: the Trade copier (`/v1/copiers`) and webhook (`/v1/webhooks`) operations, cTrader accounts (`ctrader` in `Platform`, and `x-platform-note` on the fields where cTrader differs), the `not_supported_on_ctrader` and `rate_limited` error codes, and `429` on every account call.
+
 ## 0.2.0 (8 Dec 2026)
 
 MetaTrader 4 support: Brokersocket hosts MT4 accounts beside MT5 ones, and this client calls both with the same methods. Built from the API document that covers MT4 and MT5 accounts.

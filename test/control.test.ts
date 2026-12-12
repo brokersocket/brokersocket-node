@@ -1,0 +1,497 @@
+// The Trade copier and webhook calls against the committed document: every operation has a method
+// that sends its verb, path, query and body, returns the answer's envelope as it is, and raises the
+// documented refusals as the right errors. Changes are sent once; reads are retried.
+
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { CONTROL_ERROR_CODES, OPERATIONS } from "../src/generated/tables.js";
+import {
+  APIConnectionError,
+  APIError,
+  APITimeoutError,
+  AuthenticationError,
+  Brokersocket,
+  Conflict,
+  InvalidRequest,
+  NotFound,
+  RateLimited,
+  Unavailable,
+} from "../src/index.js";
+import { CODE_POLICIES, CONTROL_CODE_POLICIES } from "../src/policy.js";
+import { API_KEY, FakeClock, hangUntilAborted, type Scripted, ScriptedFetch } from "./support/fakes.js";
+
+interface MediaType {
+  example?: unknown;
+  examples?: Record<string, { value: unknown }>;
+}
+interface DocOperation {
+  operationId: string;
+  parameters?: Array<{ name: string; in: string; example?: unknown }>;
+  requestBody?: { content: Record<string, MediaType> };
+  responses: Record<string, { content?: Record<string, MediaType> }>;
+}
+
+const document = JSON.parse(readFileSync(new URL("../openapi.json", import.meta.url), "utf8")) as {
+  paths: Record<string, Record<string, DocOperation>>;
+};
+
+function docOperation(operationId: string): DocOperation {
+  for (const item of Object.values(document.paths)) {
+    for (const operation of Object.values(item)) {
+      if (operation.operationId === operationId) return operation;
+    }
+  }
+  throw new Error(`The document has no operation ${operationId}`);
+}
+
+function examplesOf(media: MediaType | undefined): unknown[] {
+  if (!media) return [];
+  if (media.example !== undefined) return [media.example];
+  return Object.values(media.examples ?? {}).map((e) => e.value);
+}
+
+/** The document's example of the operation's 200 answer. */
+function successExample(operationId: string): unknown {
+  const [example] = examplesOf(docOperation(operationId).responses["200"]?.content?.["application/json"]);
+  if (example === undefined) throw new Error(`${operationId} has no 200 example`);
+  return example;
+}
+
+/** The document's example request body, which the tests send as it is. */
+function bodyExample(operationId: string): unknown {
+  const [example] = examplesOf(docOperation(operationId).requestBody?.content["application/json"]);
+  if (example === undefined) throw new Error(`${operationId} has no request example`);
+  return example;
+}
+
+/** A path parameter's example, the id each call is made with. */
+function pathExample(operationId: string, name: string): string {
+  const parameter = docOperation(operationId).parameters?.find((p) => p.name === name && p.in === "path");
+  if (typeof parameter?.example !== "string") throw new Error(`${operationId} has no example ${name}`);
+  return parameter.example;
+}
+
+const COPIER = pathExample("copier", "copier");
+const FOLLOWER = pathExample("change_follower", "follower");
+const TRACE = pathExample("copy_trace", "trace");
+const WEBHOOK = pathExample("webhook", "webhook");
+const DELIVERY = pathExample("webhook_delivery", "delivery");
+
+interface Method {
+  call: (client: Brokersocket) => Promise<unknown>;
+  /** What follows the document's path, filled with the ids above. */
+  query?: string;
+  /** Sends the document's request example. */
+  sendsBody?: boolean;
+}
+
+const PREVIEW = {
+  master: "acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f",
+  follower: "acc_0195f1e2a3b47c8d9e0f1a2b3c4d7a10",
+  mode: "balance_ratio",
+  value: 1.5,
+  max_lots: "6",
+} as const;
+
+const METHODS: Record<string, Method> = {
+  list_copiers: { call: (c) => c.copiers.list() },
+  create_copier: { call: (c) => c.copiers.create(bodyExample("create_copier") as never), sendsBody: true },
+  preview_copier: {
+    call: (c) => c.copiers.preview(PREVIEW),
+    query: `?master=${PREVIEW.master}&follower=${PREVIEW.follower}&mode=balance_ratio&value=1.5&max_lots=6`,
+  },
+  launch_sandbox_copier: { call: (c) => c.copiers.launchSandbox() },
+  copier: { call: (c) => c.copiers.get(COPIER) },
+  update_copier: { call: (c) => c.copiers.update(COPIER, bodyExample("update_copier") as never), sendsBody: true },
+  delete_copier: { call: (c) => c.copiers.delete(COPIER) },
+  engage_copier_kill_switch: { call: (c) => c.copiers.engageKillSwitch(COPIER) },
+  lift_copier_kill_switch: { call: (c) => c.copiers.liftKillSwitch(COPIER) },
+  add_follower: { call: (c) => c.copiers.addFollower(COPIER, bodyExample("add_follower") as never), sendsBody: true },
+  change_follower: {
+    call: (c) => c.copiers.changeFollower(COPIER, FOLLOWER, bodyExample("change_follower") as never),
+    sendsBody: true,
+  },
+  remove_follower: { call: (c) => c.copiers.removeFollower(COPIER, FOLLOWER) },
+  follower_symbols: { call: (c) => c.copiers.followerSymbols(COPIER, FOLLOWER) },
+  put_follower_symbols: {
+    call: (c) => c.copiers.putFollowerSymbols(COPIER, FOLLOWER, bodyExample("put_follower_symbols") as never),
+    sendsBody: true,
+  },
+  rescan_follower_symbols: { call: (c) => c.copiers.rescanFollowerSymbols(COPIER, FOLLOWER) },
+  copier_status: { call: (c) => c.copiers.status(COPIER) },
+  sandbox_test: { call: (c) => c.copiers.sandboxTest(COPIER, bodyExample("sandbox_test") as never), sendsBody: true },
+  copy_traces: {
+    call: (c) => c.copiers.traces(COPIER, { follower: FOLLOWER, result: "failed", limit: 20 }),
+    query: `?follower=${FOLLOWER}&result=failed&limit=20`,
+  },
+  copy_trace: { call: (c) => c.copiers.trace(COPIER, TRACE) },
+  copier_scorecard: { call: (c) => c.copiers.scorecard(COPIER, { days: 7 }), query: "?days=7" },
+  list_webhooks: { call: (c) => c.webhooks.list() },
+  create_webhook: { call: (c) => c.webhooks.create(bodyExample("create_webhook") as never), sendsBody: true },
+  webhook: { call: (c) => c.webhooks.get(WEBHOOK) },
+  update_webhook: { call: (c) => c.webhooks.update(WEBHOOK, bodyExample("update_webhook") as never), sendsBody: true },
+  delete_webhook: { call: (c) => c.webhooks.delete(WEBHOOK) },
+  rotate_webhook_secret: { call: (c) => c.webhooks.rotateSecret(WEBHOOK) },
+  pause_webhook: { call: (c) => c.webhooks.pause(WEBHOOK) },
+  resume_webhook: { call: (c) => c.webhooks.resume(WEBHOOK) },
+  test_webhook: { call: (c) => c.webhooks.test(WEBHOOK, bodyExample("test_webhook") as never), sendsBody: true },
+  webhook_deliveries: {
+    call: (c) => c.webhooks.deliveries(WEBHOOK, { status: "failed", limit: 10 }),
+    query: "?status=failed&limit=10",
+  },
+  webhook_delivery: { call: (c) => c.webhooks.delivery(WEBHOOK, DELIVERY) },
+  replay_webhook_delivery: { call: (c) => c.webhooks.replayDelivery(WEBHOOK, DELIVERY) },
+  retry_webhook_delivery: { call: (c) => c.webhooks.retryDelivery(WEBHOOK, DELIVERY) },
+};
+
+const CONTROL_OPERATIONS = OPERATIONS.filter((op) => !op.path.startsWith("/v1/accounts/{account}"));
+const READS = CONTROL_OPERATIONS.filter((op) => op.method === "GET");
+const WRITES = CONTROL_OPERATIONS.filter((op) => op.method !== "GET");
+
+const IDS: Record<string, string> = {
+  copier: COPIER,
+  follower: FOLLOWER,
+  trace: TRACE,
+  webhook: WEBHOOK,
+  delivery: DELIVERY,
+};
+
+function expectedUrl(path: string, query = ""): string {
+  return `https://api.brokersocket.com${path.replace(/\{([a-z]+)\}/g, (_m, name: string) => IDS[name] ?? "?")}${query}`;
+}
+
+function method(operationId: string): Method {
+  const found = METHODS[operationId];
+  if (!found) throw new Error(`No method for ${operationId}`);
+  return found;
+}
+
+function client(script: Scripted[], options: { maxRetries?: number } = {}) {
+  const clock = new FakeClock();
+  const fake = new ScriptedFetch(script, clock);
+  const made = new Brokersocket({ apiKey: API_KEY, fetch: fake.fetch, clock, random: () => 0.5, ...options });
+  return { client: made, fake, clock };
+}
+
+const refusal = (status: number, error: string, headers?: Record<string, string>) =>
+  ({ answer: { respond: { status, body: { error, message: "..." }, ...(headers ? { headers } : {}) } } }) as const;
+
+describe("every copier and webhook operation has a client method", () => {
+  test("no operation outside an account is missing from the method table", () => {
+    expect(CONTROL_OPERATIONS.length).toBeGreaterThan(0);
+    const missing = CONTROL_OPERATIONS.map((op) => op.operationId).filter((id) => !(id in METHODS));
+    expect(missing).toEqual([]);
+    const extra = Object.keys(METHODS).filter((id) => !CONTROL_OPERATIONS.some((op) => op.operationId === id));
+    expect(extra).toEqual([]);
+  });
+
+  test("none of them takes an Idempotency-Key", () => {
+    expect(CONTROL_OPERATIONS.filter((op) => op.keyed)).toEqual([]);
+  });
+
+  for (const op of CONTROL_OPERATIONS) {
+    test(`${op.operationId}: ${op.method} ${op.path} returns the document's answer as it is`, async () => {
+      const { call, query, sendsBody } = method(op.operationId);
+      const answer = successExample(op.operationId);
+      const { client: made, fake } = client([{ answer: { respond: { status: 200, body: answer } } }]);
+      await expect(call(made)).resolves.toEqual(answer);
+      const sent = fake.sent[0];
+      expect(fake.sent).toHaveLength(1);
+      expect(sent?.method).toBe(op.method);
+      expect(sent?.url).toBe(expectedUrl(op.path, query));
+      expect(sent?.headers.authorization).toBe(`Bearer ${API_KEY}`);
+      expect(sent?.headers["idempotency-key"]).toBeUndefined();
+      if (sendsBody) {
+        expect(JSON.parse(sent?.body ?? "")).toEqual(bodyExample(op.operationId));
+        expect(sent?.headers["content-type"]).toBe("application/json");
+      } else {
+        expect(sent?.body).toBeUndefined();
+        expect(sent?.headers["content-type"]).toBeUndefined();
+      }
+    });
+  }
+});
+
+/** The error class each documented refusal raises, by its code. */
+const ERROR_FOR_CODE: Record<string, new (...args: never[]) => APIError> = {
+  missing_api_key: AuthenticationError,
+  invalid_api_key: AuthenticationError,
+  rate_limited: RateLimited,
+  not_found: NotFound,
+  invalid: InvalidRequest,
+  invalid_request: InvalidRequest,
+  payload_too_large: InvalidRequest,
+  conflict: Conflict,
+  too_many_webhooks: Conflict,
+  endpoint_paused: Conflict,
+  not_retrying: Conflict,
+  not_replayable: Conflict,
+  host_unavailable: Unavailable,
+  not_ready: Unavailable,
+  control_unavailable: Unavailable,
+};
+
+describe("the document's refusals raise the right errors", () => {
+  test("every code the copier and webhook calls answer has a policy", () => {
+    const covered = (code: string) => Object.hasOwn(CODE_POLICIES, code) || Object.hasOwn(CONTROL_CODE_POLICIES, code);
+    expect(CONTROL_ERROR_CODES.filter((code) => !covered(code))).toEqual([]);
+    expect(CONTROL_ERROR_CODES.filter((code) => !(code in ERROR_FOR_CODE))).toEqual([]);
+  });
+
+  for (const op of CONTROL_OPERATIONS) {
+    const responses = docOperation(op.operationId).responses;
+    for (const [status, response] of Object.entries(responses)) {
+      if (status.startsWith("2")) continue;
+      for (const body of examplesOf(response.content?.["application/json"])) {
+        const code = (body as { error: string }).error;
+        test(`${op.operationId}: ${status} ${code}`, async () => {
+          const { client: made, fake } = client([{ answer: { respond: { status: Number(status), body } } }], {
+            maxRetries: 0,
+          });
+          const error = await method(op.operationId)
+            .call(made)
+            .catch((e) => e);
+          expect(error).toBeInstanceOf(ERROR_FOR_CODE[code] ?? Error);
+          expect(error).toMatchObject({ status: Number(status), code, body });
+          expect(fake.sent).toHaveLength(1);
+        });
+      }
+    }
+  }
+
+  test("a copier's invalid fields are on the error, by path", async () => {
+    const body = {
+      error: "invalid",
+      message: "The sizing value must be above 0.",
+      errors: { "followers.0.settings.sizing.value": ["The sizing value must be above 0."] },
+    };
+    const { client: made } = client([{ answer: { respond: { status: 422, body } } }]);
+    const error = await made.copiers.create(bodyExample("create_copier") as never).catch((e) => e);
+    expect(error).toBeInstanceOf(InvalidRequest);
+    expect(error.fieldErrors).toEqual(body.errors);
+    expect(error.message).toBe("422 invalid: The sizing value must be above 0.");
+  });
+
+  test("a refusal that names no field has no field errors", async () => {
+    const { client: made } = client([refusal(422, "invalid_request")]);
+    const error = await made.webhooks.create(bodyExample("create_webhook") as never).catch((e) => e);
+    expect(error).toBeInstanceOf(InvalidRequest);
+    expect(error.fieldErrors).toEqual({});
+  });
+
+  test("an unknown copier and a route the API doesn't have are both NotFound, and not retried", async () => {
+    const { client: made, fake } = client([refusal(404, "not_found"), refusal(404, "not_found")]);
+    await expect(made.copiers.get("cp_gone")).rejects.toThrow(NotFound);
+    await expect(made.webhooks.delivery(WEBHOOK, "wdl_gone")).rejects.toThrow(NotFound);
+    expect(fake.sent).toHaveLength(2);
+  });
+});
+
+describe("a change is sent once, whatever retries allow", () => {
+  const failures: Array<[string, Scripted, new (...args: never[]) => Error]> = [
+    ["the connection never opened", { answer: { fail: "connect" } }, APIConnectionError],
+    ["the answer was lost after sending", { answer: { fail: "after_write" } }, APIConnectionError],
+    ["503 control_unavailable", refusal(503, "control_unavailable"), Unavailable],
+    ["503 host_unavailable", refusal(503, "host_unavailable"), Unavailable],
+    ["429 rate_limited with Retry-After", refusal(429, "rate_limited", { "retry-after": "1" }), RateLimited],
+    ["a 502 page from a proxy", { answer: { respond: { status: 502, text: "<html>Bad gateway</html>" } } }, APIError],
+    ["a 200 that isn't JSON", { answer: { respond: { status: 200, text: "ok" } } }, APIError],
+  ];
+
+  for (const op of WRITES) {
+    for (const [label, answer, errorClass] of failures) {
+      test(`${op.operationId}: ${label}`, async () => {
+        // A second answer is scripted, so a retry would succeed if the client made one.
+        const ok = { answer: { respond: { status: 200, body: successExample(op.operationId) } } };
+        const { client: made, fake, clock } = client([answer, ok], { maxRetries: 5 });
+        await expect(method(op.operationId).call(made)).rejects.toThrow(errorClass);
+        expect(fake.sent).toHaveLength(1);
+        expect(clock.sleeps).toEqual([]);
+      });
+    }
+  }
+
+  test("a rate limit on a change keeps its Retry-After for the caller", async () => {
+    const { client: made } = client([refusal(429, "rate_limited", { "retry-after": "3" })]);
+    const error = await made.copiers.engageKillSwitch(COPIER).catch((e) => e);
+    expect(error).toBeInstanceOf(RateLimited);
+    expect(error.retryAfter).toBe(3);
+  });
+
+  test("a change takes no maxRetries", () => {
+    const { client: made } = client([]);
+    // @ts-expect-error a change is never retried, so it has no maxRetries to set
+    void made.webhooks.pause(WEBHOOK, { maxRetries: 3 }).catch(() => {});
+  });
+});
+
+describe("a read is retried like any other read", () => {
+  for (const op of READS) {
+    test(`${op.operationId}: 503 control_unavailable, then the answer`, async () => {
+      const answer = successExample(op.operationId);
+      const { client: made, fake } = client([
+        refusal(503, "control_unavailable"),
+        { answer: { respond: { status: 200, body: answer } } },
+      ]);
+      await expect(method(op.operationId).call(made)).resolves.toEqual(answer);
+      expect(fake.sent).toHaveLength(2);
+      expect(fake.sent[1]?.url).toBe(fake.sent[0]?.url);
+    });
+  }
+
+  test("429 rate_limited is retried after Retry-After", async () => {
+    const answer = successExample("list_copiers");
+    const {
+      client: made,
+      fake,
+      clock,
+    } = client([
+      refusal(429, "rate_limited", { "retry-after": "2" }),
+      { answer: { respond: { status: 200, body: answer } } },
+    ]);
+    await expect(made.copiers.list()).resolves.toEqual(answer);
+    expect(fake.sent).toHaveLength(2);
+    expect(clock.sleeps).toEqual([2000]);
+  });
+
+  test("429 rate_limited with no Retry-After is raised at once", async () => {
+    const { client: made, fake } = client([refusal(429, "rate_limited"), refusal(429, "rate_limited")]);
+    const error = await made.webhooks.list().catch((e) => e);
+    expect(error).toBeInstanceOf(RateLimited);
+    expect(error.retryAfter).toBeNull();
+    expect(fake.sent).toHaveLength(1);
+  });
+
+  test("a lost answer is retried, then raised when retries run out", async () => {
+    const lost = { answer: { fail: "after_write" } } as const;
+    const { client: made, fake } = client([lost, lost, lost]);
+    await expect(made.copiers.status(COPIER)).rejects.toThrow(APIConnectionError);
+    expect(fake.sent).toHaveLength(3);
+  });
+
+  test("a bad key is raised at once", async () => {
+    const { client: made, fake } = client([refusal(401, "invalid_api_key")]);
+    await expect(made.copiers.list()).rejects.toThrow(AuthenticationError);
+    expect(fake.sent).toHaveLength(1);
+  });
+});
+
+describe("arguments", () => {
+  test("ids are escaped into the path", async () => {
+    const { client: made, fake } = client([
+      { answer: { respond: { status: 200, body: {} } } },
+      { answer: { respond: { status: 200, body: {} } } },
+    ]);
+    await made.copiers.trace("cp 1", "a/b");
+    await made.webhooks.delivery("wh?x", "wdl#1");
+    expect(fake.sent.map((s) => s.url)).toEqual([
+      "https://api.brokersocket.com/v1/copiers/cp%201/traces/a%2Fb",
+      "https://api.brokersocket.com/v1/webhooks/wh%3Fx/deliveries/wdl%231",
+    ]);
+  });
+
+  test("an empty id is refused before anything is sent", async () => {
+    const { client: made, fake } = client([]);
+    await expect(made.copiers.get("")).rejects.toThrow(TypeError);
+    await expect(made.copiers.removeFollower(COPIER, "")).rejects.toThrow(TypeError);
+    await expect(made.webhooks.replayDelivery("", DELIVERY)).rejects.toThrow(TypeError);
+    await expect(made.webhooks.update(undefined as unknown as string, {})).rejects.toThrow(TypeError);
+    expect(fake.sent).toHaveLength(0);
+  });
+
+  test('an id of "." or ".." is refused before anything is sent, as it would move the call elsewhere', async () => {
+    const { client: made, fake } = client([]);
+    for (const dots of [".", ".."]) {
+      await expect(made.copiers.removeFollower(COPIER, dots)).rejects.toThrow(TypeError);
+      await expect(made.copiers.delete(dots)).rejects.toThrow(TypeError);
+      await expect(made.copiers.trace(COPIER, dots)).rejects.toThrow(TypeError);
+      await expect(made.webhooks.delete(dots)).rejects.toThrow(TypeError);
+      await expect(made.webhooks.retryDelivery(WEBHOOK, dots)).rejects.toThrow(TypeError);
+    }
+    expect(fake.sent).toHaveLength(0);
+  });
+
+  test("ids with dots in them are ordinary ids", async () => {
+    const { client: made, fake } = client([{ answer: { respond: { status: 200, body: {} } } }]);
+    await made.copiers.removeFollower("cp.1", "...");
+    expect(fake.sent[0]?.url).toBe("https://api.brokersocket.com/v1/copiers/cp.1/followers/...");
+  });
+
+  test("a query with nothing set sends no query string, and a test sends no body", async () => {
+    const { client: made, fake } = client([
+      { answer: { respond: { status: 200, body: {} } } },
+      { answer: { respond: { status: 200, body: {} } } },
+      { answer: { respond: { status: 200, body: {} } } },
+    ]);
+    await made.copiers.traces(COPIER);
+    await made.webhooks.deliveries(WEBHOOK, {});
+    await made.webhooks.test(WEBHOOK);
+    expect(fake.sent.map((s) => s.url)).toEqual([
+      `https://api.brokersocket.com/v1/copiers/${COPIER}/traces`,
+      `https://api.brokersocket.com/v1/webhooks/${WEBHOOK}/deliveries`,
+      `https://api.brokersocket.com/v1/webhooks/${WEBHOOK}/test`,
+    ]);
+    expect(fake.sent[2]?.body).toBeUndefined();
+  });
+
+  test("a trace page's position is sent as it came", async () => {
+    const { client: made, fake } = client([{ answer: { respond: { status: 200, body: {} } } }]);
+    await made.copiers.traces(COPIER, { cursor: "1794067200000:acc_1-42-cf_y", code: "max_lots" });
+    expect(fake.sent[0]?.url).toBe(
+      `https://api.brokersocket.com/v1/copiers/${COPIER}/traces?cursor=1794067200000%3Aacc_1-42-cf_y&code=max_lots`,
+    );
+  });
+});
+
+describe("how long a call may take", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function timesOutAfter(call: (made: Brokersocket) => Promise<unknown>, timeoutMs?: number) {
+    vi.useFakeTimers();
+    const fake = new ScriptedFetch([{ answer: hangUntilAborted }]);
+    const made = new Brokersocket({
+      apiKey: API_KEY,
+      fetch: fake.fetch,
+      maxRetries: 0,
+      ...(timeoutMs ? { timeoutMs } : {}),
+    });
+    let settled: unknown;
+    const pending = call(made).catch((e) => {
+      settled = e;
+    });
+    const steps = [];
+    for (const at of [39_999, 40_001, 94_999, 95_001]) {
+      await vi.advanceTimersByTimeAsync(at - (steps.at(-1) ?? 0));
+      steps.push(at);
+      if (settled) break;
+    }
+    await pending;
+    expect(settled).toBeInstanceOf(APITimeoutError);
+    return { error: settled as APITimeoutError, at: steps.at(-1) };
+  }
+
+  test("a copier call waits up to 95 s by default, as the gateway gives it up to 90 s", async () => {
+    const { error, at } = await timesOutAfter((made) => made.copiers.launchSandbox());
+    expect(at).toBe(95_001);
+    expect(error.message).toBe("No answer within 95 s");
+  });
+
+  test("a webhook call keeps the client's 40 s", async () => {
+    const { at } = await timesOutAfter((made) => made.webhooks.list());
+    expect(at).toBe(40_001);
+  });
+
+  test("the client's timeoutMs applies to copier calls too", async () => {
+    const { at } = await timesOutAfter((made) => made.copiers.status(COPIER), 40_000);
+    expect(at).toBe(40_001);
+  });
+
+  test("a call's own timeoutMs wins", async () => {
+    const { at } = await timesOutAfter((made) =>
+      made.copiers.sandboxTest(COPIER, { action: "buy" }, { timeoutMs: 40_000 }),
+    );
+    expect(at).toBe(40_001);
+  });
+});

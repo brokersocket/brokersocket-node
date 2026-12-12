@@ -1,7 +1,7 @@
 {
   "name": "brokersocket",
-  "version": "0.2.0",
-  "description": "Official TypeScript and Node.js SDK for the Brokersocket MetaTrader 4 and 5 (MT4/MT5) REST API: zero-dependency client for hosted MT4 and MT5 accounts.",
+  "version": "0.3.0",
+  "description": "Official TypeScript and Node.js SDK for the Brokersocket REST API: hosted MetaTrader 5, MetaTrader 4 (MT5/MT4) and cTrader accounts, the Trade copier and webhooks, with zero dependencies.",
   "keywords": [
     "brokersocket",
     "metatrader5",
@@ -11,6 +11,11 @@
     "metatrader",
     "mt5-api",
     "mt4-api",
+    "ctrader",
+    "ctrader-api",
+    "trade-copier",
+    "copy-trading",
+    "webhooks",
     "trading",
     "trading-api",
     "forex",

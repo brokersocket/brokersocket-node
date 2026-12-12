@@ -10,8 +10,10 @@ import { isRecordedRequest, type TradeRequest, tradeRequestFrom } from "./trade-
  *   2xx answer is the operation's own JSON.
  * - `lookup`: `requests.get`. Its answer is a recorded request; the call is safe to repeat.
  * - `read`: any other call that is safe to repeat. Its answer is the JSON as it is.
+ * - `write`: a copier or webhook change. It has no key, so it is sent once: its answer is the JSON as
+ *   it is, and a failure is raised as it is, never retried, whatever it says.
  */
-export type CallKind = "trade" | "lookup" | "read";
+export type CallKind = "trade" | "lookup" | "read" | "write";
 
 export type Verdict =
   | { kind: "request"; request: TradeRequest }
@@ -63,8 +65,24 @@ export function interpret(
   documented?: ReadonlySet<string>,
   returnsJson = false,
 ): Verdict {
+  const verdict = interpretAnswer(result, call, idempotencyKey, documented, returnsJson);
+  // A change with no key can't be told apart from a second one: even a refusal that says nothing
+  // happened (a rate limit) is the caller's to send again.
+  if (call === "write" && verdict.kind === "retry") {
+    return { kind: "stop", error: verdict.error, maybeSent: verdict.maybeSent };
+  }
+  return verdict;
+}
+
+function interpretAnswer(
+  result: AttemptResult,
+  call: CallKind,
+  idempotencyKey: string | undefined,
+  documented: ReadonlySet<string> | undefined,
+  returnsJson: boolean,
+): Verdict {
   const trade = call === "trade";
-  const expectsRequest = call !== "read" && !returnsJson;
+  const expectsRequest = call === "lookup" || (trade && !returnsJson);
   if (result.kind === "no_connection") {
     return { kind: "retry", error: result.error, maybeSent: false, retryAfterMs: null, reason: "network" };
   }

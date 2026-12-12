@@ -1,5 +1,5 @@
 // What a call does with each error code the API has. Every code in the document has a row: the
-// contract tests fail when the document gains a code this table doesn't cover.
+// types and the contract tests fail when the document gains a code these tables don't cover.
 
 import {
   AccountUnavailable,
@@ -7,6 +7,7 @@ import {
   type APIErrorFields,
   AuthenticationError,
   BillingHold,
+  Conflict,
   EngineBusy,
   HistorySyncing,
   InvalidRequest,
@@ -14,12 +15,13 @@ import {
   NoPrice,
   NotFound,
   RangeTooLarge,
+  RateLimited,
   SymbolBusy,
   TerminalError,
   TerminalTimeout,
   Unavailable,
 } from "./errors.js";
-import type { ErrorCode } from "./generated/tables.js";
+import type { ControlErrorCode, ErrorCode } from "./generated/tables.js";
 
 /**
  * - `stop`: raise the error (or OutcomeUnknown, once a trade call may have been sent).
@@ -41,7 +43,10 @@ export interface CodePolicy {
   tradeError?: ErrorClass;
   /** On keyed trade calls. */
   trade: Step;
-  /** On reads, check and the kill switch. */
+  /**
+   * On reads, check and the kill switch. Copier and webhook changes use it too, but never retry: a
+   * `retry` there raises the error instead (see core.ts).
+   */
   safe: Step;
 }
 
@@ -60,11 +65,12 @@ export const CODE_POLICIES: Record<ErrorCode, CodePolicy> = {
   unsupported_media_type: { error: InvalidRequest, trade: "stop", safe: "stop" },
   idempotency_key_reused: { error: InvalidRequest, trade: "stop", safe: "stop" },
   history_limit: { error: InvalidRequest, trade: "stop", safe: "stop" },
-  // Too late to be accepted: nothing was done.
-  too_late: { error: APIError, trade: "stop", safe: "stop" },
   magic_reserved: { error: InvalidRequest, trade: "stop", safe: "stop" },
-  // An MT4 account and an MT5-only request (an order check, a stop-limit order, a day expiry).
+  // An MT4 account and an MT5-only request (an order check, a stop-limit order, a day expiry), or a
+  // cTrader account and something cTrader has no way to send (an order check, a close-by). Both are
+  // refused before a request is recorded.
   not_supported_on_mt4: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  not_supported_on_ctrader: { error: InvalidRequest, trade: "stop", safe: "stop" },
   range_too_large: { error: RangeTooLarge, trade: "stop", safe: "stop" },
   trade_rejected: { error: APIError, trade: "recorded", safe: "stop" },
   not_executed: { error: APIError, trade: "recorded", safe: "stop" },
@@ -72,6 +78,9 @@ export const CODE_POLICIES: Record<ErrorCode, CodePolicy> = {
   symbol_busy: { error: SymbolBusy, trade: "retry_after", safe: "stop" },
   kill_switch_engaged: { error: KillSwitchEngaged, trade: "stop", safe: "stop" },
   billing_hold: { error: BillingHold, trade: "stop", safe: "stop" },
+  // Refused before anything reached the account (the gateway's rate, or the account's reads in
+  // progress), so the same key is safe to send again once Retry-After has passed.
+  rate_limited: { error: RateLimited, trade: "retry_after", safe: "retry_after" },
   account_not_connected: { error: AccountUnavailable, trade: "stop", safe: "stop" },
   bridge_outdated: { error: AccountUnavailable, trade: "stop", safe: "stop" },
   account_restarting: { error: AccountUnavailable, trade: "stop", safe: "stop" },
@@ -94,6 +103,27 @@ export const CODE_POLICIES: Record<ErrorCode, CodePolicy> = {
   terminal_timeout: { error: TerminalTimeout, trade: "retry", safe: "retry" },
 };
 
+/**
+ * The copier and webhook API's own codes, and the gateway's in front of it. The codes it shares with
+ * the account calls (a missing key, a rate limit, `invalid_request`) use the rows above.
+ */
+export const CONTROL_CODE_POLICIES: Record<Exclude<ControlErrorCode, ErrorCode>, CodePolicy> = {
+  not_found: { error: NotFound, trade: "stop", safe: "stop" },
+  invalid: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  payload_too_large: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  conflict: { error: Conflict, trade: "stop", safe: "stop" },
+  too_many_webhooks: { error: Conflict, trade: "stop", safe: "stop" },
+  endpoint_paused: { error: Conflict, trade: "stop", safe: "stop" },
+  not_retrying: { error: Conflict, trade: "stop", safe: "stop" },
+  not_replayable: { error: Conflict, trade: "stop", safe: "stop" },
+  // A copier's Master or Follower host didn't answer.
+  host_unavailable: { error: Unavailable, trade: "stop", safe: "retry" },
+  // The gateway hasn't loaded its routing table: refused before anything was sent.
+  not_ready: { error: Unavailable, trade: "retry", safe: "retry" },
+  // The gateway lost the control plane's answer: the call may have reached it.
+  control_unavailable: { error: Unavailable, tradeError: APIError, trade: "maybe_sent", safe: "retry" },
+};
+
 /** A code the SDK doesn't know: a 5xx may have reached the host, a 4xx was refused. */
 export function unknownCodePolicy(status: number): CodePolicy {
   return status >= 500
@@ -102,5 +132,9 @@ export function unknownCodePolicy(status: number): CodePolicy {
 }
 
 export function policyFor(code: string, status: number): CodePolicy {
-  return Object.hasOwn(CODE_POLICIES, code) ? CODE_POLICIES[code as ErrorCode] : unknownCodePolicy(status);
+  if (Object.hasOwn(CODE_POLICIES, code)) return CODE_POLICIES[code as ErrorCode];
+  if (Object.hasOwn(CONTROL_CODE_POLICIES, code)) {
+    return CONTROL_CODE_POLICIES[code as keyof typeof CONTROL_CODE_POLICIES];
+  }
+  return unknownCodePolicy(status);
 }

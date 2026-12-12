@@ -4,9 +4,21 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # TypeScript 7 (the native compiler) has no JavaScript compiler API, which openapi-typescript
+      # (peer typescript ^5.x), scripts/generate.mjs and test/readme.test.ts all call. Move to a
+      # new major by hand once they support it.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # The types follow the oldest Node the package supports (engines: node >= 22), not the newest.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
+      # Minor and patch updates in one pull request; each major gets its own, so one that breaks
+      # the build doesn't hold back the rest.
       dev-dependencies:
         dependency-type: development
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:

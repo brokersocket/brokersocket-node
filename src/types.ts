@@ -1,10 +1,13 @@
 // Named types for the API's schemas. Each is an alias of the generated type, so a rename in the
-// document shows up here as a type error instead of a silent change for users.
+// document shows up here as a type error instead of a silent change for users. Every schema in the
+// document has an alias here (test/types.test.ts checks it).
 
-import type { components } from "./generated/schema.js";
+import type { components, operations } from "./generated/schema.js";
 
 type Schemas = components["schemas"];
+type Query<Id extends keyof operations> = NonNullable<operations[Id]["parameters"]["query"]>;
 
+// Account answers: their enums are open, so a value the API adds later is still a valid answer.
 export type AccountView = Schemas["AccountView"];
 export type BarView = Schemas["BarView"];
 export type Blocking = Schemas["Blocking"];
@@ -18,11 +21,14 @@ export type HandSettlement = Schemas["HandSettlement"];
 export type HistoryOrderView = Schemas["HistoryOrderView"];
 export type KillSwitchNotConnected = Schemas["KillSwitchNotConnected"];
 export type KillSwitchOutcome = Schemas["KillSwitchOutcome"];
+/** A kill switch call answered 503: a refusal, or the switch engaged while the terminal stopped answering. */
+export type KillSwitchUnavailable = Schemas["KillSwitchUnavailable"];
 export type KillSwitchView = Schemas["KillSwitchView"];
 export type PendingOrderView = Schemas["PendingOrderView"];
-export type PositionSide = Schemas["PositionSide"];
 export type PositionView = Schemas["PositionView"];
 export type Remaining = Schemas["Remaining"];
+/** A recorded request's `result`: the trade server's answer, a refusal, or a settlement by hand. */
+export type RequestResult = Schemas["RequestResult"];
 export type RequestView = Schemas["RequestView"];
 export type SweptOrder = Schemas["SweptOrder"];
 export type SweptPosition = Schemas["SweptPosition"];
@@ -30,11 +36,18 @@ export type SymbolBusyBody = Schemas["SymbolBusy"];
 export type SymbolSummaryView = Schemas["SymbolSummaryView"];
 export type SymbolView = Schemas["SymbolView"];
 export type TickView = Schemas["TickView"];
+/** A trade call answered 409: `symbol_busy`, or a request that was `not_executed`. */
+export type TradeConflict = Schemas["TradeConflict"];
+/** A trade call answered 422: a refusal, or a request recorded as `rejected`. */
+export type TradeRejected = Schemas["TradeRejected"];
+/** The trade server's answer, with MT4's or cTrader's own error on those accounts. */
 export type TradeResult = Schemas["TradeResult"];
-/** The trade request as Brokersocket sent it (a request's `sent`): MT5's fields, on MT4 accounts too. */
+/** A trade call answered 503: a refusal, or a request the terminal did not send (`not_sent`). */
+export type TradeUnavailable = Schemas["TradeUnavailable"];
+/** The trade request as Brokersocket sent it (a request's `sent`): MT5's fields, on MT4 and cTrader accounts too. */
 export type SentRequest = Schemas["TradeRequest"];
 
-// Request bodies: their enums are closed, so a typo is a type error.
+// Account request bodies: their enums are closed, so a typo is a type error.
 export type CloseAllPositions = Schemas["CloseAllPositions"];
 export type CloseByBody = Schemas["CloseBy"];
 export type ClosePositionBody = Schemas["ClosePosition"];
@@ -46,8 +59,88 @@ export type PositionLevelsBody = Schemas["PositionLevels"];
 export type Action = Schemas["Action"];
 export type Filling = Schemas["Filling"];
 export type OrderType = Schemas["OrderType"];
-/** The terminal an account runs in: `mt5` or `mt4` (AccountView's `platform`). */
+/** The terminal an account runs in: `mt5`, `mt4` or `ctrader` (AccountView's `platform`). */
 export type Platform = Schemas["Platform"];
+export type PositionSide = Schemas["PositionSide"];
 export type Settlement = Schemas["Settlement"];
 export type Timeframe = Schemas["Timeframe"];
 export type TypeTime = Schemas["TypeTime"];
+
+// Copier and webhook refusals.
+/** A refusal from the gateway, before the call reaches the copier and webhook service. */
+export type GatewayError = Schemas["GatewayError"];
+export type CopierRefusal = Schemas["CopierRefusal"];
+export type WebhookRefusal = Schemas["WebhookRefusal"];
+
+// Trade copier answers.
+export type Copier = Schemas["Copier"];
+export type CopierAccount = Schemas["CopierAccount"];
+export type CopierDeleted = Schemas["CopierDeleted"];
+export type CopierFollower = Schemas["CopierFollower"];
+export type CopierFollowerBrief = Schemas["CopierFollowerBrief"];
+export type CopierFollowerLive = Schemas["CopierFollowerLive"];
+export type CopierFollowerRemoved = Schemas["CopierFollowerRemoved"];
+export type CopierFollowerSymbols = Schemas["CopierFollowerSymbols"];
+export type CopierLast24h = Schemas["CopierLast24h"];
+export type CopierList = Schemas["CopierList"];
+export type CopierLotPreview = Schemas["CopierLotPreview"];
+export type CopierLotPreviewRow = Schemas["CopierLotPreviewRow"];
+export type CopierMasterLive = Schemas["CopierMasterLive"];
+export type CopierPosition = Schemas["CopierPosition"];
+export type CopierSandboxTestResult = Schemas["CopierSandboxTestResult"];
+export type CopierScorecard = Schemas["CopierScorecard"];
+export type CopierStatus = Schemas["CopierStatus"];
+export type CopierSummary = Schemas["CopierSummary"];
+export type CopierSymbolBlock = Schemas["CopierSymbolBlock"];
+export type CopierSymbolCounts = Schemas["CopierSymbolCounts"];
+export type CopierSymbolFingerprint = Schemas["CopierSymbolFingerprint"];
+export type CopierSymbolMapping = Schemas["CopierSymbolMapping"];
+export type CopierSymbolSpec = Schemas["CopierSymbolSpec"];
+export type CopyTrace = Schemas["CopyTrace"];
+export type CopyTraceDetail = Schemas["CopyTraceDetail"];
+export type CopyTracePage = Schemas["CopyTracePage"];
+export type CopyTraceStep = Schemas["CopyTraceStep"];
+/** A Follower's copy settings as a copier answers them, every field set. */
+export type FollowerSettings = Schemas["FollowerSettings"];
+export type SandboxCopierLaunch = Schemas["SandboxCopierLaunch"];
+
+// Trade copier requests: their enums are closed. CopierSizing and CopierPriceDistance are the
+// request shapes; answers carry an open copy of each.
+export type ChangeFollower = Schemas["ChangeFollower"];
+export type CopierPriceDistance = Schemas["CopierPriceDistance"];
+export type CopierSandboxTest = Schemas["CopierSandboxTest"];
+export type CopierSizing = Schemas["CopierSizing"];
+export type CopierSymbolChoice = Schemas["CopierSymbolChoice"];
+export type CreateCopier = Schemas["CreateCopier"];
+export type CreateCopierFollower = Schemas["CreateCopierFollower"];
+export type FollowerSettingsInput = Schemas["FollowerSettingsInput"];
+export type PutFollowerSymbols = Schemas["PutFollowerSymbols"];
+export type UpdateCopier = Schemas["UpdateCopier"];
+export type PreviewCopierQuery = Query<"preview_copier">;
+export type CopyTracesQuery = Query<"copy_traces">;
+export type CopierScorecardQuery = Query<"copier_scorecard">;
+
+// Webhook answers.
+export type Webhook = Schemas["Webhook"];
+export type WebhookAttempt = Schemas["WebhookAttempt"];
+export type WebhookDeleted = Schemas["WebhookDeleted"];
+export type WebhookDelivery = Schemas["WebhookDelivery"];
+export type WebhookDeliveryAccount = Schemas["WebhookDeliveryAccount"];
+export type WebhookDeliveryDetail = Schemas["WebhookDeliveryDetail"];
+export type WebhookDeliveryEndpoint = Schemas["WebhookDeliveryEndpoint"];
+export type WebhookDeliveryPage = Schemas["WebhookDeliveryPage"];
+export type WebhookDeliveryRequest = Schemas["WebhookDeliveryRequest"];
+export type WebhookEventType = Schemas["WebhookEventType"];
+export type WebhookHealth = Schemas["WebhookHealth"];
+export type WebhookList = Schemas["WebhookList"];
+export type WebhookRotation = Schemas["WebhookRotation"];
+export type WebhookStats = Schemas["WebhookStats"];
+export type WebhookTestOutcome = Schemas["WebhookTestOutcome"];
+
+// Webhook requests: their enums are closed. WebhookEventPattern is the request shape; a webhook's
+// `events` in an answer is open.
+export type ChangeWebhook = Schemas["ChangeWebhook"];
+export type NewWebhook = Schemas["NewWebhook"];
+export type WebhookEventPattern = Schemas["WebhookEventPattern"];
+export type WebhookTestRequest = Schemas["WebhookTestRequest"];
+export type WebhookDeliveriesQuery = Query<"webhook_deliveries">;

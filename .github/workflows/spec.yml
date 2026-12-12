@@ -1,7 +1,11 @@
 name: API document
 
-# Daily, and on demand: fetch the published OpenAPI document, and when it differs from the snapshot,
-# regenerate, run the tests, and open (or update) a pull request with the result, pass or fail.
+# Daily, and on demand: fetch the published OpenAPI document and compare it with the snapshot, every
+# operation included (account, Trade copier and webhook calls). When it differs, regenerate, run the
+# types and tests, and open or update the one pull request from spec/update, pass or fail. When the
+# generator fails, update the one open issue about it instead. The run fails whenever the SDK needs
+# work (the generator or the tests fail) and whenever a step can't do its job (oasdiff included),
+# so a red run is the signal and the pull request or issue says what to do.
 
 on:
   schedule:
@@ -18,7 +22,11 @@ concurrency:
 env:
   DOCUMENT_URL: https://docs.brokersocket.com/openapi.json
   BRANCH: spec/update
+  BASE: main
   OTHER_REPO: brokersocket/brokersocket-python
+  PR_TITLE: Update the API document snapshot
+  GENERATOR_ISSUE: The generator failed on the published API document
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
 jobs:
   update:
@@ -37,92 +45,119 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Fetch the published document
-        run: curl -fsSL -A "brokersocket-node-spec-check (+https://github.com/brokersocket/brokersocket-node)" -o "$RUNNER_TEMP/live.json" "$DOCUMENT_URL"
+        run: |
+          curl -fsSL --retry 3 --retry-all-errors --max-time 60 \
+            -A "brokersocket-node-spec-check (+https://github.com/brokersocket/brokersocket-node)" \
+            -o "$RUNNER_TEMP/live.json" "$DOCUMENT_URL"
 
+      # spec.mjs exits 1 when the documents differ and 2 when it couldn't compare them (the fetch
+      # returned an error page, say): only 1 is a change, anything else fails the run.
       - name: Compare with the snapshot
         id: compare
         run: |
-          if node scripts/spec.mjs compare "$RUNNER_TEMP/live.json" > "$RUNNER_TEMP/extension.md"; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
-          cat "$RUNNER_TEMP/extension.md"
+          status=0
+          node scripts/spec.mjs compare "$RUNNER_TEMP/live.json" > "$RUNNER_TEMP/report.md" || status=$?
+          cat "$RUNNER_TEMP/report.md"
+          case "$status" in
+            0) echo "changed=false" >> "$GITHUB_OUTPUT" ;;
+            1)
+              echo "changed=true" >> "$GITHUB_OUTPUT"
+              cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *) exit "$status" ;;
+          esac
 
+      - name: Close the generator issue, now nothing needs regenerating
+        if: steps.compare.outputs.changed == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          .github/scripts/spec-github.sh close-issues "$GENERATOR_ISSUE" "The published document matches openapi.json again: $RUN_URL"
+
+      # oasdiff exits 0 whatever it finds (no --fail-on), so a findings list is for reading and any
+      # other exit status means the command itself failed: that fails the run at the end.
       - name: Diff with oasdiff
+        id: oasdiff
         if: steps.compare.outputs.changed == 'true'
         run: |
           curl -fsSLo oasdiff.tar.gz https://github.com/oasdiff/oasdiff/releases/download/v1.37.0/oasdiff_1.37.0_linux_amd64.tar.gz
           echo "eac87307d31d08c36800c58a409c247f1c5db37fbb72e2544402f22a87cbca3c  oasdiff.tar.gz" | sha256sum --check
           tar -xzf oasdiff.tar.gz oasdiff
+          breaking=0
+          changelog=0
           {
             echo "### Breaking changes (oasdiff)"
             echo '```'
-            ./oasdiff breaking --severity-levels .github/oasdiff-levels.txt openapi.json "$RUNNER_TEMP/live.json" || true
+            ./oasdiff breaking --severity-levels .github/oasdiff-levels.txt openapi.json "$RUNNER_TEMP/live.json" || breaking=$?
             echo '```'
             echo "### Changelog (oasdiff)"
             echo '```'
-            ./oasdiff changelog openapi.json "$RUNNER_TEMP/live.json" || true
+            ./oasdiff changelog openapi.json "$RUNNER_TEMP/live.json" || changelog=$?
             echo '```'
           } > "$RUNNER_TEMP/oasdiff.md"
           rm -f oasdiff oasdiff.tar.gz
+          if [ "$breaking" = 0 ] && [ "$changelog" = 0 ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "**oasdiff failed** (breaking exited $breaking, changelog $changelog): its error is in the run log." >> "$RUNNER_TEMP/oasdiff.md"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Regenerate
         id: generate
         if: steps.compare.outputs.changed == 'true'
         run: |
           node scripts/spec.mjs update "$RUNNER_TEMP/live.json"
-          if pnpm generate > "$RUNNER_TEMP/generate.log" 2>&1; then
+          status=0
+          pnpm generate > "$RUNNER_TEMP/generate.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/generate.log"
+          if [ "$status" = 0 ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "ok=false" >> "$GITHUB_OUTPUT"
           fi
-          cat "$RUNNER_TEMP/generate.log"
 
-      - name: Open an issue when the generator fails
-        if: steps.compare.outputs.changed == 'true' && steps.generate.outputs.ok == 'false'
+      - name: Open or update the generator issue
+        if: steps.generate.outputs.ok == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
-            echo "The published API document changed and the generator failed on it."
+            echo "The published API document changed and the generator failed on it. Latest run: $RUN_URL"
             echo
             echo '```'
             tail -n 100 "$RUNNER_TEMP/generate.log"
             echo '```'
             echo
-            cat "$RUNNER_TEMP/extension.md"
+            cat "$RUNNER_TEMP/report.md"
           } > "$RUNNER_TEMP/issue.md"
-          gh issue create --title "The generator failed on the published API document" --body-file "$RUNNER_TEMP/issue.md"
+          .github/scripts/spec-github.sh open-issue "$GENERATOR_ISSUE" "$RUNNER_TEMP/issue.md"
 
-      - name: Run the tests
+      - name: Types and tests
         id: tests
-        if: steps.compare.outputs.changed == 'true' && steps.generate.outputs.ok == 'true'
+        if: steps.generate.outputs.ok == 'true'
         run: |
-          if pnpm typecheck > "$RUNNER_TEMP/tests.log" 2>&1 && pnpm test >> "$RUNNER_TEMP/tests.log" 2>&1; then
+          status=0
+          { pnpm typecheck && pnpm test; } > "$RUNNER_TEMP/tests.log" 2>&1 || status=$?
+          tail -n 150 "$RUNNER_TEMP/tests.log"
+          if [ "$status" = 0 ]; then
             echo "result=passed" >> "$GITHUB_OUTPUT"
           else
             echo "result=failed" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Open or update the pull request
-        if: steps.compare.outputs.changed == 'true' && steps.generate.outputs.ok == 'true'
+        if: steps.generate.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RESULT: ${{ steps.tests.outputs.result }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -C "$BRANCH"
-          git add openapi.json src/generated
-          git commit -m "Update the API document snapshot"
-          git push --force origin "$BRANCH"
           {
-            echo "The published API document changed. The snapshot and the generated code are updated here."
+            echo "The published API document changed. The snapshot and the generated code are updated here. Latest run: $RUN_URL"
             echo
             echo "Tests and types after regenerating: **$RESULT**. A failing contract test is the to-do list: a new operation, error code or request state needs its method, mapping or handling."
             echo
-            cat "$RUNNER_TEMP/extension.md"
+            cat "$RUNNER_TEMP/report.md"
             echo
             cat "$RUNNER_TEMP/oasdiff.md"
             echo
@@ -135,32 +170,52 @@ jobs:
           } > "$RUNNER_TEMP/body.md"
           gh label create "spec: tests passed" --force --color 0e8a16
           gh label create "spec: tests failed" --force --color d93f0b
-          label="spec: tests $RESULT"
           if [ "$RESULT" = passed ]; then other="spec: tests failed"; else other="spec: tests passed"; fi
-          if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -q OPEN; then
-            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/body.md" --remove-label "$other" --add-label "$label"
-          else
-            gh pr create --head "$BRANCH" --title "Update the API document snapshot" --body-file "$RUNNER_TEMP/body.md" --label "$label"
+          git add openapi.json src/generated
+          .github/scripts/spec-github.sh pull-request "$BRANCH" "$PR_TITLE" "$RUNNER_TEMP/body.md" "spec: tests $RESULT" "$other"
+          .github/scripts/spec-github.sh close-issues "$GENERATOR_ISSUE" "The generator worked on the published document: $RUN_URL"
+
+      - name: Fail when the SDK needs work or a check couldn't run
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          DIFFED: ${{ steps.oasdiff.outputs.ok }}
+          GENERATED: ${{ steps.generate.outputs.ok }}
+          RESULT: ${{ steps.tests.outputs.result }}
+        run: |
+          failed=0
+          if [ "$DIFFED" != true ]; then
+            echo "::error::oasdiff failed on the documents. The Diff with oasdiff step's log says why."
+            failed=1
           fi
+          if [ "$GENERATED" != true ]; then
+            echo "::error::The generator failed on the published API document. See the issue \"$GENERATOR_ISSUE\"."
+            failed=1
+          elif [ "$RESULT" != passed ]; then
+            echo "::error::Types or tests fail on the published API document. See the pull request from $BRANCH."
+            failed=1
+          fi
+          exit "$failed"
 
   watch-other-sdk:
     name: Check the Python SDK's daily job is on
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       issues: write
     steps:
-      - name: Open an issue if its spec.yml is disabled
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open or close the issue about its spec.yml being off
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          state=$(gh api "repos/$OTHER_REPO/actions/workflows/spec.yml" --jq .state 2>/dev/null || echo unreadable)
+          state="$(gh api "repos/$OTHER_REPO/actions/workflows/spec.yml" --jq .state)"
           echo "$OTHER_REPO spec.yml: $state"
-          case "$state" in
-            active) exit 0 ;;
-            unreadable) echo "::warning::Could not read the workflow's state"; exit 0 ;;
-          esac
-          title="The daily API document check in $OTHER_REPO is $state"
-          if [ -z "$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
-              --body "GitHub turns scheduled workflows off after 60 days without activity. Turn it back on with: gh workflow enable spec.yml -R $OTHER_REPO"
+          title="The daily API document check in $OTHER_REPO is off"
+          if [ "$state" = active ]; then
+            .github/scripts/spec-github.sh close-issues "$title" "It is on again: $RUN_URL"
+            exit 0
           fi
+          echo "Its state is $state. GitHub turns scheduled workflows off after 60 days without activity. Turn it back on with: gh workflow enable spec.yml -R $OTHER_REPO" > "$RUNNER_TEMP/issue.md"
+          .github/scripts/spec-github.sh open-issue "$title" "$RUNNER_TEMP/issue.md"

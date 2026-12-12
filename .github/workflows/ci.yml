@@ -39,6 +39,11 @@ jobs:
           echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz" | sha256sum --check
           tar -xzf actionlint.tar.gz actionlint
           ./actionlint -color
+      - name: Workflow scripts
+        run: |
+          shellcheck .github/scripts/*.sh
+          bash .github/scripts/spec-github.test.sh
+          bash .github/scripts/spec-diff.test.sh
 
   node:
     name: Tests (Node ${{ matrix.node }})
@@ -78,7 +83,7 @@ jobs:
           bun-version: 1.4.3
       - run: pnpm install --frozen-lockfile
       - name: Tests under Bun
-        run: bun --bun node_modules/vitest/vitest.mjs run test/conformance.test.ts test/client.test.ts test/trade.test.ts test/network.test.ts test/readme.test.ts
+        run: bun --bun node_modules/vitest/vitest.mjs run test/conformance.test.ts test/client.test.ts test/control.test.ts test/trade.test.ts test/network.test.ts test/readme.test.ts
 
   deno:
     name: Tests (Deno)
@@ -97,4 +102,4 @@ jobs:
           deno-version: 2.9.6
       - run: pnpm install --frozen-lockfile
       - name: Tests under Deno
-        run: deno run --allow-all node_modules/vitest/vitest.mjs run test/conformance.test.ts test/client.test.ts test/trade.test.ts test/network.test.ts test/readme.test.ts
+        run: deno run --allow-all node_modules/vitest/vitest.mjs run test/conformance.test.ts test/client.test.ts test/control.test.ts test/trade.test.ts test/network.test.ts test/readme.test.ts

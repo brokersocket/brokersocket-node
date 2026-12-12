@@ -1,5 +1,6 @@
-// The SDK against the document: every operation has a method, every error code a policy, every
-// request state a kind, and the generated code matches the snapshot.
+// The SDK against the document: every account operation has a method, every error code a policy,
+// every request state a kind, and the generated code matches the snapshot. The copier and webhook
+// calls are checked against the document in control.test.ts.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -9,6 +10,11 @@ import type { Account } from "../src/index.js";
 import { Brokersocket, ERROR_STATUS, isFinal, isOutstanding, toTradeRequest, VERSION } from "../src/index.js";
 import { CODE_POLICIES } from "../src/policy.js";
 import { ACCOUNT_ID, API_KEY, ScriptedFetch } from "./support/fakes.js";
+
+/** An account's operations; every other operation is on a workspace's copiers or webhooks. */
+const ACCOUNT_PREFIX = "/v1/accounts/{account}";
+const CONTROL_PREFIXES = ["/v1/copiers", "/v1/webhooks"];
+const ACCOUNT_OPERATIONS = OPERATIONS.filter((op) => op.path.startsWith(ACCOUNT_PREFIX));
 
 const REQUEST = {
   request: "req_5f0c2a9e41d7b3a8c6e2f190",
@@ -91,13 +97,27 @@ const METHODS: Record<string, Method> = {
   lift_kill_switch: { call: (a) => a.killSwitch.lift(), path: "/kill-switch" },
 };
 
-describe("every operation in the document has an SDK method", () => {
-  test("no operation is missing from the method table", () => {
-    const missing = OPERATIONS.map((op) => op.operationId).filter((id) => !(id in METHODS));
+test("every operation is on an account or on the workspace's copiers or webhooks", () => {
+  const unplaced = OPERATIONS.filter(
+    (op) =>
+      !op.path.startsWith(ACCOUNT_PREFIX) &&
+      !CONTROL_PREFIXES.some((prefix) => op.path === prefix || op.path.startsWith(`${prefix}/`)),
+  );
+  expect(unplaced.map((op) => `${op.method} ${op.path}`)).toEqual([]);
+});
+
+describe("every account operation in the document has an SDK method", () => {
+  test("no account operation is missing from the method table", () => {
+    const missing = ACCOUNT_OPERATIONS.map((op) => op.operationId).filter((id) => !(id in METHODS));
     expect(missing).toEqual([]);
   });
 
-  for (const op of OPERATIONS.filter((o) => o.operationId in METHODS)) {
+  test("the method table has no operation the document lacks", () => {
+    const known = new Set<string>(ACCOUNT_OPERATIONS.map((op) => op.operationId));
+    expect(Object.keys(METHODS).filter((id) => !known.has(id))).toEqual([]);
+  });
+
+  for (const op of ACCOUNT_OPERATIONS.filter((o) => o.operationId in METHODS)) {
     test(`${op.operationId}: ${op.method} ${op.path}`, async () => {
       const method = METHODS[op.operationId];
       if (!method) throw new Error("unreachable");
