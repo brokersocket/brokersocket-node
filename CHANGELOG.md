@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.4.0 (13 Dec 2026)
 
 What a close realised, flattening an account with close-all, and MT5 orders and closes that leave `type_filling` to the symbol. Built from the current API document. No method or type is removed.
 
