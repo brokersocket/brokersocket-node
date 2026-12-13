@@ -1,9 +1,45 @@
 import { BrokersocketError, isRecord } from "./errors.js";
 import { REQUEST_STATES, type RequestState } from "./generated/tables.js";
-import type { ErrorBody, HandSettlement, RequestView, SentRequest, TradeResult } from "./types.js";
+import type { ErrorBody, HandSettlement, RealisedKnown, RequestView, SentRequest, TradeResult } from "./types.js";
 
 /** `kind`: a request's state when this SDK knows it, or `"unrecognised"` for a state added later. */
 export type TradeRequestKind = RequestState | "unrecognised";
+
+/**
+ * `kind` of what a request realised: `known` once every closing deal is known, `pending` or `unknown`
+ * while they aren't (no amounts then), or `"unrecognised"` for a status added later.
+ */
+export type RealisedKind = "known" | "pending" | "unknown" | "unrecognised";
+
+interface RealisedBase<Kind extends RealisedKind> {
+  /** Closed: a `switch` on it narrows to the amounts, which only `known` has. */
+  kind: Kind;
+  /** The wire's status, untouched. */
+  status: string;
+  /** The closing deals' tickets: all of them when `known`, else those known so far (perhaps none). */
+  deals: number[];
+  /** The whole object, untouched. */
+  raw: Record<string, unknown>;
+}
+
+/**
+ * What a request realised, from the broker's closing deals: a request's `realised`. A close and a close
+ * by carry it, and on a netting account so do a market order and a filled pending order. `pending`
+ * and `unknown` never carry amounts (never 0 in their place): look the request up again later.
+ */
+export type RealisedOutcome =
+  | (RealisedBase<"known"> & {
+      /** In `currency`, summed over the closing deals, as are the other amounts. */
+      profit: number;
+      commission: number;
+      swap: number;
+      fee: number;
+      /** The account's currency. */
+      currency: string;
+    })
+  | RealisedBase<"pending">
+  | RealisedBase<"unknown">
+  | RealisedBase<"unrecognised">;
 
 interface TradeRequestBase<Kind extends TradeRequestKind, Result> {
   /** Closed: a `switch` on it narrows `result`. */
@@ -17,6 +53,11 @@ interface TradeRequestBase<Kind extends TradeRequestKind, Result> {
   message: string;
   error?: string | null;
   settlement?: RequestView["settlement"];
+  /**
+   * What the request realised, as the answer had it. Left out when the request is known to have closed
+   * nothing (or was recorded before the API reported it).
+   */
+  realised?: RealisedOutcome;
   /** The key the trade call sent. Unset on lookups: the wire never carries it. */
   idempotencyKey?: string;
   /** The HTTP status of the answer it came from. */
@@ -42,6 +83,7 @@ export type TradeRequest =
   | TradeRequestBase<"unrecognised", unknown>;
 
 const KNOWN_STATES: ReadonlySet<string> = new Set(REQUEST_STATES);
+const REALISED_KINDS: ReadonlySet<string> = new Set(["known", "pending", "unknown"]);
 const ACCEPTED: ReadonlySet<TradeRequestKind> = new Set(["completed", "placed", "partial"]);
 const OUTSTANDING: ReadonlySet<TradeRequestKind> = new Set(["pending", "unknown"]);
 const FINAL: ReadonlySet<TradeRequestKind> = new Set([
@@ -76,14 +118,32 @@ export function tradeRequestFrom(
     settlement: body.settlement,
     raw: body,
   } as TradeRequest;
+  const realised = realisedFrom(body.realised);
+  if (realised !== undefined) request.realised = realised;
   if (details.idempotencyKey !== undefined) request.idempotencyKey = details.idempotencyKey;
   if (details.httpStatus !== undefined) request.httpStatus = details.httpStatus;
   return request;
 }
 
+/** A request's `realised`, or undefined when it has none (an object with a string `status`). */
+function realisedFrom(value: unknown): RealisedOutcome | undefined {
+  if (!isRecord(value) || typeof value.status !== "string") return undefined;
+  const kind = REALISED_KINDS.has(value.status) ? (value.status as RealisedKind) : "unrecognised";
+  const deals = Array.isArray(value.deals) ? (value.deals as number[]) : [];
+  if (kind === "known") {
+    // The amounts are taken as the API sends them, as the rest of a recorded request is.
+    const { profit, commission, swap, fee, currency } = value as unknown as RealisedKnown;
+    return { kind, status: value.status, deals, profit, commission, swap, fee, currency, raw: value };
+  }
+  return { kind, status: value.status, deals, raw: value };
+}
+
 /**
  * Turns an object shaped like a recorded request into a TradeRequest. It has no idempotency key and
  * no HTTP status. Throws a TypeError if the object isn't a recorded request.
+ *
+ * Use it on the requests in a close-all's or the kill switch's answer (`closed[].request`,
+ * `cancellations[].request`, `cancelled[].request`) for the same typed `kind` and `realised`.
  */
 export function toTradeRequest(value: unknown): TradeRequest {
   if (!isRecordedRequest(value)) {

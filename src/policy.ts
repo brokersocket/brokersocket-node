@@ -71,6 +71,9 @@ export const CODE_POLICIES: Record<ErrorCode, CodePolicy> = {
   // refused before a request is recorded.
   not_supported_on_mt4: { error: InvalidRequest, trade: "stop", safe: "stop" },
   not_supported_on_ctrader: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  // An MT5 order without type_filling whose symbol can't decide one (its details unreadable, or a
+  // market order under market execution allowing neither fok nor ioc). Refused before anything was sent.
+  filling_unavailable: { error: InvalidRequest, trade: "stop", safe: "stop" },
   range_too_large: { error: RangeTooLarge, trade: "stop", safe: "stop" },
   trade_rejected: { error: APIError, trade: "recorded", safe: "stop" },
   not_executed: { error: APIError, trade: "recorded", safe: "stop" },
@@ -84,9 +87,11 @@ export const CODE_POLICIES: Record<ErrorCode, CodePolicy> = {
   account_not_connected: { error: AccountUnavailable, trade: "stop", safe: "stop" },
   bridge_outdated: { error: AccountUnavailable, trade: "stop", safe: "stop" },
   account_restarting: { error: AccountUnavailable, trade: "stop", safe: "stop" },
-  // The terminal's refusals, which the document lists only for reads (a trade the terminal refuses
-  // comes back as a not_sent request). The trade column applies only to an operation that documents
-  // the code: on any other trade call, a code it doesn't document is read as an unknown one (core.ts).
+  // The terminal's refusals, which the document lists for reads and for the symbol read placing an
+  // order without type_filling makes (a trade the terminal refuses comes back as a not_sent request).
+  // The trade column applies only to an operation that documents the code: on any other trade call, a
+  // code it doesn't document is read as an unknown one (core.ts), as is either code on an order that
+  // names its mode (SYMBOL_READ_CODES).
   bad_command: { error: TerminalError, trade: "stop", safe: "stop" },
   // The terminal is still downloading the symbol's history: ask again after Retry-After.
   history_syncing: { error: HistorySyncing, trade: "stop", safe: "retry_after" },
@@ -123,6 +128,14 @@ export const CONTROL_CODE_POLICIES: Record<Exclude<ControlErrorCode, ErrorCode>,
   // The gateway lost the control plane's answer: the call may have reached it.
   control_unavailable: { error: Unavailable, tradeError: APIError, trade: "maybe_sent", safe: "retry" },
 };
+
+/**
+ * The terminal's refusals that placing an order documents, from the symbol read that picks a filling
+ * mode for an MT5 order without `type_filling`: refused before anything was recorded. An order that
+ * names its mode reads nothing first, so on it they are read as unknown codes (maybe sent), as the
+ * document says nothing else they could mean. The same key is safe to send again either way.
+ */
+export const SYMBOL_READ_CODES: readonly ErrorCode[] = ["terminal_error", "terminal_timeout"];
 
 /** A code the SDK doesn't know: a 5xx may have reached the host, a 4xx was refused. */
 export function unknownCodePolicy(status: number): CodePolicy {

@@ -176,6 +176,30 @@ describe("TradeRequest", () => {
     expectTypeOf(handle).returns.not.toBeNever();
   });
 
+  test("a switch on realised.kind narrows to the amounts, which only known has", () => {
+    const handle = (request: TradeRequest) => {
+      const realised = request.realised;
+      switch (realised?.kind) {
+        case "known":
+          expectTypeOf(realised.profit).toEqualTypeOf<number>();
+          return realised.currency;
+        case "pending":
+        case "unknown":
+        case "unrecognised":
+          // @ts-expect-error: no amounts until every closing deal is known.
+          return realised.profit;
+        case undefined:
+          return null;
+        default: {
+          const none: never = realised;
+          return none;
+        }
+      }
+    };
+    expectTypeOf(handle).returns.not.toBeNever();
+    expectTypeOf<NonNullable<TradeRequest["realised"]>["status"]>().toEqualTypeOf<string>();
+  });
+
   test("state stays the wire's plain string", () => {
     expectTypeOf<TradeRequest["state"]>().toEqualTypeOf<string>();
   });

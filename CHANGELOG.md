@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+What a close realised, flattening an account with close-all, and MT5 orders and closes that leave `type_filling` to the symbol. Built from the current API document. No method or type is removed.
+
+- Added: `realised` on a `TradeRequest`: what the request's closing deals made, from a close, a close by, a netting account's market order or filled pending order, and `requests.get`. Its closed `kind` is `known` (with `profit`, `commission`, `swap`, `fee`, `currency` and `deals`), `pending` or `unknown` (no amounts, never 0 in their place: look the request up again), or `unrecognised` for a status added later; `status` and `raw` stay as sent. It is left out when the request closed nothing. A slower answer never takes back totals already seen `known`. The new `RealisedOutcome` and `RealisedKind` types name it, and `toTradeRequest(item.request).realised` types the requests in a close-all's or the kill switch's answer.
+- Added: `cancel_pending: true` on `positions.closeAll`, which flattens the whole account: every pending order cancelled, then every position closed, then a fresh read. The answer's type, `FlattenOutcome`, always has `cancellations` (removals sent), `cancel_failed` (orders nothing was sent for) and `orders_remaining`, beside `closed`, `failed`, `remaining` and `flat`. `FlattenAccountBody` takes no `symbol`, `side` or `magic`. Left out, close-all behaves as before. The same key with the same body sends only what never reached the broker, never a rejected close or removal again and never anything opened since; a new key reads the account again.
+- Added: the `filling_unavailable` error code (422): an MT5 order or close without `type_filling` whose symbol can't decide one. It throws `InvalidRequest`, never retried: nothing was sent.
+- Added: the types `Realised`, `RealisedKnown`, `RealisedAwaited` and `CancelRefused` for the document's new schemas, and `CloseAll`, the overloaded type of `positions.closeAll`.
+- Changed: on MT5, `type_filling` may be left out of `orders.place`, `orders.check` and `positions.close`: the symbol decides (a market order or close `fok`, else `ioc`, else by its execution; a pending order `return`), and `sent.type_filling` says the mode sent. A mode you name is sent as it is. The body types were already optional; the doc comments and README no longer say MT5 needs it. MT4 and cTrader are unchanged.
+- Changed: placing an order without `type_filling` reads `503 terminal_error` and `504 terminal_timeout` as refusals from the symbol read, before anything was recorded: `terminal_error` is retried once and `terminal_timeout` like other refusals, both with the same key, then thrown with it. An order that names its mode reads nothing first, so on it they still end as `OutcomeUnknown` once retries run out.
+- Changed: the README quickstart and key example leave `type_filling` out on every platform, and the README covers flattening an account and what a close realised.
+- Spec: synced `openapi.json` with the published document: `realised` on `RequestView` (`Realised`, `RealisedKnown`, `RealisedAwaited`), `cancel_pending`, `cancellations`, `cancel_failed` and `orders_remaining` on close-all (`CancelRefused`), the close-all's optional `type_filling`, MT5's optional `type_filling` on placing and checking an order, and `filling_unavailable`, `no_such_symbol`, `terminal_error` and `terminal_timeout` on those two operations.
+
 ## 0.3.1 (13 Dec 2026)
 
 Built from the current API document, which adds two Trade copier response fields. No method changes from `0.3.0`.

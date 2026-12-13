@@ -37,7 +37,7 @@ Make your workspace's key on the dashboard's **API key** page, and keep it on yo
 export BROKERSOCKET_API_KEY=bsk_...
 ```
 
-Then read the account, place an order, handle its outcome, and close what it opened. It works on MT5, MT4 and cTrader accounts alike. A symbol allows only some volumes, and on MT5 only some filling modes, and the trade server rejects an order with any other (`10014`, `10030`), so the order takes them from the symbol. MT4 has no filling modes (its symbols list none), and cTrader fills a market order `ioc` only (its default), so on those accounts the order leaves `type_filling` out. Try it on a demo account, and a hedging one: on a netting account an order adds to the symbol's existing position, and closing that would close more than the script opened. The script refuses any other account, and closes only the position its own order opened, found by its ticket:
+Then read the account, place an order, handle its outcome, and close what it opened. It works on MT5, MT4 and cTrader accounts alike. A symbol allows only some volumes, and the trade server rejects an order with any other (`10014`), so the order takes its volume from the symbol. It leaves `type_filling` out: on MT5 the symbol decides the filling mode, MT4 has none, and cTrader fills a market order `ioc`. Try it on a demo account, and a hedging one: on a netting account an order adds to the symbol's existing position, and closing that would close more than the script opened. The script refuses any other account, and closes only the position its own order opened, found by its ticket:
 
 ```ts
 import { Brokersocket } from "brokersocket";
@@ -51,18 +51,11 @@ if (account.trade_mode !== "demo" || account.margin_mode !== "hedging") {
   throw new Error(`Not a demo hedging account: ${account.trade_mode}, ${account.margin_mode}`);
 }
 
-// A volume this symbol allows, and on MT5 a filling mode it allows: a market order can use fok or
-// ioc (boc is for limit orders only). MT4 has no filling modes and cTrader takes ioc by default,
-// so type_filling is left out there.
+// A volume this symbol allows. No type_filling: on MT5 the symbol decides, and sent.type_filling
+// says the mode sent.
 const eurusd = await acct.symbols.get("EURUSD");
-let fill: { type_filling?: "fok" | "ioc" } = {};
-if (account.platform === "mt5") {
-  const filling = (["fok", "ioc"] as const).find((mode) => eurusd.filling_modes.includes(mode));
-  if (!filling) throw new Error("EURUSD allows neither fok nor ioc, the filling modes a market order can use");
-  fill = { type_filling: filling };
-}
 
-let order = await acct.orders.place({ symbol: "EURUSD", type: "buy", volume: eurusd.volume_min, ...fill });
+let order = await acct.orders.place({ symbol: "EURUSD", type: "buy", volume: eurusd.volume_min });
 if (order.kind === "pending" || order.kind === "unknown") order = await acct.requests.wait(order.id);
 
 switch (order.kind) {
@@ -75,7 +68,7 @@ switch (order.kind) {
       console.log("placed, not filled: order", order.result.order);
       break;
     }
-    console.log("filled: deal", order.result.deal);
+    console.log("filled: deal", order.result.deal, "filling", order.sent.type_filling);
     // The position this order opened: cTrader gives its ticket in result.position, and on MT5 and
     // MT4 a hedging position takes the ticket of the order that opened it.
     let opened = order.result.position;
@@ -85,8 +78,8 @@ switch (order.kind) {
       console.log("no open position from this order: read positions before closing anything");
       break;
     }
-    const close = await acct.positions.close(position.ticket, { volume: position.volume, ...fill });
-    console.log("close", position.ticket, close.state);
+    const close = await acct.positions.close(position.ticket, { volume: position.volume });
+    console.log("close", position.ticket, close.state, "realised", close.realised?.kind);
     break;
   }
   case "rejected":
@@ -112,9 +105,11 @@ Every call is for one account, so the client gives you a handle per account. Fie
 
 MT4 and cTrader accounts take the same calls as MT5 ones, with the same request and answer shapes: MT5's field names, on every platform. `acct.get()` says which an account is, in `platform` (`"mt5"`, `"mt4"` or `"ctrader"`), and the platform never changes once the account exists. On MT5 and cTrader a `magic` from 0 to 2^52 - 1 is yours; from 2^52 to 2^53 - 1 is reserved for Brokersocket's own orders and throws `InvalidRequest` with the code `magic_reserved`.
 
+On MT5, `type_filling` may be left out of `orders.place`, `orders.check` and `positions.close` (whole or part): the order's symbol decides. A market order or a close sends `fok` if the symbol allows it, else `ioc` if it allows that, else `fok` under instant or request execution and `return` under exchange execution; a pending order sends `return`. The answer's `sent.type_filling` is the mode sent (or, for a check, checked). A mode you name is sent as it is, and nothing is read for it. When the symbol can't decide (its details can't be read, or a market order under market execution allows neither `fok` nor `ioc`), the call throws `InvalidRequest` with the code `filling_unavailable` and nothing is sent: name `type_filling`. A symbol the broker doesn't have throws `NotFound` with the code `no_such_symbol`. `positions.closeAll` and the kill switch pick each close's mode the same way, but never refuse: where the symbol can't decide, they send `return`.
+
 Where MT4 differs:
 
-- `type_filling` is optional and ignored: MT4 has no filling mode in a trade request, and `symbols.get(name)` answers `filling_modes: []`. On MT5 it is required on `orders.place` and `positions.close`.
+- `type_filling` is optional and ignored: MT4 has no filling mode in a trade request, and `symbols.get(name)` answers `filling_modes: []`.
 - MT5 only: `orders.check`, the `buy_stop_limit` and `sell_stop_limit` order types (and `stoplimit`), and a `type_time` of `day` or `specified_day`. On an MT4 account they throw `InvalidRequest` with the code `not_supported_on_mt4`, and nothing is sent.
 - `magic`, `deviation` and tickets are at most 2147483647. A `magic` from 2000000000 to 2147483647 is reserved for Brokersocket's own orders and throws `InvalidRequest` with the code `magic_reserved`.
 - A trade's `result` also carries MT4's own error, `mt4_error` (0 on success) and `mt4_error_text`, beside the MT5 `retcode` it maps to. After a partial close, MT4 gives the rest of the position a new ticket: `result.remainder_ticket` is that ticket (0 when nothing remains), so use it for the position from then on.
@@ -142,7 +137,7 @@ The client covers all 54 operations of the [API document](https://docs.brokersoc
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [The account](https://docs.brokersocket.com/api/account)                                                                                                                                                                                                  | `acct.get()`                                                                                                                                                                                                              |
 | [Positions](https://docs.brokersocket.com/api/positions)                                                                                                                                                                                                  | `acct.positions.list()`                                                                                                                                                                                                   |
-| [Close a position](https://docs.brokersocket.com/api/close-a-position), [close by](https://docs.brokersocket.com/api/close-by), close all, [set stops](https://docs.brokersocket.com/api/set-stops)                                                       | `acct.positions.close(ticket, { volume, type_filling })`, `acct.positions.closeBy(ticket, { position_by })` (not on cTrader), `acct.positions.closeAll({ symbol, side })`, `acct.positions.setLevels(ticket, { sl, tp })` |
+| [Close a position](https://docs.brokersocket.com/api/close-a-position), [close by](https://docs.brokersocket.com/api/close-by), close all, [set stops](https://docs.brokersocket.com/api/set-stops)                                                       | `acct.positions.close(ticket, { volume })`, `acct.positions.closeBy(ticket, { position_by })` (not on cTrader), `acct.positions.closeAll({ symbol, side })` or `({ cancel_pending: true })`, `acct.positions.setLevels(ticket, { sl, tp })` |
 | [Pending orders](https://docs.brokersocket.com/api/pending-orders)                                                                                                                                                                                        | `acct.orders.list()`                                                                                                                                                                                                      |
 | [Place](https://docs.brokersocket.com/api/place-an-order), [check](https://docs.brokersocket.com/api/check-an-order), [modify](https://docs.brokersocket.com/api/modify-an-order) or [cancel](https://docs.brokersocket.com/api/cancel-an-order) an order | `acct.orders.place(order)`, `acct.orders.check(order)` (MT5 only), `acct.orders.modify(ticket, changes)`, `acct.orders.cancel(ticket)`                                                                                    |
 | [Look up a request](https://docs.brokersocket.com/api/look-up-a-request)                                                                                                                                                                                  | `acct.requests.get(id)`, and `acct.requests.wait(id)` until it is final                                                                                                                                                   |
@@ -178,7 +173,7 @@ Answers are the API's JSON as it is, envelopes included: `copiers.list()` answer
 
 ### Positions, bars and history
 
-`positions.closeAll(body)` closes every open position that matches the body's filters (all of them with no body). Each close is recorded under the key and the position's ticket, so sending the same `idempotencyKey` again never sends a second close for a position: the recorded close comes back instead. It goes through the trade calls' failure path: when an attempt may have reached the host and the retries run out, it throws `OutcomeUnknown` with the key, and retrying with that key is safe. `symbols.bars(name, query)` reads price bars (candles) from the terminal's history, oldest first, with a `Timeframe` such as `"H1"` and an optional `count`, `from` and `to`:
+`positions.closeAll(body)` closes every open position that matches the body's filters (all of them with no body). `closed` lists each close sent, with its request and what it realised so far; `failed` lists the positions nothing was sent for, and why. Pending orders are left alone unless the body has `cancel_pending: true` (see [flattening an account](#flattening-an-account)). It goes through the trade calls' failure path: when an attempt may have reached the host and the retries run out, it throws `OutcomeUnknown` with the key, and retrying with that key is safe. `symbols.bars(name, query)` reads price bars (candles) from the terminal's history, oldest first, with a `Timeframe` such as `"H1"` and an optional `count`, `from` and `to`:
 
 ```ts
 import { Brokersocket } from "brokersocket";
@@ -190,6 +185,34 @@ console.log(bars.length, "bars, last close", bars.at(-1)?.close);
 
 const outcome = await acct.positions.closeAll({ symbol: "EURUSD" });
 console.log(outcome.message, outcome.closed.length, "closed,", outcome.remaining, "remaining");
+```
+
+### Flattening an account
+
+`positions.closeAll({ cancel_pending: true })` flattens the whole account: it cancels every pending order, closes every position (one an order opened while it was being cancelled too), then reads the account again. It takes no `symbol`, `side` or `magic` (the API refuses them with `invalid_request`). The answer, a `FlattenOutcome`, always has the cancellation fields:
+
+- Sent: `closed` (each close, whatever its state) and `cancellations` (each removal, a rejected one included).
+- Nothing sent: `failed` (positions) and `cancel_failed` (pending orders), each with its `error` and `message`.
+- `flat`: true only when that last read found no position and no pending order, and no trade that could add exposure has an unknown outcome. `remaining` and `orders_remaining` count what the read found, or are null when it was skipped or failed; both can be 0 while `flat` is false, and then `message` names the requests still unknown.
+
+Without `cancel_pending` nothing changes: pending orders are left alone and the answer has no cancellation fields.
+
+The same `idempotencyKey` with the same body sends only what never reached the broker (`failed` and `cancel_failed`). It never sends a close or removal again, a rejected one included, and never touches anything opened or placed since: the first call's requests come back instead. A different body with that key throws `InvalidRequest` with the code `idempotency_key_reused`. A new key reads the account again: use one to retry a rejected close, or to close what an unknown order opened once it fills.
+
+```ts
+import { Brokersocket, newKey, toTradeRequest } from "brokersocket";
+
+const acct = new Brokersocket().account("acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f");
+
+const key = newKey(); // save it first: sent again, it retries only what was never sent
+const outcome = await acct.positions.closeAll({ cancel_pending: true }, { idempotencyKey: key });
+console.log(outcome.flat ? "flat" : outcome.message);
+for (const { order, request } of outcome.cancellations) console.log("cancelled", order, request.state);
+for (const { position, request } of outcome.closed) {
+  const { realised } = toTradeRequest(request);
+  console.log("closed", position, realised?.kind === "known" ? realised.profit : realised?.kind);
+}
+for (const refused of [...outcome.failed, ...outcome.cancel_failed]) console.log("nothing sent:", refused.error);
 ```
 
 History ranges are the account's server time in whole seconds, both ends included: the broker's on MT5 and MT4, UTC on cTrader. Build them from the account's `server_time`, never from your own clock:
@@ -226,6 +249,44 @@ A trade call returns a `TradeRequest` for every answer that is a recorded reques
 
 `completed` doesn't mean filled. To tell a fill, read `result.deal`: it isn't 0 when an order filled (and its `sent.action` is `"deal"`). A pending order that the trade server accepted has `result.order` set and `deal` 0, whether it comes back `placed` or `completed`; so does a modify or a cancel.
 
+### What a close realised
+
+A close's and a close by's `TradeRequest` has `realised`: what its closing deals made. On a netting account a market order (or a pending order once it fills) has it too, as it may reduce, close or reverse the symbol's position. `realised.kind` is closed, like `kind`:
+
+| `realised.kind` | Meaning                                                                                                                                            |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `known`         | Every closing deal is known: `profit`, `commission`, `swap` and `fee`, each summed, in `currency`, and the deals' tickets in `deals`               |
+| `pending`       | No answer yet, or the broker hasn't reported every deal: no amounts (never 0 in their place). Look the request up again later                      |
+| `unknown`       | The request's deals can't be told apart yet (its outcome is `unknown`, or it executed without its order on record). It changes once they can be |
+| `unrecognised`  | A status this version doesn't know yet: read `status` and `raw`                                                                                    |
+
+`realised` is left out when the request is known to have closed nothing (any other request, or one `rejected`, `not_sent` or `not_executed`), and may be missing from a request recorded before the API reported it: read its deals in `history.deals` then. `requests.get(id)` returns it as it stands now; a slower answer never takes back totals already seen `known`. The requests in a close-all's or the kill switch's answer are the API's JSON: `toTradeRequest(item.request).realised` types theirs.
+
+```ts
+import { Brokersocket } from "brokersocket";
+
+const acct = new Brokersocket().account("acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f");
+
+const [position] = await acct.positions.list();
+if (position) {
+  let close = await acct.positions.close(position.ticket, { volume: position.volume });
+  // The closing deals may be reported after the answer: look the request up for them.
+  if (close.realised?.kind === "pending") close = await acct.requests.get(close.id);
+  const realised = close.realised;
+  switch (realised?.kind) {
+    case "known":
+      console.log("realised", realised.profit + realised.commission + realised.swap + realised.fee, realised.currency);
+      break;
+    case "pending":
+    case "unknown":
+      console.log("totals not known yet, deals so far:", realised.deals);
+      break;
+    default:
+      console.log("closed nothing, or the API didn't say:", close.state);
+  }
+}
+```
+
 `isAccepted(request)`, `isFinal(request)` and `isOutstanding(request)` answer the common questions, and `throwForState(request)` throws `TradeNotAccepted` for `rejected`, `not_sent` and `not_executed`, if you would rather have exceptions.
 
 `requests.wait(id, { timeoutMs })` looks the request up until it is final or the timeout passes (30 s by default), then returns it as it stands. It never throws for "still pending", and it sends nothing but lookups.
@@ -243,18 +304,9 @@ import { newKey, OutcomeUnknown, Brokersocket } from "brokersocket";
 
 const acct = new Brokersocket().account("acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f");
 
-// A volume the symbol allows, and on MT5 a filling mode it allows (fok or ioc for a market order).
-// MT4 and cTrader: leave type_filling out.
-const { platform } = await acct.get();
+// A volume the symbol allows. No type_filling: on MT5 the symbol decides.
 const eurusd = await acct.symbols.get("EURUSD");
-const filling = (["fok", "ioc"] as const).find((mode) => eurusd.filling_modes.includes(mode));
-if (platform === "mt5" && !filling) throw new Error("EURUSD allows neither fok nor ioc");
-const buy = {
-  symbol: "EURUSD",
-  type: "buy",
-  volume: eurusd.volume_min,
-  ...(platform === "mt5" && filling ? { type_filling: filling } : {}),
-} as const;
+const buy = { symbol: "EURUSD", type: "buy", volume: eurusd.volume_min } as const;
 
 const key = newKey();
 // Save the key, with the order it is for, before sending (a database row, a file).
@@ -282,7 +334,7 @@ When a call can't give you its answer, it throws a `BrokersocketError`. Every `B
 | `AuthenticationError`                                       | 401: the key is missing, wrong, or was rolled                                                                                                            |
 | `NotFound`                                                  | 404: no such account, order, position, request or symbol, or no such copier, Follower, trace, webhook or delivery in the key's workspace                 |
 | `RateLimited`                                               | 429 `rate_limited`: over the gateway's request rate, or too many reads in progress on one account. Nothing was sent. `retryAfter` is the wait in seconds |
-| `InvalidRequest`, `RangeTooLarge`                           | 400, 413, 415 or 422: fix the call, such as `not_supported_on_mt4` or `not_supported_on_ctrader` for something that platform can't do. Nothing was sent  |
+| `InvalidRequest`, `RangeTooLarge`                           | 400, 413, 415 or 422: fix the call, such as `not_supported_on_mt4` or `not_supported_on_ctrader` for something that platform can't do, or `filling_unavailable` for an MT5 order or close whose symbol can't decide its `type_filling`. Nothing was sent |
 | `Conflict`                                                  | 409 from a copier or webhook call: the change doesn't fit what is there now, such as `too_many_webhooks`. Nothing was changed                            |
 | `SymbolBusy`                                                | 409: an earlier request on the symbol has no outcome yet. `blocking` lists them; `retryAfter` is null when one is `unknown`. Nothing was sent            |
 | `KillSwitchEngaged`, `BillingHold`                          | 423: new exposure is refused. Nothing was sent                                                                                                           |

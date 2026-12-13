@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import ts from "typescript";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
-import { mockApi } from "./support/mock-api.js";
+import { documentExample, mockApi } from "./support/mock-api.js";
 
 const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
 const examples = [...readme.matchAll(/```ts\n([\s\S]*?)```/g)].map((match) => match[1] ?? "");
@@ -22,9 +22,17 @@ test("the README has examples", () => {
   expect(examples.length).toBeGreaterThan(0);
 });
 
+// The document's first close-all example has no cancellation fields; one with cancel_pending gets
+// the example that has them.
+const flattened = documentExample("/v1/accounts/{account}/positions/close-all", "post", 200, "flattened");
+const flattenAnswer = (method: string, path: string, body: unknown) =>
+  method === "POST" && path.endsWith("/positions/close-all") && (body as { cancel_pending?: boolean })?.cancel_pending
+    ? { status: 200, body: flattened }
+    : undefined;
+
 examples.forEach((code, index) => {
   test(`README example ${index + 1} runs`, async () => {
-    const api = mockApi();
+    const api = mockApi(flattenAnswer);
     vi.stubEnv("BROKERSOCKET_API_KEY", "bsk_example");
     vi.stubGlobal("fetch", api.fetch);
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -74,7 +82,7 @@ describe("the quickstart reports each outcome for what it is", () => {
     ],
     ["superseded", 200, { result: null }, "outcome not known yet:", false],
   ];
-  // The symbol allows only fok, and at least 0.02: the quickstart must use those.
+  // The symbol allows at least 0.02: the quickstart must use that, and leave the filling mode to it.
   const symbol = { name: "EURUSD", filling_modes: ["fok"], volume_min: 0.02, volume_step: 0.01 };
 
   test.each(cases)("%s, printing %s", async (state, status, extra, line, filled) => {
@@ -100,11 +108,11 @@ describe("the quickstart reports each outcome for what it is", () => {
     await import(file.pathname);
     expect(log.mock.calls.map((call) => call[0])).toContain(line);
     const placed = api.calls.find((call) => call.method === "POST" && call.path.endsWith("/orders"));
-    expect(placed?.body).toMatchObject({ symbol: "EURUSD", type_filling: "fok", volume: 0.02 });
+    expect(placed?.body).toEqual({ symbol: "EURUSD", type: "buy", volume: 0.02 });
     const closed = api.calls.filter((call) => call.method === "POST" && call.path.endsWith("/close"));
-    // Only a filled order's own position is closed, with the symbol's filling mode; nothing else.
+    // Only a filled order's own position is closed, its whole volume, the mode left to the symbol.
     expect(closed.map((call) => call.path.split("/").at(-2))).toEqual(filled ? ["881402311"] : []);
-    for (const call of closed) expect(call.body).toMatchObject({ type_filling: "fok" });
+    for (const call of closed) expect(call.body).toEqual({ volume: 0.02 });
   });
 });
 
@@ -158,9 +166,10 @@ async function runQuickstart(account: Record<string, unknown>, result: Record<st
 
 const demoHedging = { trade_mode: "demo", margin_mode: "hedging" };
 
-// MT4 symbols list no filling modes; cTrader ones list only ioc, its default for a market order.
+// MT5 symbols decide the mode left out; MT4 has none; cTrader fills a market order ioc.
 // [platform, result.position, the position's ticket]
 test.each([
+  ["mt5", 0, ORDER],
   ["mt4", 0, ORDER],
   ["ctrader", 512340001, 512340001],
 ])(
@@ -212,21 +221,29 @@ test.each([
   expect(posted).toEqual([]);
 });
 
-test("the quickstart refuses a symbol that allows neither fok nor ioc, and sends nothing", async () => {
+test("the quickstart throws filling_unavailable when the symbol can't decide a mode, and closes nothing", async () => {
   const quickstart = examples.find((code) => code.includes("orders.place(") && code.includes("switch (order.kind)"));
   if (!quickstart) throw new Error("The README has no quickstart with a switch on kind");
-  const api = mockApi((method, path) =>
-    method === "GET" && path.endsWith("/symbols/EURUSD")
-      ? { status: 200, body: { name: "EURUSD", filling_modes: ["boc"], volume_min: 0.01, volume_step: 0.01 } }
-      : undefined,
-  );
+  const refusal = {
+    error: "filling_unavailable",
+    message: "EURUSD allows neither fok nor ioc under market execution.",
+  };
+  const api = mockApi((method, path) => {
+    if (method === "GET" && /\/accounts\/[^/]+$/.test(path)) {
+      return { status: 200, body: { platform: "mt5", trade_mode: "demo", margin_mode: "hedging" } };
+    }
+    if (method === "POST" && path.endsWith("/orders")) return { status: 422, body: refusal };
+    return undefined;
+  });
   vi.stubEnv("BROKERSOCKET_API_KEY", "bsk_example");
   vi.stubGlobal("fetch", api.fetch);
   vi.spyOn(console, "log").mockImplementation(() => {});
-  const file = new URL("quickstart-boc-only.ts", folder);
+  const file = new URL("quickstart-filling-unavailable.ts", folder);
   writeFileSync(file, quickstart.replaceAll('from "brokersocket"', `from ${JSON.stringify(entry)}`));
-  await expect(import(file.pathname)).rejects.toThrow(/neither fok nor ioc/);
-  expect(api.calls.some((call) => call.method === "POST")).toBe(false);
+  await expect(import(file.pathname)).rejects.toMatchObject({ name: "InvalidRequest", code: "filling_unavailable" });
+  expect(api.calls.filter((call) => call.method === "POST").map((call) => call.path.split("/").at(-1))).toEqual([
+    "orders",
+  ]);
 });
 
 test("the README examples type-check against the package's types", () => {

@@ -40,11 +40,20 @@ export interface MockApi {
   calls: Array<{ method: string; path: string; body?: unknown }>;
 }
 
+/** The document's example `name` for `method path` answering `status`, by the document's path template. */
+export function documentExample(path: string, method: string, status: number, name: string): unknown {
+  const media = document.paths[path]?.[method]?.responses[String(status)]?.content?.["application/json"];
+  const example = media?.examples?.[name];
+  if (!example) throw new Error(`The document has no example ${name} for ${method} ${path} ${status}`);
+  return example.value;
+}
+
 /**
- * A mock of the API. `answer` replaces the document's example for the calls it returns an answer for.
+ * A mock of the API. `answer` replaces the document's example for the calls it returns an answer for;
+ * it gets the call's JSON body, if it had one.
  */
 export function mockApi(
-  answer?: (method: string, path: string) => { status: number; body: unknown } | undefined,
+  answer?: (method: string, path: string, body: unknown) => { status: number; body: unknown } | undefined,
 ): MockApi {
   const calls: MockApi["calls"] = [];
   return {
@@ -58,7 +67,7 @@ export function mockApi(
       if (url.origin !== "https://api.brokersocket.com" || !route) {
         return Response.json({ error: "no_such_route", message: `${method} ${url.pathname}` }, { status: 404 });
       }
-      const { status, body } = answer?.(method, url.pathname) ?? successExample(route.operation);
+      const { status, body } = answer?.(method, url.pathname, sent) ?? successExample(route.operation);
       return Response.json(body, { status });
     },
   };

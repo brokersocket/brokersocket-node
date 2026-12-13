@@ -77,7 +77,8 @@ export class NotFound extends APIError {}
 /**
  * 400 with no body, 413 `payload_too_large`, or 422 `invalid_request`, `invalid`, `magic_reserved`,
  * `not_supported_on_mt4` or `not_supported_on_ctrader` (an MT4 or cTrader account and something its
- * platform can't do). Nothing was sent or changed.
+ * platform can't do), or `filling_unavailable` (an MT5 order without `type_filling` whose symbol can't
+ * decide one: name `type_filling`). Nothing was sent or changed.
  */
 export class InvalidRequest extends APIError {
   /**

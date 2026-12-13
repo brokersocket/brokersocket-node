@@ -3,6 +3,7 @@ import { Copiers, Webhooks } from "./control.js";
 import { backoffMs, type CallKind, interpret } from "./core.js";
 import { APIError, APITimeoutError, BrokersocketError, OutcomeUnknown } from "./errors.js";
 import { OPERATIONS, type OperationId } from "./generated/tables.js";
+import { SYMBOL_READ_CODES } from "./policy.js";
 import { isFinal, isOutstanding, type TradeRequest } from "./trade-request.js";
 import type {
   AccountView,
@@ -14,6 +15,8 @@ import type {
   ClosePositionBody,
   DealView,
   EngageKillSwitchBody,
+  FlattenAccountBody,
+  FlattenOutcome,
   HistoryOrderView,
   KillSwitchOutcome,
   KillSwitchView,
@@ -154,6 +157,8 @@ export interface CallSpec {
   body?: unknown;
   /** For a trade call: the operation, whose documented error codes decide how a refusal is read. */
   operation?: OperationId;
+  /** For a trade call: codes its operation documents that this call reads as unknown ones (maybe sent). */
+  readAsUnknown?: readonly string[];
   /**
    * For a trade call whose 2xx answer is the operation's own JSON, not a recorded request (such as
    * closing all positions, which answers with its outcome). Failures keep the trade call's path.
@@ -258,6 +263,7 @@ export class Brokersocket {
       headers["Content-Type"] = "application/json";
       request.body = JSON.stringify(spec.body);
     }
+    const documented = documentedFor(spec);
     const maxRetries = options.maxRetries ?? this.maxRetries;
     const timeoutMs = options.timeoutMs ?? this.timeoutMs;
     const { signal } = options;
@@ -288,13 +294,7 @@ export class Brokersocket {
       }
       // A call cancelled while its attempt ran ends with the caller's reason, whatever came back.
       if (signal?.aborted) throw cancelled(signal.reason);
-      const verdict = interpret(
-        result,
-        spec.call,
-        key,
-        spec.operation && DOCUMENTED_CODES.get(spec.operation),
-        spec.successJson,
-      );
+      const verdict = interpret(result, spec.call, key, documented, spec.successJson);
       if (verdict.kind === "request") return verdict.request;
       if (verdict.kind === "json") return verdict.value;
       if (verdict.maybeSent) maybeSent = true;
@@ -322,6 +322,14 @@ export class Brokersocket {
 const DOCUMENTED_CODES: ReadonlyMap<string, ReadonlySet<string>> = new Map(
   OPERATIONS.map((op) => [op.operationId, new Set<string>(op.codes)]),
 );
+
+/** The codes a trade call reads by its operation's policy: those documented, less `readAsUnknown`. */
+function documentedFor(spec: CallSpec): ReadonlySet<string> | undefined {
+  const documented = spec.operation && DOCUMENTED_CODES.get(spec.operation);
+  const unknown = spec.readAsUnknown;
+  if (!documented || !unknown) return documented;
+  return new Set([...documented].filter((code) => !unknown.includes(code)));
+}
 
 /** How many settled requests an account handle remembers, to rank slower answers against. */
 const SETTLED_REMEMBERED = 1000;
@@ -395,9 +403,11 @@ export class Account {
     path: string,
     body: unknown,
     options?: TradeCallOptions,
+    readAsUnknown?: readonly string[],
   ): Promise<TradeRequest> {
     const spec: CallSpec = { call: "trade", method, path, operation };
     if (body !== undefined) spec.body = body;
+    if (readAsUnknown !== undefined) spec.readAsUnknown = readAsUnknown;
     return this.#reconcile((await this.#send(spec, options)) as TradeRequest);
   }
 
@@ -406,10 +416,15 @@ export class Account {
 
   /**
    * Ranks what is known about a request: outstanding below final. A request seen final (in an
-   * earlier answer) is never moved back to pending or unknown by a slower answer.
+   * earlier answer) is never moved back to pending or unknown by a slower answer, and totals seen
+   * `known` are never taken back by one whose closing deals are still awaited.
    */
-  #reconcile(request: TradeRequest): TradeRequest {
+  #reconcile(answer: TradeRequest): TradeRequest {
+    let request = answer;
     if (isFinal(request)) {
+      const realised = this.#settled.get(request.id)?.realised;
+      const awaited = request.realised?.kind === "pending" || request.realised?.kind === "unknown";
+      if (realised?.kind === "known" && awaited) request = { ...request, realised };
       this.#settled.delete(request.id);
       this.#settled.set(request.id, request);
       if (this.#settled.size > SETTLED_REMEMBERED) {
@@ -440,11 +455,17 @@ export class Account {
     list: async (options?: CallOptions): Promise<PositionView[]> =>
       this.#send({ call: "read", method: "GET", path: "/positions" }, options) as Promise<PositionView[]>,
     /**
-     * Closes every open position that matches the filters (all of them with none). Each close is
-     * recorded under the key and the position's ticket, so sending the same `idempotencyKey` again
-     * never sends a second close for a position: the recorded close comes back instead.
+     * Closes every open position that matches the filters (all of them with none). Pending orders are
+     * left alone unless the body has `cancel_pending: true`, which flattens the whole account: it
+     * cancels every pending order, closes every position (one an order opened while cancelled too),
+     * and the answer adds `cancellations`, `cancel_failed` and `orders_remaining`.
+     *
+     * Sending the same `idempotencyKey` (and the same body) again sends only what never reached the
+     * broker (`failed`, `cancel_failed`), never a second close or removal, and never touches anything
+     * opened since: the recorded requests come back instead. A new key reads the account again, so
+     * use one to retry a rejected close or to close exposure that appeared after the first call.
      */
-    closeAll: async (body?: CloseAllPositions, options?: TradeCallOptions): Promise<CloseAllOutcome> => {
+    closeAll: ((body?: CloseAllPositions, options?: TradeCallOptions): Promise<CloseAllOutcome> => {
       const spec: CallSpec = {
         call: "trade",
         method: "POST",
@@ -454,16 +475,23 @@ export class Account {
       };
       if (body !== undefined) spec.body = body;
       return this.#send(spec, options) as Promise<CloseAllOutcome>;
-    },
+    }) as CloseAll,
     /** Sets a position's stop loss and take profit (0 removes one). */
     setLevels: async (ticket: number, levels: PositionLevelsBody, options?: TradeCallOptions): Promise<TradeRequest> =>
       this.#trade("set_position_levels", "PATCH", ticketPath("/positions", ticket), levels, options),
-    /** Closes all or part of a position. */
+    /**
+     * Closes all or part of a position. On MT5 `type_filling` may be left out, as on `orders.place`:
+     * the position's symbol decides, `sent.type_filling` says the mode sent, and a symbol that can't
+     * decide raises InvalidRequest with the code `filling_unavailable`, with nothing sent. `realised`
+     * totals the closing deals once all are known; while it is `pending` or `unknown`, look the
+     * request up later.
+     */
     close: async (ticket: number, body: ClosePositionBody, options?: TradeCallOptions): Promise<TradeRequest> =>
       this.#trade("close_position", "POST", `${ticketPath("/positions", ticket)}/close`, body, options),
     /**
-     * Closes a position by an opposite one (`position_by`). On a cTrader account it raises
-     * InvalidRequest with the code `not_supported_on_ctrader`, and nothing is sent.
+     * Closes a position by an opposite one (`position_by`). `realised` totals the closing deals of both
+     * positions. On a cTrader account it raises InvalidRequest with the code
+     * `not_supported_on_ctrader`, and nothing is sent.
      */
     closeBy: async (ticket: number, body: CloseByBody, options?: TradeCallOptions): Promise<TradeRequest> =>
       this.#trade("close_by", "POST", `${ticketPath("/positions", ticket)}/close-by`, body, options),
@@ -473,13 +501,29 @@ export class Account {
     /** Pending orders. */
     list: async (options?: CallOptions): Promise<PendingOrderView[]> =>
       this.#send({ call: "read", method: "GET", path: "/orders" }, options) as Promise<PendingOrderView[]>,
-    /** Sends a trade request: a market order, or a pending order. */
-    place: async (order: PlaceOrderBody, options?: TradeCallOptions): Promise<TradeRequest> =>
-      this.#trade("place_order", "POST", "/orders", order, options),
     /**
-     * Checks an order without sending it: margin, and whether MT5 would accept it. MT5 accounts only:
-     * it raises InvalidRequest with the code `not_supported_on_mt4` on an MT4 account, and
-     * `not_supported_on_ctrader` on a cTrader account.
+     * Sends a trade request: a market order, or a pending order. On MT5 `type_filling` may be left out:
+     * the symbol decides (a market order `fok`, else `ioc`, else by its execution; a pending order
+     * `return`), and `sent.type_filling` says the mode sent. A mode you name is sent as it is. When the
+     * symbol can't decide, it raises InvalidRequest with the code `filling_unavailable`, and nothing
+     * is sent. On a netting account the answer can carry `realised`, as the order may reduce or close
+     * the symbol's position.
+     */
+    place: async (order: PlaceOrderBody, options?: TradeCallOptions): Promise<TradeRequest> =>
+      // A named mode means no symbol read, so a terminal refusal can't be that read's.
+      this.#trade(
+        "place_order",
+        "POST",
+        "/orders",
+        order,
+        options,
+        namesFilling(order) ? SYMBOL_READ_CODES : undefined,
+      ),
+    /**
+     * Checks an order without sending it: margin, and whether MT5 would accept it. An order without
+     * `type_filling` is checked with the mode `place` would send (`sent.type_filling`), or refused as
+     * it would be. MT5 accounts only: it raises InvalidRequest with the code `not_supported_on_mt4` on
+     * an MT4 account, and `not_supported_on_ctrader` on a cTrader account.
      */
     check: async (order: PlaceOrderBody, options?: CallOptions): Promise<CheckView> =>
       this.#send({ call: "read", method: "POST", path: "/orders/check", body: order }, options) as Promise<CheckView>,
@@ -492,7 +536,7 @@ export class Account {
   };
 
   readonly requests = {
-    /** A recorded trade request, by id, whatever its state. */
+    /** A recorded trade request, by id, whatever its state, with what it realised so far. */
     get: async (id: string, options?: CallOptions): Promise<TradeRequest> =>
       this.#reconcile(
         (await this.#send(
@@ -589,7 +633,8 @@ export class Account {
       this.#send({ call: "read", method: "GET", path: "/kill-switch" }, options) as Promise<KillSwitchView>,
     /**
      * Blocks new exposure, then deletes every pending order and closes every position. It takes no
-     * key and is safe to repeat: engaging again retries whatever is left.
+     * key and is safe to repeat: engaging again retries whatever is left. Each close in `closed`
+     * carries what it realised so far: `toTradeRequest(item.request).realised` types it.
      */
     engage: async (body?: EngageKillSwitchBody, options?: CallOptions): Promise<KillSwitchOutcome> => {
       const spec: CallSpec = { call: "read", method: "POST", path: "/kill-switch" };
@@ -600,6 +645,15 @@ export class Account {
     lift: async (options?: CallOptions): Promise<KillSwitchView> =>
       this.#send({ call: "read", method: "DELETE", path: "/kill-switch" }, options) as Promise<KillSwitchView>,
   };
+}
+
+/**
+ * `positions.closeAll`: with `cancel_pending: true` (and no filter) the answer always has the
+ * cancellation fields.
+ */
+export interface CloseAll {
+  (body: FlattenAccountBody, options?: TradeCallOptions): Promise<FlattenOutcome>;
+  (body?: CloseAllPositions, options?: TradeCallOptions): Promise<CloseAllOutcome>;
 }
 
 /** A history range: broker server time in whole seconds, both ends included. */
@@ -633,6 +687,10 @@ function barsQuery({ timeframe, count, from, to }: BarsQuery): string {
 
 function historyQuery({ from, to }: HistoryRange): string {
   return `?from=${wholeNumber("from", from)}&to=${wholeNumber("to", to)}`;
+}
+
+function namesFilling(order: PlaceOrderBody): boolean {
+  return order.type_filling !== undefined && order.type_filling !== null;
 }
 
 function ticketPath(prefix: string, ticket: number): string {
