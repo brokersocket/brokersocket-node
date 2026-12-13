@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 (13 Dec 2026)
 
+Built from the current API document, which adds two Trade copier response fields. No method changes from `0.3.0`.
+
+- Added: `failed` on a copier's `last_24h` counts (copies that failed), and `open_copies` on a follower's live state (copies its host holds open, or `null` while unknown).
 - Added: README links to the website, interactive API demo, SDK documentation and free MT5 sandbox.
 
 ## 0.3.0 (12 Dec 2026)

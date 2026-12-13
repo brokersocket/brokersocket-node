@@ -1,6 +1,6 @@
 {
   "name": "brokersocket",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Official TypeScript and Node.js SDK for the Brokersocket REST API: hosted MetaTrader 5, MetaTrader 4 (MT5/MT4) and cTrader accounts, the Trade copier and webhooks, with zero dependencies.",
   "keywords": [
     "brokersocket",
