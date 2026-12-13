@@ -105,7 +105,9 @@ Every call is for one account, so the client gives you a handle per account. Fie
 
 MT4 and cTrader accounts take the same calls as MT5 ones, with the same request and answer shapes: MT5's field names, on every platform. `acct.get()` says which an account is, in `platform` (`"mt5"`, `"mt4"` or `"ctrader"`), and the platform never changes once the account exists. On MT5 and cTrader a `magic` from 0 to 2^52 - 1 is yours; from 2^52 to 2^53 - 1 is reserved for Brokersocket's own orders and throws `InvalidRequest` with the code `magic_reserved`.
 
-On MT5, `type_filling` may be left out of `orders.place`, `orders.check` and `positions.close` (whole or part): the order's symbol decides. A market order or a close sends `fok` if the symbol allows it, else `ioc` if it allows that, else `fok` under instant or request execution and `return` under exchange execution; a pending order sends `return`. The answer's `sent.type_filling` is the mode sent (or, for a check, checked). A mode you name is sent as it is, and nothing is read for it. When the symbol can't decide (its details can't be read, or a market order under market execution allows neither `fok` nor `ioc`), the call throws `InvalidRequest` with the code `filling_unavailable` and nothing is sent: name `type_filling`. A symbol the broker doesn't have throws `NotFound` with the code `no_such_symbol`. `positions.closeAll` and the kill switch pick each close's mode the same way, but never refuse: where the symbol can't decide, they send `return`.
+On MT5, `type_filling` may be left out of `orders.place`, `orders.check` and `positions.close`: the order's symbol decides. A market order, and a close of a whole position or of part of one, sends `fok` if the symbol allows it, else `ioc` if it allows that, else `fok` under instant or request execution and `return` under exchange execution; a pending order sends `return`. The answer's `sent.type_filling` is the mode sent (or, for a check, checked). A mode you name is sent as it is, and nothing is read for it. When the symbol can't decide (its details can't be read, or a market order under market execution allows neither `fok` nor `ioc`), the call throws `InvalidRequest` with the code `filling_unavailable` and nothing is sent: name `type_filling`. A symbol the broker doesn't have throws `NotFound` with the code `no_such_symbol`. `positions.closeAll` and the kill switch pick each close's mode the same way, but never refuse: where the symbol can't decide, they send `return`.
+
+Leaving the mode out of `orders.place` also changes what `503 terminal_error` and `504 terminal_timeout` mean on it: the symbol read failed, before anything was recorded, so the call retries with the same key and then throws `TerminalError` or `TerminalTimeout`. An order that names its mode reads nothing first, so on it those codes may follow a send and end as `OutcomeUnknown` once the retries run out.
 
 Where MT4 differs:
 
@@ -133,17 +135,17 @@ The client covers all 54 operations of the [API document](https://docs.brokersoc
 
 ### Accounts
 
-| Call                                                                                                                                                                                                                                                      | Method                                                                                                                                                                                                                    |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [The account](https://docs.brokersocket.com/api/account)                                                                                                                                                                                                  | `acct.get()`                                                                                                                                                                                                              |
-| [Positions](https://docs.brokersocket.com/api/positions)                                                                                                                                                                                                  | `acct.positions.list()`                                                                                                                                                                                                   |
-| [Close a position](https://docs.brokersocket.com/api/close-a-position), [close by](https://docs.brokersocket.com/api/close-by), close all, [set stops](https://docs.brokersocket.com/api/set-stops)                                                       | `acct.positions.close(ticket, { volume })`, `acct.positions.closeBy(ticket, { position_by })` (not on cTrader), `acct.positions.closeAll({ symbol, side })` or `({ cancel_pending: true })`, `acct.positions.setLevels(ticket, { sl, tp })` |
-| [Pending orders](https://docs.brokersocket.com/api/pending-orders)                                                                                                                                                                                        | `acct.orders.list()`                                                                                                                                                                                                      |
-| [Place](https://docs.brokersocket.com/api/place-an-order), [check](https://docs.brokersocket.com/api/check-an-order), [modify](https://docs.brokersocket.com/api/modify-an-order) or [cancel](https://docs.brokersocket.com/api/cancel-an-order) an order | `acct.orders.place(order)`, `acct.orders.check(order)` (MT5 only), `acct.orders.modify(ticket, changes)`, `acct.orders.cancel(ticket)`                                                                                    |
-| [Look up a request](https://docs.brokersocket.com/api/look-up-a-request)                                                                                                                                                                                  | `acct.requests.get(id)`, and `acct.requests.wait(id)` until it is final                                                                                                                                                   |
-| [Deal and order history](https://docs.brokersocket.com/api/history)                                                                                                                                                                                       | `acct.history.deals({ from, to })`, `acct.history.orders({ from, to })`                                                                                                                                                   |
-| [Symbols and prices](https://docs.brokersocket.com/api/symbols)                                                                                                                                                                                           | `acct.symbols.list()`, `acct.symbols.get(name)`, `acct.symbols.tick(name)`, `acct.symbols.bars(name, { timeframe, count })`                                                                                               |
-| [Kill switch](https://docs.brokersocket.com/api/kill-switch)                                                                                                                                                                                              | `acct.killSwitch.get()`, `acct.killSwitch.engage({ deviation })`, `acct.killSwitch.lift()`                                                                                                                                |
+| Call                                                                                                                                                                                                                                                      | Method                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [The account](https://docs.brokersocket.com/api/account)                                                                                                                                                                                                  | `acct.get()`                                                                                                                                                                                                             |
+| [Positions](https://docs.brokersocket.com/api/positions)                                                                                                                                                                                                  | `acct.positions.list()`                                                                                                                                                                                                  |
+| [Close a position](https://docs.brokersocket.com/api/close-a-position), [close by](https://docs.brokersocket.com/api/close-by), close all, [set stops](https://docs.brokersocket.com/api/set-stops)                                                       | `acct.positions.close(ticket, { volume })`, `acct.positions.closeBy(ticket, { position_by })` (not on cTrader), `acct.positions.closeAll({ symbol, side })` (or flatten), `acct.positions.setLevels(ticket, { sl, tp })` |
+| [Pending orders](https://docs.brokersocket.com/api/pending-orders)                                                                                                                                                                                        | `acct.orders.list()`                                                                                                                                                                                                     |
+| [Place](https://docs.brokersocket.com/api/place-an-order), [check](https://docs.brokersocket.com/api/check-an-order), [modify](https://docs.brokersocket.com/api/modify-an-order) or [cancel](https://docs.brokersocket.com/api/cancel-an-order) an order | `acct.orders.place(order)`, `acct.orders.check(order)` (MT5 only), `acct.orders.modify(ticket, changes)`, `acct.orders.cancel(ticket)`                                                                                   |
+| [Look up a request](https://docs.brokersocket.com/api/look-up-a-request)                                                                                                                                                                                  | `acct.requests.get(id)`, and `acct.requests.wait(id)` until it is final                                                                                                                                                  |
+| [Deal and order history](https://docs.brokersocket.com/api/history)                                                                                                                                                                                       | `acct.history.deals({ from, to })`, `acct.history.orders({ from, to })`                                                                                                                                                  |
+| [Symbols and prices](https://docs.brokersocket.com/api/symbols)                                                                                                                                                                                           | `acct.symbols.list()`, `acct.symbols.get(name)`, `acct.symbols.tick(name)`, `acct.symbols.bars(name, { timeframe, count })`                                                                                              |
+| [Kill switch](https://docs.brokersocket.com/api/kill-switch)                                                                                                                                                                                              | `acct.killSwitch.get()`, `acct.killSwitch.engage({ deviation })`, `acct.killSwitch.lift()`                                                                                                                               |
 
 ### Trade copier
 
@@ -204,13 +206,20 @@ import { Brokersocket, newKey, toTradeRequest } from "brokersocket";
 
 const acct = new Brokersocket().account("acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f");
 
+// This closes and cancels everything on the account: try it on a demo one.
+const account = await acct.get();
+if (account.trade_mode !== "demo") throw new Error(`Not a demo account: ${account.trade_mode}`);
+
 const key = newKey(); // save it first: sent again, it retries only what was never sent
 const outcome = await acct.positions.closeAll({ cancel_pending: true }, { idempotencyKey: key });
 console.log(outcome.flat ? "flat" : outcome.message);
-for (const { order, request } of outcome.cancellations) console.log("cancelled", order, request.state);
+// Each request sent, with its state: the broker may have rejected it.
+for (const { order, request } of outcome.cancellations) {
+  console.log("cancellation request for order", order, toTradeRequest(request).kind);
+}
 for (const { position, request } of outcome.closed) {
-  const { realised } = toTradeRequest(request);
-  console.log("closed", position, realised?.kind === "known" ? realised.profit : realised?.kind);
+  const { kind, realised } = toTradeRequest(request);
+  console.log("close request for position", position, kind, "realised", realised?.kind);
 }
 for (const refused of [...outcome.failed, ...outcome.cancel_failed]) console.log("nothing sent:", refused.error);
 ```
@@ -253,37 +262,36 @@ A trade call returns a `TradeRequest` for every answer that is a recorded reques
 
 A close's and a close by's `TradeRequest` has `realised`: what its closing deals made. On a netting account a market order (or a pending order once it fills) has it too, as it may reduce, close or reverse the symbol's position. `realised.kind` is closed, like `kind`:
 
-| `realised.kind` | Meaning                                                                                                                                            |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `known`         | Every closing deal is known: `profit`, `commission`, `swap` and `fee`, each summed, in `currency`, and the deals' tickets in `deals`               |
-| `pending`       | No answer yet, or the broker hasn't reported every deal: no amounts (never 0 in their place). Look the request up again later                      |
+| `realised.kind` | Meaning                                                                                                                                         |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `known`         | Every closing deal is known: `profit`, `commission`, `swap` and `fee`, each summed, in `currency`, and the deals' tickets in `deals`            |
+| `pending`       | No answer yet, or the broker hasn't reported every deal: no amounts (never 0 in their place). Look the request up again later                   |
 | `unknown`       | The request's deals can't be told apart yet (its outcome is `unknown`, or it executed without its order on record). It changes once they can be |
-| `unrecognised`  | A status this version doesn't know yet: read `status` and `raw`                                                                                    |
+| `unrecognised`  | A status this version doesn't know yet: read `status` and `raw`                                                                                 |
 
-`realised` is left out when the request is known to have closed nothing (any other request, or one `rejected`, `not_sent` or `not_executed`), and may be missing from a request recorded before the API reported it: read its deals in `history.deals` then. `requests.get(id)` returns it as it stands now; a slower answer never takes back totals already seen `known`. The requests in a close-all's or the kill switch's answer are the API's JSON: `toTradeRequest(item.request).realised` types theirs.
+`realised` is left out when the request is known to have closed nothing (any other request, or one `rejected`, `not_sent` or `not_executed`), and may be missing from a request recorded before the API reported it: read its deals in `history.deals` then. `requests.get(id)` returns it as it stands now. An account handle remembers the last 1000 requests it has seen final: when one of those had its totals `known`, a slower answer for it that is still `pending` or `unknown` gets those totals back. A new handle, or an older request, gets the API's answer as it is. The requests in a close-all's or the kill switch's answer are the API's JSON: `toTradeRequest(item.request).realised` types theirs.
 
 ```ts
 import { Brokersocket } from "brokersocket";
 
 const acct = new Brokersocket().account("acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f");
 
-const [position] = await acct.positions.list();
-if (position) {
-  let close = await acct.positions.close(position.ticket, { volume: position.volume });
-  // The closing deals may be reported after the answer: look the request up for them.
-  if (close.realised?.kind === "pending") close = await acct.requests.get(close.id);
-  const realised = close.realised;
-  switch (realised?.kind) {
-    case "known":
-      console.log("realised", realised.profit + realised.commission + realised.swap + realised.fee, realised.currency);
-      break;
-    case "pending":
-    case "unknown":
-      console.log("totals not known yet, deals so far:", realised.deals);
-      break;
-    default:
-      console.log("closed nothing, or the API didn't say:", close.state);
-  }
+// A close's request id, from its answer (close.id) or your own records. Looking it up sends nothing.
+const close = await acct.requests.get("req_5f0c2a9e41d7b3a8c6e2f190");
+const realised = close.realised;
+switch (realised?.kind) {
+  case "known":
+    console.log("realised", realised.profit + realised.commission + realised.swap + realised.fee, realised.currency);
+    break;
+  case "pending":
+  case "unknown":
+    console.log("totals not known yet, look it up again later; deals so far:", realised.deals);
+    break;
+  case "unrecognised":
+    console.log("realised status this version doesn't know:", realised.status);
+    break;
+  default:
+    console.log("no realised: it closed nothing, or was recorded before the API reported it:", close.state);
 }
 ```
 
@@ -334,7 +342,7 @@ When a call can't give you its answer, it throws a `BrokersocketError`. Every `B
 | `AuthenticationError`                                       | 401: the key is missing, wrong, or was rolled                                                                                                            |
 | `NotFound`                                                  | 404: no such account, order, position, request or symbol, or no such copier, Follower, trace, webhook or delivery in the key's workspace                 |
 | `RateLimited`                                               | 429 `rate_limited`: over the gateway's request rate, or too many reads in progress on one account. Nothing was sent. `retryAfter` is the wait in seconds |
-| `InvalidRequest`, `RangeTooLarge`                           | 400, 413, 415 or 422: fix the call, such as `not_supported_on_mt4` or `not_supported_on_ctrader` for something that platform can't do, or `filling_unavailable` for an MT5 order or close whose symbol can't decide its `type_filling`. Nothing was sent |
+| `InvalidRequest`, `RangeTooLarge`                           | 400, 413, 415 or 422: fix the call, such as `not_supported_on_mt4` or `not_supported_on_ctrader` for something that platform can't do. Nothing was sent  |
 | `Conflict`                                                  | 409 from a copier or webhook call: the change doesn't fit what is there now, such as `too_many_webhooks`. Nothing was changed                            |
 | `SymbolBusy`                                                | 409: an earlier request on the symbol has no outcome yet. `blocking` lists them; `retryAfter` is null when one is `unknown`. Nothing was sent            |
 | `KillSwitchEngaged`, `BillingHold`                          | 423: new exposure is refused. Nothing was sent                                                                                                           |
