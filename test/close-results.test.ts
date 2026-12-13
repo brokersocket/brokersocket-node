@@ -1,7 +1,6 @@
 // What closes realised, close-all with cancel_pending, and MT5 orders that leave type_filling out,
 // replayed from the API document's own examples through the real client.
 
-import { readFileSync } from "node:fs";
 import { describe, expect, expectTypeOf, test } from "vitest";
 import {
   type Account,
@@ -20,16 +19,11 @@ import {
   toTradeRequest,
 } from "../src/index.js";
 import { ACCOUNT_ID, API_KEY, FakeClock, type Scripted, ScriptedFetch } from "./support/fakes.js";
+import { documentExample } from "./support/mock-api.js";
 
-const document = JSON.parse(readFileSync(new URL("../openapi.json", import.meta.url), "utf8"));
-
-/** The document's example `name` for `method path` answering `status`, as a fresh copy. */
-function example(method: string, path: string, status: number, name: string): Record<string, unknown> {
-  const media = document.paths[`/v1/accounts/{account}${path}`][method].responses[status].content["application/json"];
-  const found = media.examples[name];
-  if (!found) throw new Error(`No example ${name} for ${method} ${path} ${status}`);
-  return structuredClone(found.value);
-}
+/** The document's example `name` for `method path` (under the account) answering `status`, as a fresh copy. */
+const example = (method: string, path: string, status: number, name: string) =>
+  structuredClone(documentExample(`/v1/accounts/{account}${path}`, method, status, name)) as Record<string, unknown>;
 
 const answer = (status: number, body: unknown): Scripted => ({ answer: { respond: { status, body } } });
 const lost: Scripted = { answer: { fail: "after_write" } };
@@ -378,14 +372,8 @@ describe("MT5 orders that leave type_filling out", () => {
     expect(sentBodies(fake)).toEqual([{ volume: 0.1, type_filling: "return" }]);
   });
 
-  // The committed document doesn't list filling_unavailable for a close yet: the trade call reads it
-  // as an unknown 4xx, which keeps the code's error class and says nothing was sent.
   test("filling_unavailable on a close: InvalidRequest with the key, one attempt, nothing sent", async () => {
-    const refusal = {
-      error: "filling_unavailable",
-      message: "EURUSD allows neither fok nor ioc under market execution.",
-    };
-    const { fake, acct } = setUp([answer(422, refusal)]);
+    const { fake, acct } = setUp([answer(422, example("post", "/orders", 422, "filling_unavailable"))]);
     const error = await acct.positions.close(881402311, { volume: 0.1 }, { idempotencyKey: "close-1" }).catch((e) => e);
     expect(error).toBeInstanceOf(InvalidRequest);
     expect(error).not.toBeInstanceOf(OutcomeUnknown);
