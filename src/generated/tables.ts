@@ -17,6 +17,7 @@ export const ERROR_STATUS = {
   "history_limit": 422,
   "symbol_unavailable": 503,
   "magic_reserved": 422,
+  "filling_unavailable": 422,
   "trade_rejected": 422,
   "not_executed": 409,
   "symbol_busy": 409,
@@ -198,18 +199,22 @@ export const OPERATIONS = [
       "engine_busy",
       "engine_timeout",
       "engine_unavailable",
+      "filling_unavailable",
       "invalid_api_key",
       "invalid_request",
       "kill_switch_engaged",
       "magic_reserved",
       "missing_api_key",
       "no_such_account",
+      "no_such_symbol",
       "not_executed",
       "not_sent",
       "not_supported_on_ctrader",
       "not_supported_on_mt4",
       "rate_limited",
       "symbol_busy",
+      "terminal_error",
+      "terminal_timeout",
       "trade_rejected"
     ],
     "refusals": {
@@ -218,13 +223,15 @@ export const OPERATIONS = [
         "missing_api_key"
       ],
       "404": [
-        "no_such_account"
+        "no_such_account",
+        "no_such_symbol"
       ],
       "409": [
         "not_executed",
         "symbol_busy"
       ],
       "422": [
+        "filling_unavailable",
         "invalid_request",
         "magic_reserved",
         "not_supported_on_ctrader",
@@ -244,10 +251,12 @@ export const OPERATIONS = [
         "bridge_outdated",
         "engine_busy",
         "engine_unavailable",
-        "not_sent"
+        "not_sent",
+        "terminal_error"
       ],
       "504": [
-        "engine_timeout"
+        "engine_timeout",
+        "terminal_timeout"
       ]
     }
   },
@@ -263,13 +272,16 @@ export const OPERATIONS = [
       "engine_busy",
       "engine_timeout",
       "engine_unavailable",
+      "filling_unavailable",
       "invalid_api_key",
       "invalid_request",
       "missing_api_key",
       "no_such_account",
+      "no_such_symbol",
       "not_supported_on_ctrader",
       "not_supported_on_mt4",
       "rate_limited",
+      "terminal_error",
       "terminal_timeout"
     ],
     "refusals": {
@@ -278,9 +290,11 @@ export const OPERATIONS = [
         "missing_api_key"
       ],
       "404": [
-        "no_such_account"
+        "no_such_account",
+        "no_such_symbol"
       ],
       "422": [
+        "filling_unavailable",
         "invalid_request",
         "not_supported_on_ctrader",
         "not_supported_on_mt4"
@@ -293,7 +307,8 @@ export const OPERATIONS = [
         "bad_command",
         "bridge_outdated",
         "engine_busy",
-        "engine_unavailable"
+        "engine_unavailable",
+        "terminal_error"
       ],
       "504": [
         "engine_timeout",
@@ -585,17 +600,20 @@ export const OPERATIONS = [
       "engine_busy",
       "engine_timeout",
       "engine_unavailable",
+      "filling_unavailable",
       "invalid_api_key",
       "invalid_request",
       "magic_reserved",
       "missing_api_key",
       "no_such_account",
       "no_such_position",
+      "no_such_symbol",
       "not_executed",
       "not_sent",
       "not_supported_on_ctrader",
       "rate_limited",
       "symbol_busy",
+      "terminal_error",
       "terminal_timeout",
       "trade_rejected"
     ],
@@ -606,13 +624,15 @@ export const OPERATIONS = [
       ],
       "404": [
         "no_such_account",
-        "no_such_position"
+        "no_such_position",
+        "no_such_symbol"
       ],
       "409": [
         "not_executed",
         "symbol_busy"
       ],
       "422": [
+        "filling_unavailable",
         "invalid_request",
         "magic_reserved",
         "not_supported_on_ctrader",
@@ -627,7 +647,8 @@ export const OPERATIONS = [
         "bridge_outdated",
         "engine_busy",
         "engine_unavailable",
-        "not_sent"
+        "not_sent",
+        "terminal_error"
       ],
       "504": [
         "engine_timeout",

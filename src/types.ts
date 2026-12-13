@@ -13,6 +13,8 @@ export type BarView = Schemas["BarView"];
 export type Blocking = Schemas["Blocking"];
 export type CheckResult = Schemas["CheckResult"];
 export type CheckView = Schemas["CheckView"];
+/** A pending order a close-all with `cancel_pending` sent nothing for, and why. */
+export type CancelRefused = Schemas["CancelRefused"];
 export type CloseAllOutcome = Schemas["CloseAllOutcome"];
 export type ClosingRefused = Schemas["ClosingRefused"];
 export type DealView = Schemas["DealView"];
@@ -26,6 +28,13 @@ export type KillSwitchUnavailable = Schemas["KillSwitchUnavailable"];
 export type KillSwitchView = Schemas["KillSwitchView"];
 export type PendingOrderView = Schemas["PendingOrderView"];
 export type PositionView = Schemas["PositionView"];
+/**
+ * A recorded request's `realised` as the API sends it. A TradeRequest carries it as a
+ * `RealisedOutcome`, whose closed `kind` narrows to the amounts.
+ */
+export type Realised = Schemas["Realised"];
+export type RealisedAwaited = Schemas["RealisedAwaited"];
+export type RealisedKnown = Schemas["RealisedKnown"];
 export type Remaining = Schemas["Remaining"];
 /** A recorded request's `result`: the trade server's answer, a refusal, or a settlement by hand. */
 export type RequestResult = Schemas["RequestResult"];
@@ -55,6 +64,27 @@ export type EngageKillSwitchBody = Schemas["EngageKillSwitch"];
 export type ModifyOrderBody = Schemas["ModifyOrder"];
 export type PlaceOrderBody = Schemas["PlaceOrder"];
 export type PositionLevelsBody = Schemas["PositionLevels"];
+
+/**
+ * A close-all body that flattens the whole account: `cancel_pending: true` cancels every pending order
+ * first, then closes every position, so it takes no `symbol`, `side` or `magic` filter.
+ */
+export type FlattenAccountBody = Omit<CloseAllPositions, "symbol" | "side" | "magic" | "cancel_pending"> & {
+  cancel_pending: true;
+  symbol?: never;
+  side?: never;
+  magic?: never;
+};
+/**
+ * What a close-all with `cancel_pending: true` did. Sent: `closed` and `cancellations` (whatever their
+ * state). Nothing sent: `failed` and `cancel_failed`. `flat` is true only when a fresh read found no
+ * position and no pending order, and no trade that could add exposure has an unknown outcome.
+ */
+export type FlattenOutcome = CloseAllOutcome &
+  Required<Pick<CloseAllOutcome, "cancellations" | "cancel_failed">> & {
+    /** Pending orders a fresh read found afterwards, all of the account's; null when that read was skipped or failed. */
+    orders_remaining: number | null;
+  };
 
 export type Action = Schemas["Action"];
 export type Filling = Schemas["Filling"];
