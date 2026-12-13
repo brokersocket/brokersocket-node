@@ -458,7 +458,9 @@ export class Account {
      * Closes every open position that matches the filters (all of them with none). Pending orders are
      * left alone unless the body has `cancel_pending: true`, which flattens the whole account: it
      * cancels every pending order, closes every position (one an order opened while cancelled too),
-     * and the answer adds `cancellations`, `cancel_failed` and `orders_remaining`.
+     * and the answer adds `cancellations`, `cancel_failed` and `orders_remaining`. On MT5, without
+     * `type_filling` each close takes its symbol's mode as `close` does, but is never refused for it:
+     * when the symbol can't decide, the close goes with `return`.
      *
      * Sending the same `idempotencyKey` (and the same body) again sends only what never reached the
      * broker (`failed`, `cancel_failed`), never a second close or removal, and never touches anything
@@ -480,14 +482,23 @@ export class Account {
     setLevels: async (ticket: number, levels: PositionLevelsBody, options?: TradeCallOptions): Promise<TradeRequest> =>
       this.#trade("set_position_levels", "PATCH", ticketPath("/positions", ticket), levels, options),
     /**
-     * Closes all or part of a position. On MT5 `type_filling` may be left out, as on `orders.place`:
-     * the position's symbol decides, `sent.type_filling` says the mode sent, and a symbol that can't
-     * decide raises InvalidRequest with the code `filling_unavailable`, with nothing sent. `realised`
-     * totals the closing deals once all are known; while it is `pending` or `unknown`, look the
-     * request up later.
+     * Closes all or part of a position. On MT5 `type_filling` may be left out, as on a market order
+     * in `orders.place`: the position's symbol decides, and `sent.type_filling` says the mode sent.
+     * When the symbol can't decide it raises InvalidRequest with the code `filling_unavailable`, or
+     * NotFound with `no_such_symbol` when the broker has no such symbol, with nothing sent. A mode you
+     * name is sent as it is. `realised` totals the closing deals once all are known; while it is
+     * `pending` or `unknown`, look the request up later.
      */
     close: async (ticket: number, body: ClosePositionBody, options?: TradeCallOptions): Promise<TradeRequest> =>
-      this.#trade("close_position", "POST", `${ticketPath("/positions", ticket)}/close`, body, options),
+      // A named mode means no symbol read, though the position is still read first.
+      this.#trade(
+        "close_position",
+        "POST",
+        `${ticketPath("/positions", ticket)}/close`,
+        body,
+        options,
+        namesFilling(body) ? SYMBOL_READ_CODES.close_position : undefined,
+      ),
     /**
      * Closes a position by an opposite one (`position_by`). `realised` totals the closing deals of both
      * positions. On a cTrader account it raises InvalidRequest with the code
@@ -517,7 +528,7 @@ export class Account {
         "/orders",
         order,
         options,
-        namesFilling(order) ? SYMBOL_READ_CODES : undefined,
+        namesFilling(order) ? SYMBOL_READ_CODES.place_order : undefined,
       ),
     /**
      * Checks an order without sending it: margin, and whether MT5 would accept it. An order without
@@ -632,8 +643,10 @@ export class Account {
     get: async (options?: CallOptions): Promise<KillSwitchView> =>
       this.#send({ call: "read", method: "GET", path: "/kill-switch" }, options) as Promise<KillSwitchView>,
     /**
-     * Blocks new exposure, then deletes every pending order and closes every position. It takes no
-     * key and is safe to repeat: engaging again retries whatever is left. Each close in `closed`
+     * Blocks new exposure, then deletes every pending order and closes every position. On MT5 each
+     * close takes its symbol's filling mode, or `return` when the symbol can't decide one: it is
+     * never held back for it. It takes no key and is safe to repeat: engaging again retries whatever
+     * is left. Each close in `closed`
      * carries what it realised so far: `toTradeRequest(item.request).realised` types it.
      */
     engage: async (body?: EngageKillSwitchBody, options?: CallOptions): Promise<KillSwitchOutcome> => {
@@ -689,8 +702,8 @@ function historyQuery({ from, to }: HistoryRange): string {
   return `?from=${wholeNumber("from", from)}&to=${wholeNumber("to", to)}`;
 }
 
-function namesFilling(order: PlaceOrderBody): boolean {
-  return order.type_filling !== undefined && order.type_filling !== null;
+function namesFilling(body: PlaceOrderBody | ClosePositionBody): boolean {
+  return body.type_filling !== undefined && body.type_filling !== null;
 }
 
 function ticketPath(prefix: string, ticket: number): string {

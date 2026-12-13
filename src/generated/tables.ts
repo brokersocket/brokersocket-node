@@ -600,17 +600,20 @@ export const OPERATIONS = [
       "engine_busy",
       "engine_timeout",
       "engine_unavailable",
+      "filling_unavailable",
       "invalid_api_key",
       "invalid_request",
       "magic_reserved",
       "missing_api_key",
       "no_such_account",
       "no_such_position",
+      "no_such_symbol",
       "not_executed",
       "not_sent",
       "not_supported_on_ctrader",
       "rate_limited",
       "symbol_busy",
+      "terminal_error",
       "terminal_timeout",
       "trade_rejected"
     ],
@@ -621,13 +624,15 @@ export const OPERATIONS = [
       ],
       "404": [
         "no_such_account",
-        "no_such_position"
+        "no_such_position",
+        "no_such_symbol"
       ],
       "409": [
         "not_executed",
         "symbol_busy"
       ],
       "422": [
+        "filling_unavailable",
         "invalid_request",
         "magic_reserved",
         "not_supported_on_ctrader",
@@ -642,7 +647,8 @@ export const OPERATIONS = [
         "bridge_outdated",
         "engine_busy",
         "engine_unavailable",
-        "not_sent"
+        "not_sent",
+        "terminal_error"
       ],
       "504": [
         "engine_timeout",

@@ -21,7 +21,7 @@ import {
   TerminalTimeout,
   Unavailable,
 } from "./errors.js";
-import type { ControlErrorCode, ErrorCode } from "./generated/tables.js";
+import type { ControlErrorCode, ErrorCode, OperationId } from "./generated/tables.js";
 
 /**
  * - `stop`: raise the error (or OutcomeUnknown, once a trade call may have been sent).
@@ -71,8 +71,9 @@ export const CODE_POLICIES: Record<ErrorCode, CodePolicy> = {
   // refused before a request is recorded.
   not_supported_on_mt4: { error: InvalidRequest, trade: "stop", safe: "stop" },
   not_supported_on_ctrader: { error: InvalidRequest, trade: "stop", safe: "stop" },
-  // An MT5 order without type_filling whose symbol can't decide one (its details unreadable, or a
-  // market order under market execution allowing neither fok nor ioc). Refused before anything was sent.
+  // An MT5 order or close without type_filling whose symbol can't decide one (its details unreadable,
+  // or a market order or close under market execution allowing neither fok nor ioc). Refused before
+  // anything was sent.
   filling_unavailable: { error: InvalidRequest, trade: "stop", safe: "stop" },
   range_too_large: { error: RangeTooLarge, trade: "stop", safe: "stop" },
   trade_rejected: { error: APIError, trade: "recorded", safe: "stop" },
@@ -87,11 +88,11 @@ export const CODE_POLICIES: Record<ErrorCode, CodePolicy> = {
   account_not_connected: { error: AccountUnavailable, trade: "stop", safe: "stop" },
   bridge_outdated: { error: AccountUnavailable, trade: "stop", safe: "stop" },
   account_restarting: { error: AccountUnavailable, trade: "stop", safe: "stop" },
-  // The terminal's refusals, which the document lists for reads and for the symbol read placing an
-  // order without type_filling makes (a trade the terminal refuses comes back as a not_sent request).
-  // The trade column applies only to an operation that documents the code: on any other trade call, a
-  // code it doesn't document is read as an unknown one (core.ts), as is either code on an order that
-  // names its mode (SYMBOL_READ_CODES).
+  // The terminal's refusals, which the document lists for reads and for the symbol read an MT5 order
+  // or close without type_filling makes (a trade the terminal refuses comes back as a not_sent
+  // request). The trade column applies only to an operation that documents the code: on any other
+  // trade call, a code it doesn't document is read as an unknown one (core.ts), as are the symbol
+  // read's codes on an order or close that names its mode (SYMBOL_READ_CODES).
   bad_command: { error: TerminalError, trade: "stop", safe: "stop" },
   // The terminal is still downloading the symbol's history: ask again after Retry-After.
   history_syncing: { error: HistorySyncing, trade: "stop", safe: "retry_after" },
@@ -130,12 +131,16 @@ export const CONTROL_CODE_POLICIES: Record<Exclude<ControlErrorCode, ErrorCode>,
 };
 
 /**
- * The terminal's refusals that placing an order documents, from the symbol read that picks a filling
- * mode for an MT5 order without `type_filling`: refused before anything was recorded. An order that
- * names its mode reads nothing first, so on it they are read as unknown codes (maybe sent), as the
- * document says nothing else they could mean. The same key is safe to send again either way.
+ * The terminal's refusals that come from the symbol read picking a filling mode for an MT5 order or
+ * close without `type_filling`: refused before anything was recorded. A call that names its mode
+ * reads no symbol, so on it these are read as unknown codes (maybe sent), as the document says
+ * nothing else they could mean. A close reads the account to find its position whatever the mode, so
+ * its `terminal_timeout` is a refusal before sending either way. The same key is safe to send again.
  */
-export const SYMBOL_READ_CODES: readonly ErrorCode[] = ["terminal_error", "terminal_timeout"];
+export const SYMBOL_READ_CODES = {
+  place_order: ["terminal_error", "terminal_timeout"],
+  close_position: ["terminal_error"],
+} as const satisfies Partial<Record<OperationId, readonly ErrorCode[]>>;
 
 /** A code the SDK doesn't know: a 5xx may have reached the host, a 4xx was refused. */
 export function unknownCodePolicy(status: number): CodePolicy {

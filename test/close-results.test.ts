@@ -1,4 +1,4 @@
-// What closes realised, close-all with cancel_pending, and MT5 orders that leave type_filling out,
+// What closes realised, close-all with cancel_pending, and MT5 trades that leave type_filling out,
 // replayed from the API document's own examples through the real client.
 
 import { describe, expect, expectTypeOf, test } from "vitest";
@@ -354,6 +354,14 @@ describe("MT5 orders that leave type_filling out", () => {
     await expect(acct.orders.check(ORDER)).rejects.toBeInstanceOf(TerminalError);
     expect(fake.sent).toHaveLength(2);
   });
+});
+
+describe("MT5 closes that leave type_filling out", () => {
+  const TICKET = 881402311;
+  const closeAnswer = (status: number, name: string) =>
+    answer(status, example("post", "/positions/{position}/close", status, name));
+  const terminalError = closeAnswer(503, "terminal_error");
+  const timeout = closeAnswer(504, "terminal_timeout");
 
   test.each([
     ["the whole position", 0.1],
@@ -361,24 +369,79 @@ describe("MT5 orders that leave type_filling out", () => {
   ])("closing %s may leave type_filling out, and sent.type_filling says the mode sent", async (_label, volume) => {
     const done = { ...closed, sent: { ...(closed.sent as object), volume, type_filling: "fok" } };
     const { fake, acct } = setUp([answer(200, done)]);
-    const request = await acct.positions.close(881402311, { volume });
+    const request = await acct.positions.close(TICKET, { volume });
     expect(sentBodies(fake)).toEqual([{ volume }]);
     expect(request.sent.type_filling).toBe("fok");
   });
 
   test("closing with a mode named sends it as it is", async () => {
     const { fake, acct } = setUp([answer(200, closed)]);
-    await acct.positions.close(881402311, { volume: 0.1, type_filling: "return" });
+    await acct.positions.close(TICKET, { volume: 0.1, type_filling: "return" });
     expect(sentBodies(fake)).toEqual([{ volume: 0.1, type_filling: "return" }]);
   });
 
-  test("filling_unavailable on a close: InvalidRequest with the key, one attempt, nothing sent", async () => {
-    const { fake, acct } = setUp([answer(422, example("post", "/orders", 422, "filling_unavailable"))]);
-    const error = await acct.positions.close(881402311, { volume: 0.1 }, { idempotencyKey: "close-1" }).catch((e) => e);
+  test("filling_unavailable: InvalidRequest with the key, one attempt, nothing sent", async () => {
+    const { fake, acct } = setUp([closeAnswer(422, "filling_unavailable")]);
+    const error = await acct.positions.close(TICKET, { volume: 0.1 }, { idempotencyKey: "close-1" }).catch((e) => e);
     expect(error).toBeInstanceOf(InvalidRequest);
     expect(error).not.toBeInstanceOf(OutcomeUnknown);
     expect(error.code).toBe("filling_unavailable");
     expect(error.idempotencyKey).toBe("close-1");
     expect(fake.sent).toHaveLength(1);
+  });
+
+  test("a symbol the broker doesn't have: NotFound with the key, one attempt, nothing sent", async () => {
+    const { fake, acct } = setUp([closeAnswer(404, "no_such_symbol")]);
+    const error = await acct.positions.close(TICKET, { volume: 0.1 }, { idempotencyKey: "close-2" }).catch((e) => e);
+    expect(error).toBeInstanceOf(NotFound);
+    expect(error.code).toBe("no_such_symbol");
+    expect(error.idempotencyKey).toBe("close-2");
+    expect(fake.sent).toHaveLength(1);
+  });
+
+  test("terminal_error from the symbol read: retried once with the same key, then thrown with it", async () => {
+    const { fake, acct } = setUp([terminalError, terminalError]);
+    const error = await acct.positions.close(TICKET, { volume: 0.1 }, { idempotencyKey: "close-3" }).catch((e) => e);
+    expect(error).toBeInstanceOf(TerminalError);
+    expect(error).not.toBeInstanceOf(OutcomeUnknown);
+    expect(error.idempotencyKey).toBe("close-3");
+    expect(keys(fake)).toEqual(["close-3", "close-3"]);
+  });
+
+  test("terminal_timeout: retried like any refusal before sending, then thrown with the key", async () => {
+    const { fake, acct } = setUp([timeout, timeout, answer(200, closed)]);
+    const request = await acct.positions.close(TICKET, { volume: 0.1, type_filling: null });
+    expect(request.kind).toBe("completed");
+    expect(new Set(keys(fake)).size).toBe(1);
+    expect(fake.sent).toHaveLength(3);
+    const again = setUp([timeout, timeout, timeout]);
+    const error = await again.acct.positions.close(TICKET, { volume: 0.1 }).catch((e) => e);
+    expect(error).toBeInstanceOf(TerminalTimeout);
+    expect(error.idempotencyKey).toBeDefined();
+  });
+
+  test("a terminal refusal after a lost attempt is still OutcomeUnknown", async () => {
+    const { acct } = setUp([lost, terminalError, terminalError]);
+    const error = await acct.positions.close(TICKET, { volume: 0.1 }).catch((e) => e);
+    expect(error).toBeInstanceOf(OutcomeUnknown);
+    expect(error.cause).toBeInstanceOf(TerminalError);
+  });
+
+  test("terminal_error on a close that names its mode is read as maybe sent: no symbol read", async () => {
+    const { fake, acct } = setUp([terminalError, terminalError, terminalError]);
+    const error = await acct.positions.close(TICKET, CLOSE).catch((e) => e);
+    expect(error).toBeInstanceOf(OutcomeUnknown);
+    expect(error.cause).toBeInstanceOf(TerminalError);
+    expect(new Set(keys(fake)).size).toBe(1);
+    expect(fake.sent).toHaveLength(3);
+  });
+
+  test("terminal_timeout on a close that names its mode is still from the position read: nothing sent", async () => {
+    const { fake, acct } = setUp([timeout, timeout, timeout]);
+    const error = await acct.positions.close(TICKET, CLOSE, { idempotencyKey: "close-4" }).catch((e) => e);
+    expect(error).toBeInstanceOf(TerminalTimeout);
+    expect(error).not.toBeInstanceOf(OutcomeUnknown);
+    expect(error.idempotencyKey).toBe("close-4");
+    expect(fake.sent).toHaveLength(3);
   });
 });
