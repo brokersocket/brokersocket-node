@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added: README links to the website, interactive API demo, SDK documentation and free MT5 sandbox.
+
 ## 0.3.0 (12 Dec 2026)
 
 cTrader accounts, the Trade copier and webhooks. The client now covers all 54 operations of the API document: 21 account calls, 20 Trade copier calls and 13 webhook calls.
