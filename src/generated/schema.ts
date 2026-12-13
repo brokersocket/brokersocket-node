@@ -2068,6 +2068,8 @@ export interface components {
             copied: number;
             /** @description Copies skipped. */
             skipped: number;
+            /** @description Copies that failed. */
+            failed: number;
             /** @description When the Master's trade behind the last filled copy filled, in Unix milliseconds, or `null` when none filled. */
             last_copy_ms: number | null;
         };
@@ -2472,7 +2474,7 @@ export interface components {
             /** @description Its open positions. */
             positions: components["schemas"]["CopierPosition"][];
             /**
-             * @description How the host learns of the Master's trades: `push`, or `poll` for an MT4 Master. `null` when the host didn't say.
+             * @description How the host learns of the Master's trades: `push` as they happen (MT5, cTrader and native MT4), or `poll` on a timer for an MT4 Master on the legacy EA. `null` when the host didn't say.
              * @enum {string|null}
              */
             feed: "push" | "poll" | null | (string & {});
@@ -2511,6 +2513,8 @@ export interface components {
             currency: string | null;
             /** @description How many copied positions are open. */
             open_positions: number;
+            /** @description How many copies its host holds open, or `null` while unknown (its host didn't answer, or doesn't count them yet). */
+            open_copies: number | null;
             /** @description Every open position on the account, copied or not. */
             positions: components["schemas"]["CopierPosition"][];
             /** @description How far equity is below the broker day's starting balance now, in percent. */
