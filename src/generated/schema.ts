@@ -472,7 +472,7 @@ export interface paths {
         put?: never;
         /**
          * Launch the sandbox copier
-         * @description Makes the workspace's free sandbox copier, with its sandbox Master and sandbox Follower (a second sandbox account at twice the Master's balance) when they don't exist yet, and answers it with `created: true`. A workspace that has one gets it back with `created: false`, so it is safe to call again. It takes no body.
+         * @description Makes the workspace's free sandbox copier, with its sandbox Master and sandbox Follower (a second sandbox account at twice the Master's balance) when they don't exist yet, and answers it with `created: true`. The sandbox Follower starts with a 5 pip price guard (`max_price_distance`), so the `stale_price` test has one to skip on. A workspace that has one gets it back with `created: false`, so it is safe to call again. It takes no body.
          */
         post: operations["launch_sandbox_copier"];
         delete?: never;
@@ -652,7 +652,7 @@ export interface paths {
         put?: never;
         /**
          * Run a sandbox test
-         * @description Runs one quick test on the sandbox copier: a trade on the sandbox Master for the copy to follow, or the copier's kill switch. `buy` buys 1.00 EURUSD with a 20 pip stop loss and a 40 pip take profit; `partial_close` closes half the newest open position; `move_sl_breakeven` moves its stop loss to the entry price; `stale_price` buys 15 pips better than the market, so a Follower with the default price guard skips it `stale_price`; `kill_switch` engages the sandbox copier's kill switch.
+         * @description Runs one quick test on the sandbox copier: a trade on the sandbox Master for the copy to follow, or the copier's kill switch. `buy` buys 1.00 EURUSD with a 20 pip stop loss and a 40 pip take profit; `partial_close` closes half the newest open position; `move_sl_breakeven` moves its stop loss to the entry price; `stale_price` buys 15 pips better than the market, so a Follower with a price guard closer than that (the sandbox Follower starts with 5 pips) skips it `stale_price`, and one with the guard off copies it; `kill_switch` engages the sandbox copier's kill switch.
          */
         post: operations["sandbox_test"];
         delete?: never;
@@ -2248,17 +2248,17 @@ export interface components {
         /** @description How a Follower sizes a copy. `value` is above 0: at most 100 for a ratio, a multiplier or risk %, and at most 1000 lots for `fixed`. */
         CopierSizing: {
             /**
-             * @description `balance_ratio` and `equity_ratio` scale by the two accounts' balances or equities (both in one account currency), `multiplier` multiplies the Master's lots, `fixed` copies a fixed lot size, and `risk_pct` risks a share of the Follower's balance on the Master's stop loss.
+             * @description `balance_ratio` and `equity_ratio` scale by the two accounts' balances or equities (both in one account currency), `multiplier` multiplies the Master's lots, `fixed` copies a fixed lot size, and `risk_pct` risks a share of the Follower's balance on the Follower's copied stop loss, `sl_buffer` included.
              * @enum {string}
              */
             mode: "balance_ratio" | "equity_ratio" | "multiplier" | "fixed" | "risk_pct";
             /** @description The ratio, multiplier, lots or percent. */
             value: number;
         };
-        /** @description The price guard: how far the Follower's price may be from the Master's fill. Above 0, at most 10000 pips or 100%. */
+        /** @description A distance in pips or percent, used by the price guard (`max_price_distance`) and the stop loss buffer (`sl_buffer`). Above 0, at most 10000 pips or 100%. */
         CopierPriceDistance: {
             /**
-             * @description The unit of `value`.
+             * @description The unit of `value`: the Follower symbol's pips, or a percent of a price.
              * @enum {string}
              */
             unit: "pips" | "percent";
@@ -2271,10 +2271,14 @@ export interface components {
             /** @description The largest copy, in lots, or `null` for no cap. */
             max_lots: number | null;
             /**
-             * @description How stops copy: `distance` keeps the Master's distance from entry, `exact_price` copies the Master's prices (Master and Follower on the same platform and broker server), `none` copies no stops.
+             * @description How stops are placed: `distance` keeps the Master's distance from its entry, `exact_price` copies the Master's prices (Master and Follower on the same platform and broker server, unless `copy_sl` and `copy_tp` are both `false`), `none` copies no stops, whatever `copy_sl` and `copy_tp` say.
              * @enum {string}
              */
             sltp: "distance" | "exact_price" | "none" | (string & {});
+            /** @description Whether a stop loss is copied. It applies after `reverse`: on a reversed Follower, `false` drops the stop loss the Master's take profit would give it. */
+            copy_sl: boolean;
+            /** @description Whether a take profit is copied. It applies after `reverse`: on a reversed Follower, `false` drops the take profit the Master's stop loss would give it. */
+            copy_tp: boolean;
             /** @description Whether the Follower trades the opposite side. */
             reverse: boolean;
             /**
@@ -2284,21 +2288,28 @@ export interface components {
             pending: "copy_on_fill" | "mirror_pending" | (string & {});
             /** @description The stale guard: a Master trade older than this when the Follower gets it is skipped `stale_age`. 100 to 600000. */
             max_age_ms: number;
-            max_price_distance: components["schemas"]["CopierPriceDistanceOpen"];
+            /** @description The price guard: a copy that adds exposure is skipped `stale_price` when the Follower's price has moved further than this against it from the Master's fill. `null` when it is off. */
+            max_price_distance: components["schemas"]["CopierPriceDistanceOpen"] | null;
+            /** @description Widens the copied stop loss away from the entry: `pips` in the Follower symbol's pips, `percent` of the Follower's entry price. The take profit is not changed, and `risk_pct` sizes at the widened stop loss. `null` when it is off. */
+            sl_buffer: components["schemas"]["CopierPriceDistanceOpen"] | null;
             /** @description The equity protector's daily drawdown limit in percent, or `null` when it is off. */
             daily_drawdown_pct: number | null;
         };
-        /** @description Follower settings to set. When a Follower is added, a field left out gets its default; when one is changed, a field left out keeps its value. `null` is the same as leaving a field out, except for `max_lots` (no cap) and `daily_drawdown_pct` (the equity protector off). A field not listed here is refused. */
+        /** @description Follower settings to set. When a Follower is added, a field left out gets its default; when one is changed, a field left out keeps its value. `null` is the same as leaving a field out, except for `max_lots` (no cap), `max_price_distance` (the price guard off), `sl_buffer` (no buffer) and `daily_drawdown_pct` (the equity protector off). `copy_sl` and `copy_tp` refuse `null`. A field not listed here is refused. */
         FollowerSettingsInput: {
             /** @description `mode` and `value`, both. Default: `balance_ratio`, 1.0. */
             sizing?: components["schemas"]["CopierSizing"] | null;
             /** @description Above 0 and at most 1000, or `null` for no cap. Default: 3 times the sizing factor (both accounts' balances for a ratio), at most 1000, or 5.0 for `risk_pct`. */
             max_lots?: number | null;
             /**
-             * @description Default: `distance`. `exact_price` needs the Master and Follower on the same platform and broker server.
+             * @description Default: `distance`. `exact_price` needs the Master and Follower on the same platform and broker server, unless `copy_sl` and `copy_tp` are both `false`. `none` copies no stops, whatever `copy_sl` and `copy_tp` say.
              * @enum {string|null}
              */
             sltp?: "distance" | "exact_price" | "none" | null;
+            /** @description Whether a stop loss is copied. It applies after `reverse`: on a reversed Follower, `false` drops the stop loss the Master's take profit would give it. Default: `true`. */
+            copy_sl?: boolean;
+            /** @description Whether a take profit is copied. It applies after `reverse`: on a reversed Follower, `false` drops the take profit the Master's stop loss would give it. Default: `true`. */
+            copy_tp?: boolean;
             /** @description Default: `false`. */
             reverse?: boolean | null;
             /**
@@ -2308,8 +2319,10 @@ export interface components {
             pending?: "copy_on_fill" | "mirror_pending" | null;
             /** @description 100 to 600000. Default: 5000. */
             max_age_ms?: number | null;
-            /** @description `unit` and `value`, both. Default: 5 pips. */
+            /** @description `unit` and `value`, both, or `null` to turn the price guard off. Default: off. */
             max_price_distance?: components["schemas"]["CopierPriceDistance"] | null;
+            /** @description Widens the copied stop loss away from the entry: `pips` in the Follower symbol's pips, `percent` of the Follower's entry price. The take profit is not changed, and `risk_pct` sizes at the widened stop loss. `unit` and `value`, both, or `null` for no buffer. Default: off. */
+            sl_buffer?: components["schemas"]["CopierPriceDistance"] | null;
             /** @description Above 0 and below 100, or `null` for off. Default: off. */
             daily_drawdown_pct?: number | null;
         };
@@ -3369,10 +3382,10 @@ export interface components {
          * @enum {string}
          */
         WebhookEventPatternOpen: "*" | "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "trading.*" | "account_health.*" | "tradingview.*" | "deal.*" | "request.*" | "order.*" | "account.*" | "kill_switch.*" | "billing_hold.*" | "alert.*" | "delivery.*" | (string & {});
-        /** @description The price guard: how far the Follower's price may be from the Master's fill. Above 0, at most 10000 pips or 100%. */
+        /** @description A distance in pips or percent, used by the price guard (`max_price_distance`) and the stop loss buffer (`sl_buffer`). Above 0, at most 10000 pips or 100%. */
         CopierPriceDistanceOpen: {
             /**
-             * @description The unit of `value`.
+             * @description The unit of `value`: the Follower symbol's pips, or a percent of a price.
              * @enum {string}
              */
             unit: "pips" | "percent" | (string & {});
@@ -3382,7 +3395,7 @@ export interface components {
         /** @description How a Follower sizes a copy. `value` is above 0: at most 100 for a ratio, a multiplier or risk %, and at most 1000 lots for `fixed`. */
         CopierSizingOpen: {
             /**
-             * @description `balance_ratio` and `equity_ratio` scale by the two accounts' balances or equities (both in one account currency), `multiplier` multiplies the Master's lots, `fixed` copies a fixed lot size, and `risk_pct` risks a share of the Follower's balance on the Master's stop loss.
+             * @description `balance_ratio` and `equity_ratio` scale by the two accounts' balances or equities (both in one account currency), `multiplier` multiplies the Master's lots, `fixed` copies a fixed lot size, and `risk_pct` risks a share of the Follower's balance on the Follower's copied stop loss, `sl_buffer` included.
              * @enum {string}
              */
             mode: "balance_ratio" | "equity_ratio" | "multiplier" | "fixed" | "risk_pct" | (string & {});
@@ -6877,7 +6890,11 @@ export interface operations {
                  * @example {
                  *       "enabled": false,
                  *       "settings": {
-                 *         "daily_drawdown_pct": 4
+                 *         "daily_drawdown_pct": 4,
+                 *         "sl_buffer": {
+                 *           "unit": "pips",
+                 *           "value": 2
+                 *         }
                  *       }
                  *     }
                  */
