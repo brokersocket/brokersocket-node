@@ -30,11 +30,61 @@ const flattenAnswer = (method: string, path: string, body: unknown) =>
     ? { status: 200, body: flattened }
     : undefined;
 
+/**
+ * The runtime's WebSocket, for the price stream example: it opens, sends `connected` and a tick, then
+ * closes with 1000, which ends the example's loop.
+ */
+class ExampleSocket extends EventTarget {
+  static opened: ExampleSocket[] = [];
+  readyState = 0;
+  readonly sent: string[] = [];
+
+  constructor(
+    readonly url: string,
+    readonly init: { headers: Record<string, string> },
+  ) {
+    super();
+    ExampleSocket.opened.push(this);
+    setTimeout(() => this.#play(), 0);
+  }
+
+  #play(): void {
+    this.readyState = 1;
+    this.dispatchEvent(new Event("open"));
+    const connected = {
+      type: "connected",
+      account: "acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f",
+      connected: true,
+      max_symbols: 50,
+      subscribed: ["EURUSD", "XAUUSD"],
+      pending: [],
+      unknown: [],
+    };
+    const tick = { type: "tick", symbol: "EURUSD", bid: 1.085, ask: 1.0851, last: 0, volume: 0, flags: 6, time_msc: 1 };
+    for (const data of [connected, tick]) {
+      this.dispatchEvent(Object.assign(new Event("message"), { data: JSON.stringify(data) }));
+    }
+    this.close(1000);
+  }
+
+  send(data: string): void {
+    this.sent.push(data);
+  }
+
+  close(code = 1000): void {
+    if (this.readyState === 3) return;
+    this.readyState = 3;
+    this.dispatchEvent(Object.assign(new Event("close"), { code, reason: "" }));
+  }
+}
+
 examples.forEach((code, index) => {
   test(`README example ${index + 1} runs`, async () => {
     const api = mockApi(flattenAnswer);
     vi.stubEnv("BROKERSOCKET_API_KEY", "bsk_example");
     vi.stubGlobal("fetch", api.fetch);
+    ExampleSocket.opened = [];
+    vi.stubGlobal("WebSocket", ExampleSocket);
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const file = new URL(`example-${index + 1}.ts`, folder);
     writeFileSync(file, code.replaceAll('from "brokersocket"', `from ${JSON.stringify(entry)}`));
@@ -43,9 +93,26 @@ examples.forEach((code, index) => {
       (error: unknown) => error,
     );
     expect(outcome).toBeUndefined();
-    expect(api.calls.length).toBeGreaterThan(0);
+    expect(api.calls.length + ExampleSocket.opened.length).toBeGreaterThan(0);
     expect(log).toHaveBeenCalled();
   });
+});
+
+test("the price stream example opens with the key in a header, not the URL, and prints each event", async () => {
+  const example = examples.find((code) => code.includes("prices.stream("));
+  if (!example) throw new Error("The README has no price stream example");
+  vi.stubEnv("BROKERSOCKET_API_KEY", "bsk_example");
+  ExampleSocket.opened = [];
+  vi.stubGlobal("WebSocket", ExampleSocket);
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const file = new URL("price-stream.ts", folder);
+  writeFileSync(file, example.replaceAll('from "brokersocket"', `from ${JSON.stringify(entry)}`));
+  await import(file.pathname);
+  expect(ExampleSocket.opened.map((socket) => socket.url)).toEqual([
+    "wss://api.brokersocket.com/v1/accounts/acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f/prices/stream?symbols=EURUSD,XAUUSD",
+  ]);
+  expect(ExampleSocket.opened[0]?.init.headers.Authorization).toBe("Bearer bsk_example");
+  expect(log.mock.calls.map((call) => call[0])).toEqual(["watching", "EURUSD"]);
 });
 
 describe("the quickstart reports each outcome for what it is", () => {

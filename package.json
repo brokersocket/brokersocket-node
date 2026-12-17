@@ -1,7 +1,7 @@
 {
   "name": "brokersocket",
-  "version": "0.4.0",
-  "description": "Official TypeScript and Node.js SDK for the Brokersocket REST API: hosted MetaTrader 5, MetaTrader 4 (MT5/MT4) and cTrader accounts, the Trade copier and webhooks, with zero dependencies.",
+  "version": "0.5.0",
+  "description": "Official TypeScript and Node.js SDK for the Brokersocket API: hosted MetaTrader 5, MetaTrader 4 (MT5/MT4) and cTrader accounts, live price streams, the Trade copier and webhooks, with zero dependencies.",
   "keywords": [
     "brokersocket",
     "metatrader5",
@@ -16,6 +16,8 @@
     "trade-copier",
     "copy-trading",
     "webhooks",
+    "websocket",
+    "price-stream",
     "trading",
     "trading-api",
     "forex",
@@ -69,9 +71,11 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@types/node": "22.20.7",
+    "@types/ws": "8.18.2",
     "openapi-typescript": "7.13.0",
     "typescript": "5.9.3",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "ws": "8.23.1"
   },
   "packageManager": "pnpm@10.20.0"
 }
