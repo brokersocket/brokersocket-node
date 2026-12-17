@@ -65,7 +65,8 @@ describe("enums", () => {
 describe("copier and webhook enums", () => {
   test("answers are open all the way down, through schemas requests share", () => {
     expectTypeOf<"a_sizing_added_later">().toExtend<FollowerSettingsAnswer["sizing"]["mode"]>();
-    expectTypeOf<"a_unit_added_later">().toExtend<FollowerSettingsAnswer["max_price_distance"]["unit"]>();
+    expectTypeOf<"a_unit_added_later">().toExtend<NonNullable<FollowerSettingsAnswer["max_price_distance"]>["unit"]>();
+    expectTypeOf<"a_unit_added_later">().toExtend<NonNullable<FollowerSettingsAnswer["sl_buffer"]>["unit"]>();
     expectTypeOf<"an_event_added_later">().toExtend<Webhook["events"][number]>();
     expectTypeOf<"a_status_added_later">().toExtend<CopierFollower["engine_status"]>();
     expectTypeOf<null>().toExtend<CopierFollower["engine_status"]>();
@@ -75,6 +76,8 @@ describe("copier and webhook enums", () => {
     expectTypeOf<"multiplier">().toExtend<NonNullable<FollowerSettingsBody["sizing"]>["mode"]>();
     expectTypeOf<"multiplyer">().not.toExtend<NonNullable<FollowerSettingsBody["sizing"]>["mode"]>();
     expectTypeOf<"multiplyer">().not.toExtend<NonNullable<NonNullable<ChangeFollower["settings"]>["sizing"]>["mode"]>();
+    expectTypeOf<"pip">().not.toExtend<NonNullable<FollowerSettingsBody["max_price_distance"]>["unit"]>();
+    expectTypeOf<"pip">().not.toExtend<NonNullable<FollowerSettingsBody["sl_buffer"]>["unit"]>();
     expectTypeOf<"deal.created">().toExtend<NewWebhook["events"][number]>();
     expectTypeOf<"deal.creatd">().not.toExtend<NewWebhook["events"][number]>();
     expectTypeOf<"stale_prize">().not.toExtend<CopyTracesQuery["code"]>();
@@ -87,6 +90,29 @@ describe("copier and webhook enums", () => {
     expectTypeOf<3>().toExtend<WebhookDelivery["max_attempts"]>();
     expectTypeOf<3>().toExtend<WebhookDeliveryDetail["max_attempts"]>();
     expectTypeOf<"8">().not.toExtend<WebhookDelivery["max_attempts"]>();
+  });
+});
+
+describe("copier follower settings", () => {
+  test("an answer always has copy_sl and copy_tp, and null for a price guard or stop loss buffer that is off", () => {
+    expectTypeOf<FollowerSettingsAnswer["copy_sl"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<FollowerSettingsAnswer["copy_tp"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<null>().toExtend<FollowerSettingsAnswer["max_price_distance"]>();
+    expectTypeOf<null>().toExtend<FollowerSettingsAnswer["sl_buffer"]>();
+    expectTypeOf<undefined>().not.toExtend<FollowerSettingsAnswer["max_price_distance"]>();
+    expectTypeOf<undefined>().not.toExtend<FollowerSettingsAnswer["sl_buffer"]>();
+  });
+
+  test("a body may leave each out, turns the guard or buffer off with null, and refuses null for copy_sl and copy_tp", () => {
+    expectTypeOf<FollowerSettingsBody["copy_sl"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<FollowerSettingsBody["copy_tp"]>().toEqualTypeOf<boolean | undefined>();
+    const change = (body: ChangeFollower) => body;
+    change({
+      settings: { copy_sl: false, copy_tp: true, max_price_distance: null, sl_buffer: { unit: "pips", value: 2 } },
+    });
+    change({ settings: { sl_buffer: null } });
+    // @ts-expect-error: copy_sl refuses null.
+    change({ settings: { copy_sl: null } });
   });
 });
 
