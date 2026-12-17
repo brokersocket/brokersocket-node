@@ -29,9 +29,9 @@ export type Verdict =
     }
   | { kind: "stop"; error: BrokersocketError; maybeSent: boolean };
 
-/** Nominal waits before each retry: 0.5 s doubling, capped at 8 s. */
-export function backoffMs(retry: number, random: number): number {
-  const nominal = Math.min(500 * 2 ** (retry - 1), 8000);
+/** Nominal waits before each retry: 0.5 s doubling, capped at 8 s (or `capMs`). */
+export function backoffMs(retry: number, random: number, capMs = 8000): number {
+  const nominal = Math.min(500 * 2 ** (retry - 1), capMs);
   return nominal * (0.5 + random * 0.5);
 }
 

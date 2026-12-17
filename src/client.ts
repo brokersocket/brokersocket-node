@@ -4,6 +4,7 @@ import { backoffMs, type CallKind, interpret } from "./core.js";
 import { APIError, APITimeoutError, BrokersocketError, OutcomeUnknown } from "./errors.js";
 import { OPERATIONS, type OperationId } from "./generated/tables.js";
 import { SYMBOL_READ_CODES } from "./policy.js";
+import { PriceStream, type PriceStreamOptions, type StreamContext, type WebSocketFactory } from "./prices.js";
 import { isFinal, isOutstanding, type TradeRequest } from "./trade-request.js";
 import type {
   AccountView,
@@ -62,6 +63,11 @@ export interface ClientOptions {
    * with markNotSent.
    */
   fetch?: FetchLike;
+  /**
+   * Opens a price stream's WebSocket, sending the headers it is given. Defaults to the runtime's own
+   * WebSocket (Node 22 and later). It must not follow redirects.
+   */
+  webSocket?: WebSocketFactory;
   /** Defaults to the real clock. */
   clock?: Clock;
   /** A random number from 0 (included) to 1 (excluded), for the jitter between retries. */
@@ -192,6 +198,7 @@ export class Brokersocket {
   // Private fields stay out of console.log and util.inspect, so the key is never printed.
   readonly #apiKey: string;
   readonly #transport: { fetch: FetchLike; runtimeFetch: boolean };
+  readonly #webSocket: WebSocketFactory | undefined;
   readonly #clock: Clock;
   readonly #random: () => number;
   readonly #userAgent: string;
@@ -221,6 +228,7 @@ export class Brokersocket {
       fetch: options.fetch ?? ((input, init) => globalThis.fetch(input, init)),
       runtimeFetch: options.fetch === undefined,
     };
+    this.#webSocket = options.webSocket;
     this.#clock = options.clock ?? realClock;
     this.#random = options.random ?? Math.random;
     this.#userAgent = `brokersocket-node/${VERSION} ${runtimeName()}`;
@@ -240,6 +248,15 @@ export class Brokersocket {
       send: (spec, options) => this.#send({ ...spec, path: prefix + spec.path }, options),
       clock: this.#clock,
       timeoutMs: this.timeoutMs,
+      stream: {
+        url: `${this.baseUrl}${prefix}/prices/stream`,
+        headers: { Authorization: `Bearer ${this.#apiKey}`, "User-Agent": this.#userAgent },
+        transport: this.#transport,
+        webSocket: this.#webSocket,
+        clock: this.#clock,
+        random: this.#random,
+        timeoutMs: this.timeoutMs,
+      },
     });
   }
 
@@ -382,6 +399,8 @@ interface AccountContext {
   send: Send;
   clock: Clock;
   timeoutMs: number;
+  /** For the account's price streams. */
+  stream: StreamContext;
 }
 
 /** The calls for one account. Get one with `Brokersocket.account(id)`. */
@@ -636,6 +655,17 @@ export class Account {
         { call: "read", method: "GET", path: `${symbolPath(name)}/bars${barsQuery(query)}` },
         options,
       ) as Promise<BarView[]>,
+  };
+
+  readonly prices = {
+    /**
+     * Opens a live price stream for `symbols` (none to start with, by default): a WebSocket that
+     * pushes the account's prices as the broker sends them. Iterate it with `for await`. It
+     * reconnects on its own after a drop, asking for the same symbols, and ends on a refusal that
+     * won't mend (a revoked key, a removed account). Server side only: the key goes in a header.
+     */
+    stream: (symbols: readonly string[] = [], options: PriceStreamOptions = {}): PriceStream =>
+      new PriceStream(this.#context.stream, symbols, options),
   };
 
   readonly killSwitch = {

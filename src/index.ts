@@ -38,6 +38,18 @@ export {
 } from "./errors.js";
 export { ERROR_STATUS, type ErrorCode, RETCODE_NAMES, type RequestState } from "./generated/tables.js";
 export {
+  type ConnectedEvent,
+  type ErrorEvent,
+  type PriceEvent,
+  PriceStream,
+  type PriceStreamOptions,
+  type StatusEvent,
+  type SubscribedEvent,
+  type TickEvent,
+  type WebSocketFactory,
+  type WebSocketLike,
+} from "./prices.js";
+export {
   isAccepted,
   isFinal,
   isOutstanding,
