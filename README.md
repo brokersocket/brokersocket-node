@@ -16,8 +16,9 @@ Brokersocket runs each MT5 or MT4 terminal, or cTrader connection, for you and g
 | Runs on   | Windows only (its wheels on PyPI are all `win_amd64`, version 5.0.6231, checked 8 Dec 2026) | Linux, macOS, Windows, any server runtime                            |
 | Needs     | An MT5 terminal running on the same machine                                                 | A Brokersocket account; the terminal or cTrader connection is hosted |
 
-- One install, no runtime dependencies (it uses the built-in `fetch`).
+- One install, no runtime dependencies (it uses the built-in `fetch` and `WebSocket`).
 - Every call in the API document: 21 account calls, 20 Trade copier calls and 13 webhook calls.
+- Live prices over a WebSocket that reconnects on its own and keeps the symbols you asked for.
 - Typed answers, generated from the API's own OpenAPI document.
 - Retries that are safe: the client knows which answers are worth another try, and never repeats a change to a copier or a webhook.
 
@@ -376,8 +377,54 @@ The client retries what is worth retrying, twice by default, and starts no new a
 | `retryDeadlineMs` | `60000`                              | No new attempt starts this long after the first                                                                                                                                                        |
 | `baseUrl`         | `https://api.brokersocket.com`       | For a mock server in your own tests                                                                                                                                                                    |
 | `fetch`           | the runtime's `fetch`                | A custom one must make one attempt per call and follow no redirects. Its failures count as possibly sent unless it marks them with `markNotSent(error)`                                                |
+| `webSocket`       | the runtime's `WebSocket`            | Opens a price stream's WebSocket: `(url, init) => new WebSocket(url, init)` with the `ws` package. It must send `init.headers` and follow no redirects                                                 |
 
 Cancel a call with an `AbortSignal`: the call throws the signal's reason as it is, and sends nothing more. A trade that was already written may still execute, so for a call you may cancel, make and save the key first, as above.
+
+## Price streaming
+
+`acct.prices.stream(symbols)` opens a WebSocket that pushes the account's prices as the broker sends them, so you don't have to poll `symbols.tick`. It works on MT5, MT4 and cTrader accounts and on the sandbox, watches up to 50 symbols, and only reads: trade with the calls above. Iterate it with `for await`:
+
+```ts
+import { Brokersocket } from "brokersocket";
+
+const acct = new Brokersocket().account("acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f");
+const stream = acct.prices.stream(["EURUSD", "XAUUSD"]);
+
+let ticks = 0;
+for await (const event of stream) {
+  switch (event.type) {
+    case "connected":
+      // First on every connection, a reconnect's too. A change lasts across reconnects.
+      console.log("watching", event.subscribed, "pending", event.pending, "unknown", event.unknown);
+      if (!stream.symbols.includes("GBPUSD")) stream.subscribe(["GBPUSD"]);
+      break;
+    case "subscribed":
+      console.log("watching", event.symbols, "pending", event.pending, "unknown", event.unknown);
+      break;
+    case "tick":
+      console.log(event.symbol, event.bid, event.ask, event.time_msc);
+      ticks += 1;
+      if (ticks === 1000) stream.close(); // ends the loop
+      break;
+    case "status":
+      console.log(event.connected ? "broker connected" : `broker away: ${event.reason}`);
+      break;
+    case "error":
+      console.log("change refused:", event.code, event.message);
+      break;
+  }
+}
+```
+
+- **Events.** `PriceEvent` is the union of five, told apart by `type`, with the API's field names. `connected` comes first on every connection: `subscribed` are watched, `pending` wait for the broker (a `subscribed` event follows), and `unknown` are names the broker doesn't have. `tick` has the tick call's fields, at most one every 50 ms for each symbol (the latest price wins). `subscribed` is the whole set after a change. `status` is the account's connection to the broker: ticks stop while it is away. `error` is a change the server refused (`code` `invalid_message`, `too_many_symbols` or `rate_limited`): nothing changed, and the stream stays open.
+- **Changes.** `subscribe(symbols)`, `unsubscribe(symbols)` and `set(symbols)` change what it watches, and `set([])` watches nothing with the stream still open. They return at once; the server answers with a `subscribed` or `error` event, and takes one change a second, in bursts of up to 4. A name is 1 to 64 bytes, with no commas, control characters or spaces at either end, and a stream watches at most 50: a change that breaks either throws `InvalidRequest`, with nothing sent. `stream.symbols` is the set the stream asks for.
+- **Reconnects.** When the stream drops (a release, a network fault, the account's host restarting), it reconnects on its own: at once when the account moved host (close `4010`), otherwise after 0.5 s doubling to 30 s, with jitter, starting over once a connection stays up 30 seconds. Each reconnect asks for the symbols as you last set them, a change the server refused included: `unsubscribe` or `set` drops it. With `{ reconnect: false }` the first such failure ends the stream with its error instead.
+- **Ends.** The loop throws on a refusal that won't mend: `AuthenticationError` when the key is missing, wrong or revoked (401, or close `4001`), `NotFound` when the account isn't there or was removed (404, or close `4004`), `InvalidRequest` for a 400 (such as `too_many_symbols`, the account's symbols used up by its other streams) or close `1009` (a message over 8 KiB), `RateLimited` for a 429, `rate_limited` or `too_many_streams` (with `retryAfter`), and another `APIError` for any other 4xx. The refusal's class follows its status whatever its `code` or body, which the error keeps. After a close, `status` is the close code (`4001`, `4004` or `1009`), as in the Python SDK. A close `1000` from the server ends the loop without an error. `close()` or breaking out of the loop closes the stream, and aborting `{ signal }` closes it and throws the signal's reason.
+- **Read events as fast as they come.** They wait in memory until you read them.
+- **From your server only.** The key goes in the `Authorization` header of the request that opens the stream, which a browser can't set, and never in the URL. The client uses the runtime's own WebSocket (Node 22 and later, Bun). For another runtime, or the `ws` package, pass `webSocket: (url, init) => new WebSocket(url, init)` on the client or the stream: it must send `init.headers` and follow no redirects.
+
+When the stream is refused before it opens, the runtime's WebSocket doesn't say why, so the client asks the same URL with a plain request (one more request against your rate). That answers a bad key, a missing account and a rate limit as they are. A refusal after those checks (the account's symbols used up by its other streams, too many streams open, the account's host unavailable or stopped) answers only `426` to a plain request: the client keeps trying with the waits above, and ends with an `APIError` (status 426) after 10 such refusals in a row, about one to two minutes. A `webSocket` of your own can give its `error` event the refusal's `status`, and optionally `body` (its text) and `headers` (a `Headers`): the client then reads those, with no extra request. Or it can make the event, or the event's `error`, an `APIError` of its own: the stream ends with that error as it is (or retries it, from 500 up), with no extra request. See [Price streaming](https://docs.brokersocket.com/price-streaming) for the protocol and its limits.
 
 ## Trade copier
 
@@ -428,13 +475,13 @@ for (const webhook of webhooks) {
 
 ## Runtimes
 
-| Runtime            | REST          |
-| ------------------ | ------------- |
-| Node 22 and later  | yes           |
-| Bun                | yes           |
-| Deno 2.5 and later | yes           |
-| Cloudflare Workers | yes           |
-| Browsers           | no, by design |
+| Runtime            | REST          | Price stream                          |
+| ------------------ | ------------- | ------------------------------------- |
+| Node 22 and later  | yes           | yes                                   |
+| Bun                | yes           | yes                                   |
+| Deno 2.5 and later | yes           | with a `webSocket` that sends headers |
+| Cloudflare Workers | yes           | with a `webSocket` that sends headers |
+| Browsers           | no, by design | no, by design                         |
 
 The client refuses to start in a browser: the API doesn't answer browsers' cross-origin requests, and an API key in a web page would leak. Call the API from your server.
 
