@@ -404,7 +404,7 @@ export interface paths {
         put?: never;
         /**
          * Engage the kill switch
-         * @description Blocks new exposure first (new orders and changes to pending orders are refused with 423 until it is lifted; the block survives restarts), then deletes every pending order and closes every position, each as one request sent once. On MT5 each close takes its symbol's filling mode as a single close without `type_filling` does, but is never held back for it: when the symbol's details can't be read or allow no mode, it goes with `return`. It first waits up to 6 seconds for trades still being sent. Engaging it again retries whatever is left. While it is engaged, a position opened or added to on the account by any means, by hand in the broker's own app included, is closed by another sweep. Closing, close by, cancelling and setting stops still work while it is engaged.
+         * @description Blocks new exposure first (new orders and changes to pending orders are refused with 423 until it is lifted; the block survives restarts), then deletes every pending order and closes every position, each as one request sent once. On MT5 each close takes its symbol's filling mode as a single close without `type_filling` does, but is never held back for it: when the symbol's details can't be read or allow no mode, it goes with `return`. It first waits up to 6 seconds for trades still being sent. Engaging it again retries whatever is left. While it is engaged, a position opened or added to on the account by any means, by hand in the broker's own app included, is closed by another sweep. Closing, close by, cancelling and setting stops still work while it is engaged. On an account with Hosted EAs, the EAs are stopped before anything is engaged. When they can't be stopped, it answers 503 `hosted_ea_not_stopped` and the switch is not engaged, so nothing is blocked or closed.
          */
         post: operations["engage_kill_switch"];
         /**
@@ -1454,8 +1454,9 @@ export interface components {
             message: string;
         };
         /**
-         * @description Engaging the kill switch answered 503: either a refusal before the engine, or the switch engaged
-         *     while the terminal did not answer.
+         * @description Engaging the kill switch answered 503: either a refusal that engaged nothing (the gateway's, or
+         *     `hosted_ea_not_stopped` when the account's hosted EAs could not be stopped first), or the switch
+         *     engaged while the terminal did not answer.
          */
         KillSwitchUnavailable: components["schemas"]["ErrorBody"] | components["schemas"]["KillSwitchNotConnected"];
         /** @description Whether the account's kill switch is engaged. */
@@ -5676,6 +5677,7 @@ export interface operations {
             };
             /**
              * @description - `account_not_connected`, with `kill_switch`: the switch is engaged (and stays engaged), but the terminal stopped answering: no position was closed, though pending orders may already have been deleted. Engage it again once the terminal is connected; a sweep also runs when it reconnects.
+             *     - `hosted_ea_not_stopped`: The account runs Hosted EAs, which stop before its kill switch engages, and they could not be stopped. Unlike `account_not_connected`, the switch is not engaged: nothing was blocked, deleted or closed, and the EAs may still be trading. Engage it again shortly.
              *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
