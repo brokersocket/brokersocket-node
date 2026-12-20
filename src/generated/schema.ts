@@ -404,7 +404,7 @@ export interface paths {
         put?: never;
         /**
          * Engage the kill switch
-         * @description Blocks new exposure first (new orders and changes to pending orders are refused with 423 until it is lifted; the block survives restarts), then deletes every pending order and closes every position, each as one request sent once. On MT5 each close takes its symbol's filling mode as a single close without `type_filling` does, but is never held back for it: when the symbol's details can't be read or allow no mode, it goes with `return`. It first waits up to 6 seconds for trades still being sent. Engaging it again retries whatever is left. While it is engaged, a position opened or added to on the account by any means, by hand in the broker's own app included, is closed by another sweep. Closing, close by, cancelling and setting stops still work while it is engaged.
+         * @description Blocks new exposure first (new orders and changes to pending orders are refused with 423 until it is lifted; the block survives restarts), then deletes every pending order and closes every position, each as one request sent once. On MT5 each close takes its symbol's filling mode as a single close without `type_filling` does, but is never held back for it: when the symbol's details can't be read or allow no mode, it goes with `return`. It first waits up to 6 seconds for trades still being sent. Engaging it again retries whatever is left. While it is engaged, a position opened or added to on the account by any means, by hand in the broker's own app included, is closed by another sweep. Closing, close by, cancelling and setting stops still work while it is engaged. On an account with Hosted EAs, the EAs are stopped before anything is engaged. When they can't be stopped, it answers 503 `hosted_ea_not_stopped` and the switch is not engaged, so nothing is blocked or closed.
          */
         post: operations["engage_kill_switch"];
         /**
@@ -426,13 +426,13 @@ export interface paths {
         };
         /**
          * List copiers
-         * @description Every copier of the key's workspace, briefly: each Follower as its `id`, `account` and `enabled`, and no `pending_hosts`, `created_by` or `updated_at`. The sandbox copier comes last.
+         * @description Every copier of the key's workspace, briefly: each Follower as its `id`, `account` and `enabled`, and no `pending_hosts`, `created_by` or `updated_at`.
          */
         get: operations["list_copiers"];
         put?: never;
         /**
          * Create a copier
-         * @description Makes a copier from a Master account to 1 to 20 Followers, all accounts of the key's workspace, and it starts at once. An account is the Master of at most one copier and a Follower in at most one, never both; a TradingView hook target can't be a Follower. Each Follower's symbols are scanned as it is made: exact matches are confirmed, and the rest wait for you to confirm them with `PUT .../symbols`. Nothing copies on a symbol until its mapping is confirmed. The copier records the workspace's owner as its maker.
+         * @description Makes a copier from a Master account to 1 to 20 Followers, all accounts of the key's workspace, and it starts at once. An account is the Master of at most one copier and a Follower in at most one, never both; a TradingView hook target can't be a Follower. The workspace's sandbox account can't be part of a copier, as Master or Follower: its prices are simulated. Broker demo accounts can be either. Each Follower's symbols are scanned as it is made: exact matches are confirmed, and the rest wait for you to confirm them with `PUT .../symbols`. Nothing copies on a symbol until its mapping is confirmed. The copier records the workspace's owner as its maker.
          */
         post: operations["create_copier"];
         delete?: never;
@@ -450,31 +450,11 @@ export interface paths {
         };
         /**
          * Preview a Follower's lots
-         * @description What a 1.00 lot Master trade would be on a Follower with a sizing, before you add it or change its settings. It lists the Master symbols worth mapping (those traded in the last 90 days, and the FX majors) that have a match on the Follower, reading both accounts' symbols and balances from their hosts. It stores nothing.
+         * @description What a 1.00 lot Master trade would be on a Follower with a sizing, before you add it or change its settings. It lists the Master symbols worth mapping (those traded in the last 90 days, and the FX majors) that have a match on the Follower, reading both accounts' symbols and balances from their hosts. It stores nothing. The sandbox account can't be the Master or the Follower: its prices are simulated.
          */
         get: operations["preview_copier"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/copiers/sandbox": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Launch the sandbox copier
-         * @description Makes the workspace's free sandbox copier, with its sandbox Master and sandbox Follower (a second sandbox account at twice the Master's balance) when they don't exist yet, and answers it with `created: true`. The sandbox Follower starts with a 5 pip price guard (`max_price_distance`), so the `stale_price` test has one to skip on. A workspace that has one gets it back with `created: false`, so it is safe to call again. It takes no body.
-         */
-        post: operations["launch_sandbox_copier"];
         delete?: never;
         options?: never;
         head?: never;
@@ -544,7 +524,7 @@ export interface paths {
         put?: never;
         /**
          * Add a Follower
-         * @description Adds a Follower to a copier, with optional settings (any left out get the default), by the same rules as making a copier. Its symbols are scanned as it joins: read them and confirm the matches that wait. A copier has at most 20 Followers, and the sandbox copier keeps its one sandbox Follower.
+         * @description Adds a Follower to a copier, with optional settings (any left out get the default), by the same rules as making a copier, so not the sandbox account. Its symbols are scanned as it joins: read them and confirm the matches that wait. A copier has at most 20 Followers.
          */
         post: operations["add_follower"];
         delete?: never;
@@ -565,7 +545,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a Follower
-         * @description Removes a Follower. Nothing copies to it any more, closes included, so its copied positions stay open for you to manage: to keep closes flowing, turn its copying off instead. Removing the last one leaves the copier with no Followers until you add one. The sandbox copier keeps its sandbox Follower.
+         * @description Removes a Follower. Nothing copies to it any more, closes included, so its copied positions stay open for you to manage: to keep closes flowing, turn its copying off instead. Removing the last one leaves the copier with no Followers until you add one.
          */
         delete: operations["remove_follower"];
         options?: never;
@@ -635,26 +615,6 @@ export interface paths {
         get: operations["copier_status"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/copiers/{copier}/sandbox-tests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Run a sandbox test
-         * @description Runs one quick test on the sandbox copier: a trade on the sandbox Master for the copy to follow, or the copier's kill switch. `buy` buys 1.00 EURUSD with a 20 pip stop loss and a 40 pip take profit; `partial_close` closes half the newest open position; `move_sl_breakeven` moves its stop loss to the entry price; `stale_price` buys 15 pips better than the market, so a Follower with a price guard closer than that (the sandbox Follower starts with 5 pips) skips it `stale_price`, and one with the guard off copies it; `kill_switch` engages the sandbox copier's kill switch.
-         */
-        post: operations["sandbox_test"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1454,8 +1414,9 @@ export interface components {
             message: string;
         };
         /**
-         * @description Engaging the kill switch answered 503: either a refusal before the engine, or the switch engaged
-         *     while the terminal did not answer.
+         * @description Engaging the kill switch answered 503: either a refusal that engaged nothing (the gateway's, or
+         *     `hosted_ea_not_stopped` when the account's hosted EAs could not be stopped first), or the switch
+         *     engaged while the terminal did not answer.
          */
         KillSwitchUnavailable: components["schemas"]["ErrorBody"] | components["schemas"]["KillSwitchNotConnected"];
         /** @description Whether the account's kill switch is engaged. */
@@ -2217,13 +2178,8 @@ export interface components {
              * @enum {string}
              */
             host_kind: "shared" | "dedicated" | "internal" | "sandbox" | (string & {});
-            /** @description Whether it is a sandbox account. */
+            /** @description Always `false`: the sandbox account can't be part of a copier. */
             sandbox: boolean;
-            /**
-             * @description `copy_follower` for the sandbox copier's Follower, otherwise `null`.
-             * @enum {string|null}
-             */
-            sandbox_role: "copy_follower" | null | (string & {});
         };
         /** @description How many symbol mappings wait for a confirmation (`to_check`), have no match (`unmapped`), or are confirmed and in use (`confirmed`). */
         CopierSymbolCounts: {
@@ -2377,8 +2333,6 @@ export interface components {
             kill_switch: boolean;
             /** @description When the kill switch was engaged, in Unix milliseconds, or `null` while it is not. */
             kill_switch_at: number | null;
-            /** @description Whether it is the workspace's sandbox copier. */
-            is_sandbox: boolean;
             /** @description The version of the copier's setup its hosts run, which `applied` compares against. It goes up when the copier is paused or resumed, its kill switch is engaged or lifted, a Follower is added, changed or removed, symbol mappings change, or one of its accounts gets new broker details. A rename alone doesn't raise it. */
             revision: number;
             /** @description `true` once every host the copier involves has taken the current revision. */
@@ -2407,8 +2361,6 @@ export interface components {
             kill_switch: boolean;
             /** @description When the kill switch was engaged, in Unix milliseconds, or `null` while it is not. */
             kill_switch_at: number | null;
-            /** @description Whether it is the workspace's sandbox copier. */
-            is_sandbox: boolean;
             /** @description The version of the copier's setup its hosts run, which `applied` compares against. It goes up when the copier is paused or resumed, its kill switch is engaged or lifted, a Follower is added, changed or removed, symbol mappings change, or one of its accounts gets new broker details. A rename alone doesn't raise it. */
             revision: number;
             /** @description `true` once every host the copier involves has taken the current revision. */
@@ -2428,7 +2380,7 @@ export interface components {
             /** @description When it last changed, in Unix milliseconds. */
             updated_at: number;
         };
-        /** @description The workspace's copiers, the sandbox copier last. */
+        /** @description The workspace's copiers. */
         CopierList: {
             /** @description Every copier. */
             copiers: components["schemas"]["CopierSummary"][];
@@ -2449,32 +2401,6 @@ export interface components {
         CopierFollowerRemoved: {
             copier: components["schemas"]["Copier"];
             /** @description A reminder that the Follower's copied positions stay open and nothing manages them any more. */
-            message: string;
-        };
-        /** @description The workspace's sandbox copier. */
-        SandboxCopierLaunch: {
-            copier: components["schemas"]["Copier"];
-            /** @description `true` when this call made it, `false` when the workspace had it already. */
-            created: boolean;
-        };
-        /** @description One quick test on the sandbox copier. */
-        CopierSandboxTest: {
-            /**
-             * @description The test to run.
-             * @enum {string}
-             */
-            action: "buy" | "partial_close" | "move_sl_breakeven" | "stale_price" | "kill_switch";
-        };
-        /** @description What a quick test did. */
-        CopierSandboxTestResult: {
-            /**
-             * @description The test that ran.
-             * @enum {string}
-             */
-            action: "buy" | "partial_close" | "move_sl_breakeven" | "stale_price" | "kill_switch" | (string & {});
-            /** @description The sandbox Master's position the test traded, or `null` (the kill switch). */
-            ticket: number | null;
-            /** @description What happened, in a sentence. */
             message: string;
         };
         /** @description What a 1.00 lot Master trade on one symbol becomes on the Follower. */
@@ -2565,10 +2491,10 @@ export interface components {
             /** @description Whether copies use it. Nothing copies on a symbol until its mapping is confirmed. */
             confirmed: boolean;
             /**
-             * @description Why the Master symbol is listed: `traded` in the last 90 days, `fx_major`, `listed` (the sandbox, where every symbol is), or `stored`.
+             * @description Why the Master symbol is listed: `traded` in the last 90 days, `fx_major`, or `stored`.
              * @enum {string}
              */
-            source: "traded" | "fx_major" | "listed" | "stored" | (string & {});
+            source: "traded" | "fx_major" | "stored" | (string & {});
             /** @description The Master symbol's specification now, or `null` when its host didn't answer. */
             master_spec: components["schemas"]["CopierSymbolSpec"] | null;
             /** @description The Follower symbol's specification now, or `null` (unmapped, or its host didn't answer). */
@@ -2927,7 +2853,7 @@ export interface components {
         };
         /** @description A Follower to add. */
         CreateCopierFollower: {
-            /** @description The Follower's account id (`acc_...`). */
+            /** @description The Follower's account id (`acc_...`). Not the sandbox account. */
             account: string;
             /** @description Settings; any left out get the default. */
             settings?: components["schemas"]["FollowerSettingsInput"] | null;
@@ -2936,7 +2862,7 @@ export interface components {
         CreateCopier: {
             /** @description 1 to 64 characters. */
             name: string;
-            /** @description The Master's account id (`acc_...`). */
+            /** @description The Master's account id (`acc_...`). Not the sandbox account. */
             master_account: string;
             /** @description At least one Follower and at most 20, each a different account. */
             followers: components["schemas"]["CreateCopierFollower"][];
@@ -5676,6 +5602,7 @@ export interface operations {
             };
             /**
              * @description - `account_not_connected`, with `kill_switch`: the switch is engaged (and stays engaged), but the terminal stopped answering: no position was closed, though pending orders may already have been deleted. Engage it again once the terminal is connected; a sweep also runs when it reconnects.
+             *     - `hosted_ea_not_stopped`: The account runs Hosted EAs, which stop before its kill switch engages, and they could not be stopped. Unlike `account_not_connected`, the switch is not engaged: nothing was blocked, deleted or closed, and the EAs may still be trading. Engage it again shortly.
              *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
              */
@@ -5970,12 +5897,12 @@ export interface operations {
         parameters: {
             query: {
                 /**
-                 * @description The Master's account id.
+                 * @description The Master's account id: not the sandbox account.
                  * @example acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f
                  */
                 master: string;
                 /**
-                 * @description The Follower's account id.
+                 * @description The Follower's account id: not the sandbox account.
                  * @example acc_0195f1e2a3b47c8d9e0f1a2b3c4d7a10
                  */
                 follower: string;
@@ -6031,7 +5958,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierRefusal"];
                 };
             };
-            /** @description - `invalid`: A parameter is missing or wrong (a missing `follower`, an unknown `mode`, a `value` or `max_lots` that isn't a number above 0): `message` names it. */
+            /** @description - `invalid`: A parameter is missing or wrong (a missing `follower`, an unknown `mode`, a `value` or `max_lots` that isn't a number above 0, or the sandbox account as `master` or `follower`): `message` names it. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6061,101 +5988,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-        };
-    };
-    launch_sandbox_copier: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The sandbox copier. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SandboxCopierLaunch"];
-                };
-            };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /**
-             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
-             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
-             */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /** @description - `conflict`: The sandbox isn't available right now, or its accounts changed meanwhile. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CopierRefusal"];
-                };
-            };
-            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /**
-             * @description - `invalid`: The workspace's sandbox account can't be the sandbox copier's Master: it is already the Master or a Follower of another copier (`errors.master_account`; also when the sandbox copier was just deleted and a host hasn't dropped it yet), or it was reset to EUR or GBP while the Sandbox Follower is in USD, so the default balance ratio can't size copies (`followers.0.settings.sizing.mode`). Take it out of the other copier or reset it to USD, then launch again.
-             *     - `invalid_request`: The body is not valid JSON.
-             */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
-                };
-            };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
-            429: {
-                headers: {
-                    /** @description Seconds to wait before the next call. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /**
-             * @description - `host_unavailable`: The sandbox accounts are still being set up. Try again in a moment.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
-             */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
         };
@@ -6700,7 +6532,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierRefusal"];
                 };
             };
-            /** @description - `conflict`: The copier is the sandbox copier, which has its one sandbox Follower; or another call gave the account a copier role meanwhile. */
+            /** @description - `conflict`: Another call gave the account a copier role meanwhile. Read the copier, then try again. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6807,15 +6639,6 @@ export interface operations {
             };
             /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CopierRefusal"];
-                };
-            };
-            /** @description - `conflict`: The copier is the sandbox copier: delete the copier instead. */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7361,125 +7184,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-        };
-    };
-    sandbox_test: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description The copier's id (`cp_...`).
-                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
-                 */
-                copier: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "action": "buy"
-                 *     }
-                 */
-                "application/json": components["schemas"]["CopierSandboxTest"];
-            };
-        };
-        responses: {
-            /** @description What the test did. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CopierSandboxTestResult"];
-                };
-            };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /**
-             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
-             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
-             */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /** @description - `not_found`: In this workspace, no such copier, no such account: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CopierRefusal"];
-                };
-            };
-            /** @description - `conflict`: The copier isn't the sandbox copier, or the sandbox can't run the test now (no open position to close, the Master's own kill switch engaged): `message` says why. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CopierRefusal"];
-                };
-            };
-            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /**
-             * @description - `invalid`: `action` is missing or not one of the tests. Or the body isn't the call's shape (no body, not JSON for its content type, a missing field, a field the call doesn't take, a wrong type): `errors` is then empty and `message` says what's wrong.
-             *     - `invalid_request`: The body is not valid JSON.
-             */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
-                };
-            };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
-            429: {
-                headers: {
-                    /** @description Seconds to wait before the next call. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /**
-             * @description - `host_unavailable`: The sandbox didn't answer: read the copier's status before you try again.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
-             */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
         };
