@@ -17,7 +17,7 @@ Brokersocket runs each MT5 or MT4 terminal, or cTrader connection, for you and g
 | Needs     | An MT5 terminal running on the same machine                                                 | A Brokersocket account; the terminal or cTrader connection is hosted |
 
 - One install, no runtime dependencies (it uses the built-in `fetch` and `WebSocket`).
-- Every call in the API document: 21 account calls, 20 Trade copier calls and 13 webhook calls.
+- Every call in the API document: 21 account calls, 18 Trade copier calls and 13 webhook calls.
 - Live prices over a WebSocket that reconnects on its own and keeps the symbols you asked for.
 - Typed answers, generated from the API's own OpenAPI document.
 - Retries that are safe: the client knows which answers are worth another try, and never repeats a change to a copier or a webhook.
