@@ -100,7 +100,6 @@ const METHODS: Record<string, Method> = {
     call: (c) => c.copiers.preview(PREVIEW),
     query: `?master=${PREVIEW.master}&follower=${PREVIEW.follower}&mode=balance_ratio&value=1.5&max_lots=6`,
   },
-  launch_sandbox_copier: { call: (c) => c.copiers.launchSandbox() },
   copier: { call: (c) => c.copiers.get(COPIER) },
   update_copier: { call: (c) => c.copiers.update(COPIER, bodyExample("update_copier") as never), sendsBody: true },
   delete_copier: { call: (c) => c.copiers.delete(COPIER) },
@@ -119,7 +118,6 @@ const METHODS: Record<string, Method> = {
   },
   rescan_follower_symbols: { call: (c) => c.copiers.rescanFollowerSymbols(COPIER, FOLLOWER) },
   copier_status: { call: (c) => c.copiers.status(COPIER) },
-  sandbox_test: { call: (c) => c.copiers.sandboxTest(COPIER, bodyExample("sandbox_test") as never), sendsBody: true },
   copy_traces: {
     call: (c) => c.copiers.traces(COPIER, { follower: FOLLOWER, result: "failed", limit: 20 }),
     query: `?follower=${FOLLOWER}&result=failed&limit=20`,
@@ -473,7 +471,7 @@ describe("how long a call may take", () => {
   }
 
   test("a copier call waits up to 95 s by default, as the gateway gives it up to 90 s", async () => {
-    const { error, at } = await timesOutAfter((made) => made.copiers.launchSandbox());
+    const { error, at } = await timesOutAfter((made) => made.copiers.engageKillSwitch(COPIER));
     expect(at).toBe(95_001);
     expect(error.message).toBe("No answer within 95 s");
   });
@@ -489,9 +487,7 @@ describe("how long a call may take", () => {
   });
 
   test("a call's own timeoutMs wins", async () => {
-    const { at } = await timesOutAfter((made) =>
-      made.copiers.sandboxTest(COPIER, { action: "buy" }, { timeoutMs: 40_000 }),
-    );
+    const { at } = await timesOutAfter((made) => made.copiers.engageKillSwitch(COPIER, { timeoutMs: 40_000 }));
     expect(at).toBe(40_001);
   });
 });

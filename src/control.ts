@@ -10,8 +10,6 @@ import type {
   CopierFollowerSymbols,
   CopierList,
   CopierLotPreview,
-  CopierSandboxTest,
-  CopierSandboxTestResult,
   CopierScorecard,
   CopierScorecardQuery,
   CopierStatus,
@@ -23,7 +21,6 @@ import type {
   NewWebhook,
   PreviewCopierQuery,
   PutFollowerSymbols,
-  SandboxCopierLaunch,
   UpdateCopier,
   Webhook,
   WebhookDeleted,
@@ -78,7 +75,7 @@ function queryString(query: object | undefined): string {
  * The workspace's Trade copiers: `client.copiers`.
  *
  * Reads are retried like any other read. Changes (create, update, delete, the kill switch, followers,
- * symbols, the sandbox) are sent once and never retried: when one fails with no answer, or with a 5xx,
+ * symbols) are sent once and never retried: when one fails with no answer, or with a 5xx,
  * it may still have been made, so read the copier back before sending it again.
  */
 export class Copiers {
@@ -105,7 +102,7 @@ export class Copiers {
     return this.#call<T>(spec, options);
   }
 
-  /** Every copier in the workspace, the sandbox copier last. */
+  /** Every copier in the workspace. */
   async list(options?: CallOptions): Promise<CopierList> {
     return this.#read("", options);
   }
@@ -133,11 +130,6 @@ export class Copiers {
   /** The lots a Follower would copy for a sizing, from both accounts' balances. Nothing is stored. */
   async preview(query: PreviewCopierQuery, options?: CallOptions): Promise<CopierLotPreview> {
     return this.#read(`/preview${queryString(query)}`, options);
-  }
-
-  /** Makes the workspace's sandbox copier, or answers the one it has (`created: false`). */
-  async launchSandbox(options?: WriteOptions): Promise<SandboxCopierLaunch> {
-    return this.#write("POST", "/sandbox", undefined, options);
   }
 
   /**
@@ -191,11 +183,6 @@ export class Copiers {
   /** What every host the copier involves holds now: connections, money, positions and copy status. */
   async status(id: string, options?: CallOptions): Promise<CopierStatus> {
     return this.#read(`/${segment("The copier id", id)}/status`, options);
-  }
-
-  /** Runs one test on the sandbox copier: a trade on the sandbox Master, or the kill switch. */
-  async sandboxTest(id: string, body: CopierSandboxTest, options?: WriteOptions): Promise<CopierSandboxTestResult> {
-    return this.#write("POST", `/${segment("The copier id", id)}/sandbox-tests`, body, options);
   }
 
   /** A page of copy traces, newest first. Pass the page's `next` as `cursor` for the one after it. */

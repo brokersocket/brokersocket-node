@@ -117,7 +117,6 @@ export type CopierLotPreview = Schemas["CopierLotPreview"];
 export type CopierLotPreviewRow = Schemas["CopierLotPreviewRow"];
 export type CopierMasterLive = Schemas["CopierMasterLive"];
 export type CopierPosition = Schemas["CopierPosition"];
-export type CopierSandboxTestResult = Schemas["CopierSandboxTestResult"];
 export type CopierScorecard = Schemas["CopierScorecard"];
 export type CopierStatus = Schemas["CopierStatus"];
 export type CopierSummary = Schemas["CopierSummary"];
@@ -132,13 +131,11 @@ export type CopyTracePage = Schemas["CopyTracePage"];
 export type CopyTraceStep = Schemas["CopyTraceStep"];
 /** A Follower's copy settings as a copier answers them, every field set. */
 export type FollowerSettings = Schemas["FollowerSettings"];
-export type SandboxCopierLaunch = Schemas["SandboxCopierLaunch"];
 
 // Trade copier requests: their enums are closed. CopierSizing and CopierPriceDistance are the
 // request shapes; answers carry an open copy of each.
 export type ChangeFollower = Schemas["ChangeFollower"];
 export type CopierPriceDistance = Schemas["CopierPriceDistance"];
-export type CopierSandboxTest = Schemas["CopierSandboxTest"];
 export type CopierSizing = Schemas["CopierSizing"];
 export type CopierSymbolChoice = Schemas["CopierSymbolChoice"];
 export type CreateCopier = Schemas["CreateCopier"];

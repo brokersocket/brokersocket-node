@@ -132,7 +132,7 @@ See [MT4 accounts](https://docs.brokersocket.com/mt4) and [cTrader accounts](htt
 
 ## Every call
 
-The client covers all 54 operations of the [API document](https://docs.brokersocket.com/openapi.json): the account calls on a handle from `client.account(id)`, and the workspace's Trade copier and webhooks on `client.copiers` and `client.webhooks`.
+The client covers all 52 operations of the [API document](https://docs.brokersocket.com/openapi.json): the account calls on a handle from `client.account(id)`, and the workspace's Trade copier and webhooks on `client.copiers` and `client.webhooks`.
 
 ### Accounts
 
@@ -160,7 +160,6 @@ A copier's id is `cp_...`; a Follower's own id is `cf_...`, from the copier's `f
 | [A Follower's symbols](https://docs.brokersocket.com/api/copier-symbols), [preview the lots](https://docs.brokersocket.com/api/copier-symbols#preview_copier) | `client.copiers.followerSymbols(id, follower)`, `client.copiers.putFollowerSymbols(id, follower, { mappings })`, `client.copiers.rescanFollowerSymbols(id, follower)`, `client.copiers.preview({ master, follower, mode, value, max_lots })` |
 | [The copier's kill switch](https://docs.brokersocket.com/api/copier-kill-switch)                                                                              | `client.copiers.engageKillSwitch(id)`, `client.copiers.liftKillSwitch(id)`                                                                                                                                                                   |
 | [Copy trace and scorecard](https://docs.brokersocket.com/api/copy-trace)                                                                                      | `client.copiers.traces(id, { follower, code, result, cursor, limit })`, `client.copiers.trace(id, trace)`, `client.copiers.scorecard(id, { days, follower })`                                                                                |
-| [The sandbox copier](https://docs.brokersocket.com/api/sandbox-copier)                                                                                        | `client.copiers.launchSandbox()`, `client.copiers.sandboxTest(id, { action })`                                                                                                                                                               |
 
 ### Webhooks
 
@@ -336,23 +335,23 @@ A key matches the first request made with it, whatever the body: never build key
 
 When a call can't give you its answer, it throws a `BrokersocketError`. Every `BrokersocketError` a trade call throws carries the `idempotencyKey` it sent. Two things a trade call can throw are not `BrokersocketError`s: a `TypeError` for a bad argument (a malformed key or ticket), raised before anything is sent, which has no key; and your own `AbortSignal`'s reason, passed through as it is, which isn't guaranteed to carry it (a string or a frozen object can't). A cancelled trade may still have been sent, so for a call you may cancel, make the key with `newKey()` and save it first.
 
-| Error                                                       | When                                                                                                                                                                                                     |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OutcomeUnknown`                                            | A trade may have been sent and no recorded request came back: see [retries and idempotency keys](#retries-and-idempotency-keys)                                                                          |
-| `APIConnectionError`, `APITimeoutError`                     | The network failed, or an attempt took longer than `timeoutMs`. If an answer broke off part way, `status` and `raw` keep what arrived                                                                    |
-| `AuthenticationError`                                       | 401: the key is missing, wrong, or was rolled                                                                                                                                                            |
-| `NotFound`                                                  | 404: no such account, order, position, request or symbol, or no such copier, Follower, trace, webhook or delivery in the key's workspace                                                                 |
-| `RateLimited`                                               | 429 `rate_limited`: over the gateway's request rate, or too many reads in progress on one account. Nothing was sent. `retryAfter` is the wait in seconds                                                 |
-| `InvalidRequest`, `RangeTooLarge`                           | 400, 413, 415 or 422: fix the call, such as `not_supported_on_mt4` or `not_supported_on_ctrader` for something that platform can't do, or `filling_unavailable` to name `type_filling`. Nothing was sent |
-| `Conflict`                                                  | 409 from a copier or webhook call: the change doesn't fit what is there now, such as `too_many_webhooks`. Nothing was changed                                                                            |
-| `SymbolBusy`                                                | 409: an earlier request on the symbol has no outcome yet. `blocking` lists them; `retryAfter` is null when one is `unknown`. Nothing was sent                                                            |
-| `KillSwitchEngaged`, `BillingHold`                          | 423: new exposure is refused. Nothing was sent                                                                                                                                                           |
-| `AccountUnavailable`                                        | 503: the account's terminal isn't connected, is restarting, or needs a restart. On engaging the kill switch, `killSwitch` shows it engaged all the same                                                  |
-| `Unavailable`                                               | 503 `engine_unavailable` or 504 `engine_timeout` on a call that is safe to repeat, after the retries; or a copier or webhook call's 503                                                                  |
-| `EngineBusy`, `TerminalTimeout`, `TerminalError`, `NoPrice` | The host or the terminal couldn't answer                                                                                                                                                                 |
-| `HistorySyncing`                                            | 503 `history_syncing`: the terminal is still loading the symbol's history. Ask again after `Retry-After`                                                                                                 |
-| `APIError`                                                  | Any other refusal: `status`, `code`, `body` and `raw` say what came back                                                                                                                                 |
-| `TradeNotAccepted`                                          | Only from `throwForState(request)`, for a request that was rejected, not sent or not executed                                                                                                            |
+| Error                                                       | When                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OutcomeUnknown`                                            | A trade may have been sent and no recorded request came back: see [retries and idempotency keys](#retries-and-idempotency-keys)                                                                                                                                                                          |
+| `APIConnectionError`, `APITimeoutError`                     | The network failed, or an attempt took longer than `timeoutMs`. If an answer broke off part way, `status` and `raw` keep what arrived                                                                                                                                                                    |
+| `AuthenticationError`                                       | 401: the key is missing, wrong, or was rolled                                                                                                                                                                                                                                                            |
+| `NotFound`                                                  | 404: no such account, order, position, request or symbol, or no such copier, Follower, trace, webhook or delivery in the key's workspace                                                                                                                                                                 |
+| `RateLimited`                                               | 429 `rate_limited`: over the gateway's request rate, or too many reads in progress on one account. Nothing was sent. `retryAfter` is the wait in seconds                                                                                                                                                 |
+| `InvalidRequest`, `RangeTooLarge`                           | 400, 413, 415 or 422: fix the call, such as `not_supported_on_mt4` or `not_supported_on_ctrader` for something that platform can't do, or `filling_unavailable` to name `type_filling`. Nothing was sent                                                                                                 |
+| `Conflict`                                                  | 409 from a copier or webhook call: the change doesn't fit what is there now, such as `too_many_webhooks`. Nothing was changed                                                                                                                                                                            |
+| `SymbolBusy`                                                | 409: an earlier request on the symbol has no outcome yet. `blocking` lists them; `retryAfter` is null when one is `unknown`. Nothing was sent                                                                                                                                                            |
+| `KillSwitchEngaged`, `BillingHold`                          | 423: new exposure is refused. Nothing was sent                                                                                                                                                                                                                                                           |
+| `AccountUnavailable`                                        | 503: the account's terminal isn't connected, is restarting, or needs a restart. On engaging the kill switch, `killSwitch` shows it engaged all the same                                                                                                                                                  |
+| `Unavailable`                                               | 503 `engine_unavailable` or 504 `engine_timeout` on a call that is safe to repeat, after the retries; or a copier or webhook call's 503; or, on engaging the kill switch, 503 `hosted_ea_not_stopped`: the account's Hosted EAs couldn't be stopped, so the switch is not engaged and nothing was closed |
+| `EngineBusy`, `TerminalTimeout`, `TerminalError`, `NoPrice` | The host or the terminal couldn't answer                                                                                                                                                                                                                                                                 |
+| `HistorySyncing`                                            | 503 `history_syncing`: the terminal is still loading the symbol's history. Ask again after `Retry-After`                                                                                                                                                                                                 |
+| `APIError`                                                  | Any other refusal: `status`, `code`, `body` and `raw` say what came back                                                                                                                                                                                                                                 |
+| `TradeNotAccepted`                                          | Only from `throwForState(request)`, for a request that was rejected, not sent or not executed                                                                                                                                                                                                            |
 
 ```ts
 import { AccountUnavailable, Brokersocket } from "brokersocket";
@@ -367,7 +366,7 @@ try {
 }
 ```
 
-The client retries what is worth retrying, twice by default, and starts no new attempt 60 seconds after the first: a lost connection, `503 engine_unavailable`, `504 engine_timeout`, `503 engine_busy`, `504 terminal_timeout`, and `409 symbol_busy`, `429 rate_limited` or `503 history_syncing` with a `Retry-After`, waiting 0.5 s and then 1 s (with jitter) between attempts, or what `Retry-After` says. A `429` with a `Retry-After` is retried on every account call (reads, order checks, the kill switch and trade calls) and on the copier and webhook reads; without one it throws `RateLimited` at once. It never retries a refusal that won't change, such as a 401 or a 404, and never retries a recorded request: a `rejected` or `not_sent` one is returned. The copier and webhook reads (their `GET` calls) retry like the account reads; their changes are never retried, whatever `maxRetries` says. See [Errors and retcodes](https://docs.brokersocket.com/errors) for every code.
+The client retries what is worth retrying, twice by default, and starts no new attempt 60 seconds after the first: a lost connection, `503 engine_unavailable`, `504 engine_timeout`, `503 engine_busy`, `503 hosted_ea_not_stopped`, `504 terminal_timeout`, and `409 symbol_busy`, `429 rate_limited` or `503 history_syncing` with a `Retry-After`, waiting 0.5 s and then 1 s (with jitter) between attempts, or what `Retry-After` says. A `429` with a `Retry-After` is retried on every account call (reads, order checks, the kill switch and trade calls) and on the copier and webhook reads; without one it throws `RateLimited` at once. It never retries a refusal that won't change, such as a 401 or a 404, and never retries a recorded request: a `rejected` or `not_sent` one is returned. The copier and webhook reads (their `GET` calls) retry like the account reads; their changes are never retried, whatever `maxRetries` says. See [Errors and retcodes](https://docs.brokersocket.com/errors) for every code.
 
 | Option            | Default                              |                                                                                                                                                                                                        |
 | ----------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -435,22 +434,19 @@ The Trade copier copies one account's trades, the Master's, to up to 20 Follower
 - **The copier's kill switch closes positions.** `engageKillSwitch(id)` closes every copied position on every Follower and skips new copies until `liftKillSwitch(id)`; the Master is not touched, and lifting reopens nothing. An account's own kill switch is `acct.killSwitch`.
 - **A change is never retried.** These calls carry no idempotency key, so a lost answer (a dropped connection, `503 control_unavailable`) may still have made the change, and the client throws (`APIConnectionError` or `Unavailable`) instead of sending it again. Read the copier before you send it again.
 
-Every workspace has a free sandbox copier: a simulated MT5 Master and Follower with live prices and simulated fills, no broker and no slot. `launchSandbox()` makes it, or answers the one the workspace has, so it is safe to call again. This tries it end to end:
+The workspace's sandbox account can't be part of a copier, as Master or Follower: its prices are simulated. To try one, use broker demo accounts, which can be either. This reads what your copiers did last:
 
 ```ts
 import { Brokersocket } from "brokersocket";
 
 const client = new Brokersocket();
 
-const { copier, created } = await client.copiers.launchSandbox();
-console.log(copier.id, created ? "made" : "already there", copier.followers.length, "Follower");
-
-// Buys 1.00 EURUSD on the sandbox Master, for the sandbox Follower to copy.
-const test = await client.copiers.sandboxTest(copier.id, { action: "buy" });
-console.log(test.message);
-
-const { traces } = await client.copiers.traces(copier.id, { limit: 5 });
-for (const trace of traces) console.log(trace.master_symbol, trace.result, trace.code, trace.delay_ms, "ms");
+const { copiers } = await client.copiers.list();
+for (const copier of copiers) {
+  const { traces } = await client.copiers.traces(copier.id, { limit: 5 });
+  console.log(copier.name, copier.status, traces.length, "recent copies");
+  for (const trace of traces) console.log(trace.master_symbol, trace.result, trace.code, trace.delay_ms, "ms");
+}
 ```
 
 `copiers.preview({ master, follower, mode, value })` shows what a 1.00 lot Master trade would be on a Follower before you add it, and stores nothing. `status(id)` asks every host for its positions and each Follower's copy status, and `scorecard(id, { days })` sums up delay, fill rate, slippage and drawdown. A refusal throws `NotFound` (`not_found`), `InvalidRequest` (`invalid`: its `fieldErrors` has each field's messages by the field's path, such as `followers.0.settings.sizing.value`), `Conflict` (`conflict`: the copier doesn't allow it now) or `Unavailable` (`host_unavailable`: a host didn't answer). See the [Trade copier guide](https://docs.brokersocket.com/trade-copier) for sizing, stops, stale guards and the equity protector.

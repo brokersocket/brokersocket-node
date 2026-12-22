@@ -676,8 +676,12 @@ export class Account {
      * Blocks new exposure, then deletes every pending order and closes every position. On MT5 each
      * close takes its symbol's filling mode, or `return` when the symbol can't decide one: it is
      * never held back for it. It takes no key and is safe to repeat: engaging again retries whatever
-     * is left. Each close in `closed`
-     * carries what it realised so far: `toTradeRequest(item.request).realised` types it.
+     * is left. Each close in `closed` carries what it realised so far:
+     * `toTradeRequest(item.request).realised` types it.
+     *
+     * An account's Hosted EAs are stopped first. When they can't be, it throws `Unavailable` with
+     * the code `hosted_ea_not_stopped` after the retries: the switch is not engaged, nothing was
+     * closed, and the EAs may still be trading, so engage it again shortly.
      */
     engage: async (body?: EngageKillSwitchBody, options?: CallOptions): Promise<KillSwitchOutcome> => {
       const spec: CallSpec = { call: "read", method: "POST", path: "/kill-switch" };
