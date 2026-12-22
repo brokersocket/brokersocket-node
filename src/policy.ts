@@ -88,6 +88,9 @@ export const CODE_POLICIES: Record<ErrorCode, CodePolicy> = {
   account_not_connected: { error: AccountUnavailable, trade: "stop", safe: "stop" },
   bridge_outdated: { error: AccountUnavailable, trade: "stop", safe: "stop" },
   account_restarting: { error: AccountUnavailable, trade: "stop", safe: "stop" },
+  // Only from engaging the kill switch: the account's Hosted EAs couldn't be stopped, so the switch is
+  // not engaged and nothing was closed. Not AccountUnavailable, which there means engaged all the same.
+  hosted_ea_not_stopped: { error: Unavailable, trade: "maybe_sent", safe: "retry" },
   // The terminal's refusals, which the document lists for reads and for the symbol read an MT5 order
   // or close without type_filling makes (a trade the terminal refuses comes back as a not_sent
   // request). The trade column applies only to an operation that documents the code: on any other

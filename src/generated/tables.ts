@@ -26,6 +26,7 @@ export const ERROR_STATUS = {
   "billing_hold": 423,
   "rate_limited": 429,
   "account_not_connected": 503,
+  "hosted_ea_not_stopped": 503,
   "bridge_outdated": 503,
   "account_restarting": 503,
   "not_sent": 503,
@@ -1076,6 +1077,7 @@ export const OPERATIONS = [
       "engine_busy",
       "engine_timeout",
       "engine_unavailable",
+      "hosted_ea_not_stopped",
       "invalid_api_key",
       "invalid_request",
       "missing_api_key",
@@ -1099,7 +1101,8 @@ export const OPERATIONS = [
       "503": [
         "account_not_connected",
         "engine_busy",
-        "engine_unavailable"
+        "engine_unavailable",
+        "hosted_ea_not_stopped"
       ],
       "504": [
         "engine_timeout"
@@ -1235,45 +1238,6 @@ export const OPERATIONS = [
       ],
       "503": [
         "control_unavailable",
-        "not_ready"
-      ]
-    }
-  },
-  {
-    "operationId": "launch_sandbox_copier",
-    "method": "POST",
-    "path": "/v1/copiers/sandbox",
-    "keyed": false,
-    "codes": [
-      "invalid_api_key",
-      "invalid_request",
-      "missing_api_key",
-      "rate_limited"
-    ],
-    "refusals": {
-      "400": [
-        "invalid_request"
-      ],
-      "401": [
-        "invalid_api_key",
-        "missing_api_key"
-      ],
-      "409": [
-        "conflict"
-      ],
-      "413": [
-        "payload_too_large"
-      ],
-      "422": [
-        "invalid",
-        "invalid_request"
-      ],
-      "429": [
-        "rate_limited"
-      ],
-      "503": [
-        "control_unavailable",
-        "host_unavailable",
         "not_ready"
       ]
     }
@@ -1517,9 +1481,6 @@ export const OPERATIONS = [
       "404": [
         "not_found"
       ],
-      "409": [
-        "conflict"
-      ],
       "413": [
         "payload_too_large"
       ],
@@ -1699,48 +1660,6 @@ export const OPERATIONS = [
       ],
       "503": [
         "control_unavailable",
-        "not_ready"
-      ]
-    }
-  },
-  {
-    "operationId": "sandbox_test",
-    "method": "POST",
-    "path": "/v1/copiers/{copier}/sandbox-tests",
-    "keyed": false,
-    "codes": [
-      "invalid_api_key",
-      "invalid_request",
-      "missing_api_key",
-      "rate_limited"
-    ],
-    "refusals": {
-      "400": [
-        "invalid_request"
-      ],
-      "401": [
-        "invalid_api_key",
-        "missing_api_key"
-      ],
-      "404": [
-        "not_found"
-      ],
-      "409": [
-        "conflict"
-      ],
-      "413": [
-        "payload_too_large"
-      ],
-      "422": [
-        "invalid",
-        "invalid_request"
-      ],
-      "429": [
-        "rate_limited"
-      ],
-      "503": [
-        "control_unavailable",
-        "host_unavailable",
         "not_ready"
       ]
     }

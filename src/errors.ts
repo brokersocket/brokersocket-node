@@ -164,7 +164,9 @@ export class EngineBusy extends APIError {}
 
 /**
  * 503 `engine_unavailable` or 504 `engine_timeout` on a call that is safe to repeat, or 503
- * `host_unavailable`, `control_unavailable` or `not_ready` from the copier and webhook API.
+ * `host_unavailable`, `control_unavailable` or `not_ready` from the copier and webhook API, or 503
+ * `hosted_ea_not_stopped` from engaging an account's kill switch: its Hosted EAs couldn't be
+ * stopped, so the switch is not engaged and nothing was closed.
  */
 export class Unavailable extends APIError {}
 

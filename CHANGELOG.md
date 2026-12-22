@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 (22 Dec 2026)
+
+The sandbox copier is gone from the API, so its methods and types are removed. Engaging the kill switch on an account with Hosted EAs has its own failure. Built from the current API document.
+
+- Removed (breaking): `client.copiers.launchSandbox` and `client.copiers.sandboxTest`, and the types `SandboxCopierLaunch`, `CopierSandboxTest` and `CopierSandboxTestResult`. The API no longer has a sandbox copier, and the workspace's sandbox account can't be a Master or a Follower: use broker demo accounts to try a copier. The sandbox account itself still works on every account call.
+- Removed (breaking): `is_sandbox` from `Copier` and `CopierSummary`, `sandbox_role` from `CopierAccount`, and `listed` from `CopierSymbolMapping`'s `source`. The API no longer sends them, and `CopierAccount`'s `sandbox` is always `false`.
+- Added: the `hosted_ea_not_stopped` error code (503), from engaging an account's kill switch when its Hosted EAs couldn't be stopped first. It is retried, then throws `Unavailable`, not `AccountUnavailable`: the switch is not engaged, nothing was blocked, deleted or closed, and the EAs may still be trading. Engage it again shortly.
+- Spec: synced `openapi.json` with the published document: 52 operations, without `POST /v1/copiers/sandbox` and `POST /v1/copiers/{copier}/sandbox-tests`, and removing a Follower no longer answers `409`.
+
 ## 0.5.0 (17 Dec 2026)
 
 Live prices over a WebSocket. No method or type is removed, and the package still has no runtime dependencies.
