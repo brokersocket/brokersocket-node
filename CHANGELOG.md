@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 (22 Dec 2026)
+
+Built from the current API document. No API or behavior changes from `0.6.0`.
+
+- Spec: synced `openapi.json` and the generated type comments with the published document, which rewords the description of `feed` on `CopierMasterLive`.
+
 ## 0.6.0 (22 Dec 2026)
 
 The sandbox copier is gone from the API, so its methods and types are removed. Engaging the kill switch on an account with Hosted EAs has its own failure. Built from the current API document.

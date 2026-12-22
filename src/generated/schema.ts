@@ -2585,7 +2585,7 @@ export interface components {
             /** @description Its open positions. */
             positions: components["schemas"]["CopierPosition"][];
             /**
-             * @description How the host learns of the Master's trades: `push` as they happen (MT5, cTrader and native MT4), or `poll` on a timer for an MT4 Master on the legacy EA. `null` when the host didn't say.
+             * @description How the host learns of the Master's trades: `push` as they happen, or `poll` on a timer on older hosts. `null` when the host didn't say.
              * @enum {string|null}
              */
             feed: "push" | "poll" | null | (string & {});
