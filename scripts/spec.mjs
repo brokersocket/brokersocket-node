@@ -8,7 +8,7 @@
 // API document (no operations, an operation without an id, no error table). The daily job fails on
 // that instead of reporting it as a change.
 //
-// The report covers every operation (account, Trade copier and webhook calls alike), the schemas, and
+// The report covers every operation (account, Trade copier, webhook and rules calls alike), the schemas, and
 // the x-brokersocket error codes and retcodes, which a general OpenAPI diff doesn't read.
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -95,7 +95,7 @@ function operations(document) {
   return list;
 }
 
-/** The part of the API a path belongs to: accounts, copiers, webhooks. */
+/** The part of the API a path belongs to: accounts, copiers, webhooks, rules. */
 function area(path) {
   const parts = path.split("/").filter(Boolean);
   return (/^v\d+$/.test(parts[0] ?? "") ? parts[1] : parts[0]) ?? "/";

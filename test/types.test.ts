@@ -8,14 +8,24 @@ import type {
   ClosePositionBody,
   Copier,
   CopierFollower,
+  CopierFollowerLive,
+  CopierPosition,
+  CopierScorecard,
   CopyTracesQuery,
   CreateCopier,
+  CreateRule,
   ErrorBody,
+  FollowerSettings,
+  FollowerSettingsInput,
   HandSettlement,
+  KillSwitchLockView,
+  KillSwitchView,
+  ListRulesQuery,
   NewWebhook,
   PlaceOrderBody,
   Platform,
   PositionView,
+  Rule,
   SentRequest,
   SymbolView,
   TradeRequest,
@@ -62,14 +72,18 @@ describe("enums", () => {
   });
 });
 
-describe("copier and webhook enums", () => {
+describe("copier, webhook and rules enums", () => {
   test("answers are open all the way down, through schemas requests share", () => {
     expectTypeOf<"a_sizing_added_later">().toExtend<FollowerSettingsAnswer["sizing"]["mode"]>();
     expectTypeOf<"a_unit_added_later">().toExtend<NonNullable<FollowerSettingsAnswer["max_price_distance"]>["unit"]>();
     expectTypeOf<"a_unit_added_later">().toExtend<NonNullable<FollowerSettingsAnswer["sl_buffer"]>["unit"]>();
     expectTypeOf<"an_event_added_later">().toExtend<Webhook["events"][number]>();
+    expectTypeOf<"rule.triggered">().toExtend<Webhook["events"][number]>();
+    expectTypeOf<"rules.*">().toExtend<Webhook["events"][number]>();
     expectTypeOf<"a_status_added_later">().toExtend<CopierFollower["engine_status"]>();
     expectTypeOf<null>().toExtend<CopierFollower["engine_status"]>();
+    expectTypeOf<"a_status_added_later">().toExtend<Rule["status"]>();
+    expectTypeOf<"a_template_added_later">().toExtend<Rule["template"]>();
   });
 
   test("request bodies and query strings are closed", () => {
@@ -80,7 +94,19 @@ describe("copier and webhook enums", () => {
     expectTypeOf<"pip">().not.toExtend<NonNullable<FollowerSettingsBody["sl_buffer"]>["unit"]>();
     expectTypeOf<"deal.created">().toExtend<NewWebhook["events"][number]>();
     expectTypeOf<"deal.creatd">().not.toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rule.triggered">().toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rule.warning">().toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rule.locked">().toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rule.unlocked">().toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rule.attention">().toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rules.*">().toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rule.*">().toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rule.triggerd">().not.toExtend<NewWebhook["events"][number]>();
     expectTypeOf<"stale_prize">().not.toExtend<CopyTracesQuery["code"]>();
+    expectTypeOf<"breakeven">().toExtend<CreateRule["template"]>();
+    expectTypeOf<"a_template_added_later">().not.toExtend<CreateRule["template"]>();
+    expectTypeOf<"active">().toExtend<NonNullable<ListRulesQuery["status"]>>();
+    expectTypeOf<"a_status_added_later">().not.toExtend<NonNullable<ListRulesQuery["status"]>>();
     const create = (body: NewWebhook) => body;
     // @ts-expect-error: "deal.creatd" is not an event pattern.
     create({ name: "Journal", url: "https://example.com/hook", events: ["deal.creatd"] });
@@ -101,6 +127,22 @@ describe("copier follower settings", () => {
     expectTypeOf<null>().toExtend<FollowerSettingsAnswer["sl_buffer"]>();
     expectTypeOf<undefined>().not.toExtend<FollowerSettingsAnswer["max_price_distance"]>();
     expectTypeOf<undefined>().not.toExtend<FollowerSettingsAnswer["sl_buffer"]>();
+  });
+
+  test("the daily drawdown fields are gone: account rules replace them", () => {
+    const settings = (body: FollowerSettingsInput) => body;
+    // @ts-expect-error: daily_drawdown_pct was removed from the copier; use a daily_loss or max_drawdown account rule.
+    settings({ daily_drawdown_pct: 4 });
+    expectTypeOf<"daily_drawdown_pct">().not.toExtend<keyof FollowerSettings>();
+    expectTypeOf<"daily_drawdown_pct">().not.toExtend<keyof CopierFollowerLive>();
+    expectTypeOf<"daily_drawdown_limit_pct">().not.toExtend<keyof CopierFollowerLive>();
+    expectTypeOf<"worst_daily_drawdown_pct">().not.toExtend<keyof CopierScorecard>();
+  });
+
+  test("the new answer fields are typed", () => {
+    expectTypeOf<KillSwitchView["locks"]>().toEqualTypeOf<KillSwitchLockView[]>();
+    expectTypeOf<CopierPosition["swap"]>().toEqualTypeOf<number | null>();
+    expectTypeOf<CopierFollowerLive["connected"]>().toEqualTypeOf<boolean>();
   });
 
   test("a body may leave each out, turns the guard or buffer off with null, and refuses null for copy_sl and copy_tp", () => {

@@ -1,6 +1,6 @@
-// The Trade copier and webhook calls against the committed document: every operation has a method
-// that sends its verb, path, query and body, returns the answer's envelope as it is, and raises the
-// documented refusals as the right errors. Changes are sent once; reads are retried.
+// The Trade copier, webhook and rules calls against the committed document: every operation has a
+// method that sends its verb, path, query and body, returns the answer's envelope as it is, and
+// raises the documented refusals as the right errors. Changes are sent once; reads are retried.
 
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -15,6 +15,7 @@ import {
   InvalidRequest,
   NotFound,
   RateLimited,
+  RuleBlocked,
   Unavailable,
 } from "../src/index.js";
 import { CODE_POLICIES, CONTROL_CODE_POLICIES } from "../src/policy.js";
@@ -50,11 +51,21 @@ function examplesOf(media: MediaType | undefined): unknown[] {
   return Object.values(media.examples ?? {}).map((e) => e.value);
 }
 
-/** The document's example of the operation's 200 answer. */
+/** The first success status and its example answer in the document. */
+function successAnswer(operationId: string): { status: number; example: unknown } {
+  const responses = docOperation(operationId).responses;
+  for (const status of Object.keys(responses)
+    .filter((s) => s.startsWith("2"))
+    .sort()) {
+    const [example] = examplesOf(responses[status]?.content?.["application/json"]);
+    if (example !== undefined) return { status: Number(status), example };
+  }
+  throw new Error(`${operationId} has no 2xx example`);
+}
+
+/** The document's example of the operation's success answer. */
 function successExample(operationId: string): unknown {
-  const [example] = examplesOf(docOperation(operationId).responses["200"]?.content?.["application/json"]);
-  if (example === undefined) throw new Error(`${operationId} has no 200 example`);
-  return example;
+  return successAnswer(operationId).example;
 }
 
 /** The document's example request body, which the tests send as it is. */
@@ -76,6 +87,9 @@ const FOLLOWER = pathExample("change_follower", "follower");
 const TRACE = pathExample("copy_trace", "trace");
 const WEBHOOK = pathExample("webhook", "webhook");
 const DELIVERY = pathExample("webhook_delivery", "delivery");
+const RULE = pathExample("rule", "rule");
+const EXECUTION = pathExample("rule_execution", "execution");
+const PACK = pathExample("apply_rule_preset", "pack");
 
 interface Method {
   call: (client: Brokersocket) => Promise<unknown>;
@@ -140,11 +154,53 @@ const METHODS: Record<string, Method> = {
   webhook_delivery: { call: (c) => c.webhooks.delivery(WEBHOOK, DELIVERY) },
   replay_webhook_delivery: { call: (c) => c.webhooks.replayDelivery(WEBHOOK, DELIVERY) },
   retry_webhook_delivery: { call: (c) => c.webhooks.retryDelivery(WEBHOOK, DELIVERY) },
+  list_rules: {
+    call: (c) => c.rules.list({ account: "acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f", scope: "position", status: "active" }),
+    query: "?account=acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f&scope=position&status=active",
+  },
+  create_rule: { call: (c) => c.rules.create(bodyExample("create_rule") as never), sendsBody: true },
+  preview_rule: { call: (c) => c.rules.preview(bodyExample("preview_rule") as never), sendsBody: true },
+  rule_status: {
+    call: (c) => c.rules.status({ account: "acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f" }),
+    query: "?account=acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f",
+  },
+  rule: { call: (c) => c.rules.get(RULE) },
+  update_rule: {
+    call: (c) => c.rules.update(RULE, bodyExample("update_rule") as never),
+    sendsBody: true,
+  },
+  delete_rule: { call: (c) => c.rules.delete(RULE) },
+  lift_rule_lock: {
+    call: (c) => c.rules.liftLock(RULE, bodyExample("lift_rule_lock") as never),
+    sendsBody: true,
+  },
+  list_rule_presets: { call: (c) => c.rules.presets() },
+  apply_rule_preset: {
+    call: (c) => c.rules.applyPreset(PACK, bodyExample("apply_rule_preset") as never),
+    sendsBody: true,
+  },
+  clone_rules: { call: (c) => c.rules.clone(bodyExample("clone_rules") as never), sendsBody: true },
+  list_rule_executions: {
+    call: (c) =>
+      c.rules.executions({
+        account: "acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f",
+        rule: RULE,
+        outcome: "applied",
+        since: "2026-12-01T00:00:00Z",
+        cursor: "1798036277204-ev_01kc3m9qf2v8s5t6x4b0c1d2e7",
+        limit: 50,
+      }),
+    query:
+      "?account=acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f&rule=" +
+      `${RULE}&outcome=applied&since=2026-12-01T00%3A00%3A00Z` +
+      "&cursor=1798036277204-ev_01kc3m9qf2v8s5t6x4b0c1d2e7&limit=50",
+  },
+  rule_execution: { call: (c) => c.rules.execution(EXECUTION) },
 };
 
 const CONTROL_OPERATIONS = OPERATIONS.filter((op) => !op.path.startsWith("/v1/accounts/{account}"));
-const READS = CONTROL_OPERATIONS.filter((op) => op.method === "GET");
-const WRITES = CONTROL_OPERATIONS.filter((op) => op.method !== "GET");
+const READS = CONTROL_OPERATIONS.filter((op) => op.method === "GET" || op.operationId === "preview_rule");
+const WRITES = CONTROL_OPERATIONS.filter((op) => op.method !== "GET" && op.operationId !== "preview_rule");
 
 const IDS: Record<string, string> = {
   copier: COPIER,
@@ -152,6 +208,9 @@ const IDS: Record<string, string> = {
   trace: TRACE,
   webhook: WEBHOOK,
   delivery: DELIVERY,
+  rule: RULE,
+  execution: EXECUTION,
+  pack: PACK,
 };
 
 function expectedUrl(path: string, query = ""): string {
@@ -174,7 +233,7 @@ function client(script: Scripted[], options: { maxRetries?: number } = {}) {
 const refusal = (status: number, error: string, headers?: Record<string, string>) =>
   ({ answer: { respond: { status, body: { error, message: "..." }, ...(headers ? { headers } : {}) } } }) as const;
 
-describe("every copier and webhook operation has a client method", () => {
+describe("every copier, webhook and rules operation has a client method", () => {
   test("no operation outside an account is missing from the method table", () => {
     expect(CONTROL_OPERATIONS.length).toBeGreaterThan(0);
     const missing = CONTROL_OPERATIONS.map((op) => op.operationId).filter((id) => !(id in METHODS));
@@ -190,8 +249,8 @@ describe("every copier and webhook operation has a client method", () => {
   for (const op of CONTROL_OPERATIONS) {
     test(`${op.operationId}: ${op.method} ${op.path} returns the document's answer as it is`, async () => {
       const { call, query, sendsBody } = method(op.operationId);
-      const answer = successExample(op.operationId);
-      const { client: made, fake } = client([{ answer: { respond: { status: 200, body: answer } } }]);
+      const { status, example: answer } = successAnswer(op.operationId);
+      const { client: made, fake } = client([{ answer: { respond: { status, body: answer } } }]);
       await expect(call(made)).resolves.toEqual(answer);
       const sent = fake.sent[0];
       expect(fake.sent).toHaveLength(1);
@@ -227,10 +286,11 @@ const ERROR_FOR_CODE: Record<string, new (...args: never[]) => APIError> = {
   host_unavailable: Unavailable,
   not_ready: Unavailable,
   control_unavailable: Unavailable,
+  rule_blocked: RuleBlocked,
 };
 
 describe("the document's refusals raise the right errors", () => {
-  test("every code the copier and webhook calls answer has a policy", () => {
+  test("every code the copier, webhook and rules calls answer has a policy", () => {
     const covered = (code: string) => Object.hasOwn(CODE_POLICIES, code) || Object.hasOwn(CONTROL_CODE_POLICIES, code);
     expect(CONTROL_ERROR_CODES.filter((code) => !covered(code))).toEqual([]);
     expect(CONTROL_ERROR_CODES.filter((code) => !(code in ERROR_FOR_CODE))).toEqual([]);
@@ -256,6 +316,19 @@ describe("the document's refusals raise the right errors", () => {
       }
     }
   }
+
+  test("a rule's invalid fields are on the error, by path", async () => {
+    const body = {
+      error: "invalid",
+      message: "The value must be above 0.",
+      errors: { "stages.0.when.value": ["The value must be above 0."] },
+    };
+    const { client: made } = client([{ answer: { respond: { status: 422, body } } }]);
+    const error = await made.rules.create(bodyExample("create_rule") as never).catch((e) => e);
+    expect(error).toBeInstanceOf(InvalidRequest);
+    expect(error.fieldErrors).toEqual(body.errors);
+    expect(error.message).toBe("422 invalid: The value must be above 0.");
+  });
 
   test("a copier's invalid fields are on the error, by path", async () => {
     const body = {
@@ -300,7 +373,8 @@ describe("a change is sent once, whatever retries allow", () => {
     for (const [label, answer, errorClass] of failures) {
       test(`${op.operationId}: ${label}`, async () => {
         // A second answer is scripted, so a retry would succeed if the client made one.
-        const ok = { answer: { respond: { status: 200, body: successExample(op.operationId) } } };
+        const { status, example } = successAnswer(op.operationId);
+        const ok = { answer: { respond: { status, body: example } } };
         const { client: made, fake, clock } = client([answer, ok], { maxRetries: 5 });
         await expect(method(op.operationId).call(made)).rejects.toThrow(errorClass);
         expect(fake.sent).toHaveLength(1);
@@ -316,10 +390,13 @@ describe("a change is sent once, whatever retries allow", () => {
     expect(error.retryAfter).toBe(3);
   });
 
-  test("a change takes no maxRetries", () => {
+  test("a change takes no maxRetries, and a rules preview takes the read options", () => {
     const { client: made } = client([]);
     // @ts-expect-error a change is never retried, so it has no maxRetries to set
     void made.webhooks.pause(WEBHOOK, { maxRetries: 3 }).catch(() => {});
+    // @ts-expect-error a rules change is never retried, so it has no maxRetries to set
+    void made.rules.delete(RULE, { maxRetries: 3 }).catch(() => {});
+    void made.rules.preview(bodyExample("preview_rule") as never, { maxRetries: 3 }).catch(() => {});
   });
 });
 
@@ -334,6 +411,7 @@ describe("a read is retried like any other read", () => {
       await expect(method(op.operationId).call(made)).resolves.toEqual(answer);
       expect(fake.sent).toHaveLength(2);
       expect(fake.sent[1]?.url).toBe(fake.sent[0]?.url);
+      expect(fake.sent[1]?.body).toBe(fake.sent[0]?.body);
     });
   }
 
@@ -379,12 +457,18 @@ describe("arguments", () => {
     const { client: made, fake } = client([
       { answer: { respond: { status: 200, body: {} } } },
       { answer: { respond: { status: 200, body: {} } } },
+      { answer: { respond: { status: 200, body: {} } } },
+      { answer: { respond: { status: 200, body: {} } } },
     ]);
     await made.copiers.trace("cp 1", "a/b");
     await made.webhooks.delivery("wh?x", "wdl#1");
+    await made.rules.get("rl 1");
+    await made.rules.execution("ev/1");
     expect(fake.sent.map((s) => s.url)).toEqual([
       "https://api.brokersocket.com/v1/copiers/cp%201/traces/a%2Fb",
       "https://api.brokersocket.com/v1/webhooks/wh%3Fx/deliveries/wdl%231",
+      "https://api.brokersocket.com/v1/rules/rl%201",
+      "https://api.brokersocket.com/v1/rules/executions/ev%2F1",
     ]);
   });
 
@@ -394,6 +478,11 @@ describe("arguments", () => {
     await expect(made.copiers.removeFollower(COPIER, "")).rejects.toThrow(TypeError);
     await expect(made.webhooks.replayDelivery("", DELIVERY)).rejects.toThrow(TypeError);
     await expect(made.webhooks.update(undefined as unknown as string, {})).rejects.toThrow(TypeError);
+    await expect(made.rules.get("")).rejects.toThrow(TypeError);
+    await expect(made.rules.delete("")).rejects.toThrow(TypeError);
+    await expect(made.rules.liftLock("", { confirm: true })).rejects.toThrow(TypeError);
+    await expect(made.rules.execution("")).rejects.toThrow(TypeError);
+    await expect(made.rules.applyPreset("", { accounts: [] })).rejects.toThrow(TypeError);
     expect(fake.sent).toHaveLength(0);
   });
 
@@ -405,6 +494,10 @@ describe("arguments", () => {
       await expect(made.copiers.trace(COPIER, dots)).rejects.toThrow(TypeError);
       await expect(made.webhooks.delete(dots)).rejects.toThrow(TypeError);
       await expect(made.webhooks.retryDelivery(WEBHOOK, dots)).rejects.toThrow(TypeError);
+      await expect(made.rules.get(dots)).rejects.toThrow(TypeError);
+      await expect(made.rules.delete(dots)).rejects.toThrow(TypeError);
+      await expect(made.rules.execution(dots)).rejects.toThrow(TypeError);
+      await expect(made.rules.applyPreset(dots, { accounts: [] })).rejects.toThrow(TypeError);
     }
     expect(fake.sent).toHaveLength(0);
   });
@@ -420,14 +513,23 @@ describe("arguments", () => {
       { answer: { respond: { status: 200, body: {} } } },
       { answer: { respond: { status: 200, body: {} } } },
       { answer: { respond: { status: 200, body: {} } } },
+      { answer: { respond: { status: 200, body: {} } } },
+      { answer: { respond: { status: 200, body: {} } } },
+      { answer: { respond: { status: 200, body: {} } } },
     ]);
     await made.copiers.traces(COPIER);
     await made.webhooks.deliveries(WEBHOOK, {});
     await made.webhooks.test(WEBHOOK);
+    await made.rules.list();
+    await made.rules.status();
+    await made.rules.executions();
     expect(fake.sent.map((s) => s.url)).toEqual([
       `https://api.brokersocket.com/v1/copiers/${COPIER}/traces`,
       `https://api.brokersocket.com/v1/webhooks/${WEBHOOK}/deliveries`,
       `https://api.brokersocket.com/v1/webhooks/${WEBHOOK}/test`,
+      "https://api.brokersocket.com/v1/rules",
+      "https://api.brokersocket.com/v1/rules/status",
+      "https://api.brokersocket.com/v1/rules/executions",
     ]);
     expect(fake.sent[2]?.body).toBeUndefined();
   });
@@ -476,8 +578,25 @@ describe("how long a call may take", () => {
     expect(error.message).toBe("No answer within 95 s");
   });
 
+  test("a rules call waits up to 95 s by default, as the gateway gives it up to 90 s", async () => {
+    const { error, at } = await timesOutAfter((made) => made.rules.create(bodyExample("create_rule") as never));
+    expect(at).toBe(95_001);
+    expect(error.message).toBe("No answer within 95 s");
+  });
+
+  test("a rules preview waits up to 95 s by default too", async () => {
+    const { error, at } = await timesOutAfter((made) => made.rules.preview(bodyExample("preview_rule") as never));
+    expect(at).toBe(95_001);
+    expect(error.message).toBe("No answer within 95 s");
+  });
+
   test("a webhook call keeps the client's 40 s", async () => {
     const { at } = await timesOutAfter((made) => made.webhooks.list());
+    expect(at).toBe(40_001);
+  });
+
+  test("the client's timeoutMs applies to rules calls too", async () => {
+    const { at } = await timesOutAfter((made) => made.rules.list(), 40_000);
     expect(at).toBe(40_001);
   });
 

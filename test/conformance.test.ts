@@ -2,7 +2,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { Brokersocket } from "../src/index.js";
+import { Brokersocket, type PreviewRule } from "../src/index.js";
 import { ACCOUNT_ID, API_KEY, FakeClock, type Scripted, type ScriptedAnswer, ScriptedFetch } from "./support/fakes.js";
 
 interface CaseFile {
@@ -67,6 +67,35 @@ const ORDER = { symbol: "EURUSD", type: "buy", volume: 0.1, type_filling: "ioc",
 const keyed = (key: string | undefined) => (key === undefined ? {} : { idempotencyKey: key });
 
 const COPIER = "cp_01kc3m9qf2v8s5t6x4b0c1d2e7";
+const RULE = "rl_01kc3m9qf2v8s5t6x4b0c1d2e7";
+const PREVIEW_RULE: PreviewRule = {
+  account: "acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f",
+  template: "breakeven",
+  definition: {
+    version: 1,
+    scope: {
+      type: "position",
+      symbols: ["EURUSD"],
+      side: "all",
+      magics: [4201],
+      comment: null,
+      exclude_copier_trades: true,
+      exclude_hosted_ea_trades: false,
+      positions: "new",
+    },
+    stages: [
+      {
+        when: { type: "profit", unit: "money", value: 500 },
+        // biome-ignore lint/suspicious/noThenProperty: a rule stage's actions are under the API's `then`.
+        then: [
+          { type: "breakeven", offset: { unit: "pips", value: 1 } },
+          { type: "trail", distance: { unit: "pips", value: 15 }, step_pips: 5, cooldown_s: 5 },
+        ],
+      },
+    ],
+    max_spread_pips: 3,
+  },
+};
 
 const CALLS: Record<string, (client: Brokersocket, key: string | undefined) => Promise<unknown>> = {
   place_order: (client, key) => client.account(ACCOUNT_ID).orders.place(ORDER, keyed(key)),
@@ -97,6 +126,10 @@ const CALLS: Record<string, (client: Brokersocket, key: string | undefined) => P
     }),
   replay_webhook_delivery: (client) =>
     client.webhooks.replayDelivery("wh_01j7k3m9qf2v8s5t6x4b0c1d2e", "wdl_01j7k3m9qf2v8s5t6x4b0c1d2e"),
+  preview_rule: (client) => client.rules.preview(PREVIEW_RULE),
+  list_rules: (client) => client.rules.list(),
+  lift_rule_lock: (client) => client.rules.liftLock(RULE, { confirm: true }),
+  delete_rule: (client) => client.rules.delete(RULE),
 };
 
 /** Replaces `{"use": name}` with the named body. */

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0 (23 Dec 2026)
+
+Rules, the `rule_blocked` error, rule webhook events, and the Trade copier's daily drawdown limit removed in favour of account rules. Built from the current API document.
+
+- Removed (breaking): the Trade copier's daily drawdown fields: `daily_drawdown_pct` from `FollowerSettings` and `FollowerSettingsInput`, `daily_drawdown_pct` and `daily_drawdown_limit_pct` from `CopierFollowerLive`, and `worst_daily_drawdown_pct` from `CopierScorecard`. To migrate, set a `daily_loss` or `max_drawdown` account rule with `client.rules`; `equity_protector` stays in the enums for older history.
+- Added: `client.rules`, covering all 13 operations under `/v1/rules`: `list`, `create`, `preview`, `status`, `get`, `update`, `delete`, `liftLock`, `presets`, `applyPreset`, `clone`, `executions` and `execution`. Answers are the API's JSON as it is, envelopes included. Reads and `preview` (a POST that stores nothing) are retried; changes are sent once, whatever `maxRetries` says. `liftLock` takes `{ confirm: true }`, which the SDK never fills in.
+- Added: `RuleBlocked` for `423 rule_blocked`, thrown when an order would cross a rule's limit on the account. The message names the rule and its limit; closing positions, cancelling orders and setting stops still work. Never retried: nothing was sent. If an earlier attempt may have been sent, the call ends as `OutcomeUnknown` with `RuleBlocked` as its cause.
+- Added: named types for the rules schemas, `ListRulesQuery`, `RuleStatusQuery`, `RuleExecutionsQuery`, `KillSwitchLockView` and `RuleRefusal`, plus `locks` and `message` on `KillSwitchView`, `swap` on `CopierPosition`, and `connected` on `CopierFollowerLive`.
+- Added: webhook event types `rule.triggered`, `rule.warning`, `rule.locked`, `rule.unlocked` and `rule.attention`, and patterns `rules.*` and `rule.*`.
+- Changed: rules calls use the copier calls' 95 s default attempt timeout; webhooks keep 40 s. Rules refusals throw the existing `NotFound`, `InvalidRequest` (with `fieldErrors` by path such as `stages.0.when.value`), `Conflict` and `Unavailable`.
+- Changed: lifting an account's kill switch removes only the manual lock; when a rule holds the switch too, the answer still has `engaged: true` with the rules in `locks` and a `message` naming them. `resume` on a Follower now resumes one paused by `conflict` or `spec_drift`.
+- Spec: synced `openapi.json` with the published document (65 operations, up from 52).
+
 ## 0.6.1 (22 Dec 2026)
 
 Built from the current API document. No API or behavior changes from `0.6.0`.

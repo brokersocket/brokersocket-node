@@ -12,7 +12,7 @@ export {
   type TradeCallOptions,
   type WaitOptions,
 } from "./client.js";
-export { Copiers, Webhooks, type WriteOptions } from "./control.js";
+export { Copiers, Rules, Webhooks, type WriteOptions } from "./control.js";
 export {
   AccountUnavailable,
   APIConnectionError,
@@ -31,6 +31,7 @@ export {
   OutcomeUnknown,
   RangeTooLarge,
   RateLimited,
+  RuleBlocked,
   SymbolBusy,
   TerminalError,
   TerminalTimeout,

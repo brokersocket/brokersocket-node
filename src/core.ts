@@ -10,8 +10,8 @@ import { isRecordedRequest, type TradeRequest, tradeRequestFrom } from "./trade-
  *   2xx answer is the operation's own JSON.
  * - `lookup`: `requests.get`. Its answer is a recorded request; the call is safe to repeat.
  * - `read`: any other call that is safe to repeat. Its answer is the JSON as it is.
- * - `write`: a copier or webhook change. It has no key, so it is sent once: its answer is the JSON as
- *   it is, and a failure is raised as it is, never retried, whatever it says.
+ * - `write`: a copier, webhook or rules change. It has no key, so it is sent once: its answer is the
+ *   JSON as it is, and a failure is raised as it is, never retried, whatever it says.
  */
 export type CallKind = "trade" | "lookup" | "read" | "write";
 

@@ -1,6 +1,6 @@
 // The SDK against the document: every account operation has a method, every error code a policy,
-// every request state a kind, and the generated code matches the snapshot. The copier and webhook
-// calls are checked against the document in control.test.ts.
+// every request state a kind, and the generated code matches the snapshot. The copier, webhook and
+// rules calls are checked against the document in control.test.ts.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -11,9 +11,9 @@ import { Brokersocket, ERROR_STATUS, isFinal, isOutstanding, toTradeRequest, VER
 import { CODE_POLICIES } from "../src/policy.js";
 import { ACCOUNT_ID, API_KEY, ScriptedFetch } from "./support/fakes.js";
 
-/** An account's operations; every other operation is on a workspace's copiers or webhooks. */
+/** An account's operations; every other operation is on a workspace's copiers, webhooks or rules. */
 const ACCOUNT_PREFIX = "/v1/accounts/{account}";
-const CONTROL_PREFIXES = ["/v1/copiers", "/v1/webhooks"];
+const CONTROL_PREFIXES = ["/v1/copiers", "/v1/webhooks", "/v1/rules"];
 const ACCOUNT_OPERATIONS = OPERATIONS.filter((op) => op.path.startsWith(ACCOUNT_PREFIX));
 
 const REQUEST = {
@@ -97,7 +97,7 @@ const METHODS: Record<string, Method> = {
   lift_kill_switch: { call: (a) => a.killSwitch.lift(), path: "/kill-switch" },
 };
 
-test("every operation is on an account or on the workspace's copiers or webhooks", () => {
+test("every operation is on an account or on the workspace's copiers, webhooks or rules", () => {
   const unplaced = OPERATIONS.filter(
     (op) =>
       !op.path.startsWith(ACCOUNT_PREFIX) &&

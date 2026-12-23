@@ -388,6 +388,19 @@ const README_METHODS: Record<string, string> = {
   webhook_delivery: "client.webhooks.delivery(",
   replay_webhook_delivery: "client.webhooks.replayDelivery(",
   retry_webhook_delivery: "client.webhooks.retryDelivery(",
+  list_rules: "client.rules.list(",
+  create_rule: "client.rules.create(",
+  preview_rule: "client.rules.preview(",
+  rule_status: "client.rules.status(",
+  rule: "client.rules.get(",
+  update_rule: "client.rules.update(",
+  delete_rule: "client.rules.delete(",
+  lift_rule_lock: "client.rules.liftLock(",
+  list_rule_presets: "client.rules.presets()",
+  apply_rule_preset: "client.rules.applyPreset(",
+  clone_rules: "client.rules.clone(",
+  list_rule_executions: "client.rules.executions(",
+  rule_execution: "client.rules.execution(",
 };
 
 test("the README's call tables name a method for every operation in the API document, and count them", () => {

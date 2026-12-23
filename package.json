@@ -1,7 +1,7 @@
 {
   "name": "brokersocket",
-  "version": "0.6.1",
-  "description": "Official TypeScript and Node.js SDK for the Brokersocket API: hosted MetaTrader 5, MetaTrader 4 (MT5/MT4) and cTrader accounts, live price streams, the Trade copier and webhooks, with zero dependencies.",
+  "version": "0.7.0",
+  "description": "Official TypeScript and Node.js SDK for the Brokersocket API: hosted MetaTrader 5, MetaTrader 4 (MT5/MT4) and cTrader accounts, live price streams, the Trade copier, webhooks and Rules, with zero dependencies.",
   "keywords": [
     "brokersocket",
     "metatrader5",
@@ -16,6 +16,8 @@
     "trade-copier",
     "copy-trading",
     "webhooks",
+    "rules",
+    "trading-rules",
     "websocket",
     "price-stream",
     "trading",

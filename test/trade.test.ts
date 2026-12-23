@@ -15,6 +15,7 @@ import {
   NotFound,
   newKey,
   OutcomeUnknown,
+  RuleBlocked,
   TradeNotAccepted,
   throwForState,
   toTradeRequest,
@@ -120,6 +121,20 @@ describe("the key on errors", () => {
     const error = await acct.orders.place(ORDER).catch((e) => e);
     expect(error.name).toBe("KillSwitchEngaged");
     expect(error.idempotencyKey).toBe(fake.sent[0]?.headers["idempotency-key"]);
+  });
+
+  test("423 rule_blocked is refused at once with the key, and after a lost answer it ends as OutcomeUnknown", async () => {
+    const first = setUp([answer(423, { error: "rule_blocked", message: "Daily loss rule blocks this order." })]);
+    const error = await first.acct.orders.place(ORDER).catch((e) => e);
+    expect(error).toBeInstanceOf(RuleBlocked);
+    expect(error).toMatchObject({ status: 423, code: "rule_blocked" });
+    expect(error.idempotencyKey).toBe(first.fake.sent[0]?.headers["idempotency-key"]);
+
+    const second = setUp([lost, answer(423, { error: "rule_blocked", message: "..." })]);
+    const unknown = await second.acct.orders.place(ORDER).catch((e) => e);
+    expect(unknown).toBeInstanceOf(OutcomeUnknown);
+    expect(unknown.cause).toBeInstanceOf(RuleBlocked);
+    expect(second.fake.sent).toHaveLength(2);
   });
 
   test("a read-only 503 on a trade call is maybe sent, and ends as OutcomeUnknown", async () => {

@@ -16,6 +16,7 @@ import {
   NotFound,
   RangeTooLarge,
   RateLimited,
+  RuleBlocked,
   SymbolBusy,
   TerminalError,
   TerminalTimeout,
@@ -44,8 +45,8 @@ export interface CodePolicy {
   /** On keyed trade calls. */
   trade: Step;
   /**
-   * On reads, check and the kill switch. Copier and webhook changes use it too, but never retry: a
-   * `retry` there raises the error instead (see core.ts).
+   * On reads, check and the kill switch. Copier, webhook and rules changes use it too, but never
+   * retry: a `retry` there raises the error instead (see core.ts).
    */
   safe: Step;
 }
@@ -81,6 +82,7 @@ export const CODE_POLICIES: Record<ErrorCode, CodePolicy> = {
   not_sent: { error: APIError, trade: "recorded", safe: "stop" },
   symbol_busy: { error: SymbolBusy, trade: "retry_after", safe: "stop" },
   kill_switch_engaged: { error: KillSwitchEngaged, trade: "stop", safe: "stop" },
+  rule_blocked: { error: RuleBlocked, trade: "stop", safe: "stop" },
   billing_hold: { error: BillingHold, trade: "stop", safe: "stop" },
   // Refused before anything reached the account (the gateway's rate, or the account's reads in
   // progress), so the same key is safe to send again once Retry-After has passed.
@@ -113,8 +115,8 @@ export const CODE_POLICIES: Record<ErrorCode, CodePolicy> = {
 };
 
 /**
- * The copier and webhook API's own codes, and the gateway's in front of it. The codes it shares with
- * the account calls (a missing key, a rate limit, `invalid_request`) use the rows above.
+ * The copier, webhook and rules API's own codes, and the gateway's in front of it. The codes it
+ * shares with the account calls (a missing key, a rate limit, `invalid_request`) use the rows above.
  */
 export const CONTROL_CODE_POLICIES: Record<Exclude<ControlErrorCode, ErrorCode>, CodePolicy> = {
   not_found: { error: NotFound, trade: "stop", safe: "stop" },
@@ -125,7 +127,7 @@ export const CONTROL_CODE_POLICIES: Record<Exclude<ControlErrorCode, ErrorCode>,
   endpoint_paused: { error: Conflict, trade: "stop", safe: "stop" },
   not_retrying: { error: Conflict, trade: "stop", safe: "stop" },
   not_replayable: { error: Conflict, trade: "stop", safe: "stop" },
-  // A copier's Master or Follower host didn't answer.
+  // A copier's Master or Follower host, or a rule's account host, didn't answer.
   host_unavailable: { error: Unavailable, trade: "stop", safe: "retry" },
   // The gateway hasn't loaded its routing table: refused before anything was sent.
   not_ready: { error: Unavailable, trade: "retry", safe: "retry" },
