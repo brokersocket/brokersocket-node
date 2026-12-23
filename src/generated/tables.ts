@@ -23,6 +23,7 @@ export const ERROR_STATUS = {
   "symbol_busy": 409,
   "range_too_large": 422,
   "kill_switch_engaged": 423,
+  "rule_blocked": 423,
   "billing_hold": 423,
   "rate_limited": 429,
   "account_not_connected": 503,
@@ -43,7 +44,7 @@ export const ERROR_STATUS = {
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
 
-/** Every error code the copier and webhook calls document, from the gateway and from the services. */
+/** Every error code the copier, webhook and rules calls document, from the gateway and from the services. */
 export const CONTROL_ERROR_CODES = [
   "conflict",
   "control_unavailable",
@@ -213,6 +214,7 @@ export const OPERATIONS = [
       "not_supported_on_ctrader",
       "not_supported_on_mt4",
       "rate_limited",
+      "rule_blocked",
       "symbol_busy",
       "terminal_error",
       "terminal_timeout",
@@ -241,7 +243,8 @@ export const OPERATIONS = [
       ],
       "423": [
         "billing_hold",
-        "kill_switch_engaged"
+        "kill_switch_engaged",
+        "rule_blocked"
       ],
       "429": [
         "rate_limited"
@@ -2197,6 +2200,440 @@ export const OPERATIONS = [
       ],
       "503": [
         "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "list_rules",
+    "method": "GET",
+    "path": "/v1/rules",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "422": [
+        "invalid"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "create_rule",
+    "method": "POST",
+    "path": "/v1/rules",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "preview_rule",
+    "method": "POST",
+    "path": "/v1/rules/preview",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "list_rule_presets",
+    "method": "GET",
+    "path": "/v1/rules/presets",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "apply_rule_preset",
+    "method": "POST",
+    "path": "/v1/rules/presets/{pack}/apply",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "clone_rules",
+    "method": "POST",
+    "path": "/v1/rules/clone",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "list_rule_executions",
+    "method": "GET",
+    "path": "/v1/rules/executions",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "422": [
+        "invalid"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "rule_execution",
+    "method": "GET",
+    "path": "/v1/rules/executions/{execution}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "rule_status",
+    "method": "GET",
+    "path": "/v1/rules/status",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "rule",
+    "method": "GET",
+    "path": "/v1/rules/{rule}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "delete_rule",
+    "method": "DELETE",
+    "path": "/v1/rules/{rule}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "update_rule",
+    "method": "PATCH",
+    "path": "/v1/rules/{rule}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "lift_rule_lock",
+    "method": "POST",
+    "path": "/v1/rules/{rule}/lift",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
         "not_ready"
       ]
     }

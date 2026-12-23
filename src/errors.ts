@@ -71,7 +71,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 /** 401: the key is missing, wrong, or was rolled. */
 export class AuthenticationError extends APIError {}
 
-/** 404: no such account, order, position, request or symbol, or no such copier, webhook or route (`not_found`). */
+/** 404: no such account, order, position, request or symbol, or no such copier, webhook, rule or route (`not_found`). */
 export class NotFound extends APIError {}
 
 /**
@@ -82,8 +82,9 @@ export class NotFound extends APIError {}
  */
 export class InvalidRequest extends APIError {
   /**
-   * On a copier's 422 `invalid`: each field's messages, by the field's path in the request (such as
-   * `followers.0.settings.sizing.value`). Empty when the refusal names no field.
+   * On a copier's or rule's 422 `invalid`: each field's messages, by the field's path in the request
+   * (such as `followers.0.settings.sizing.value` or `stages.0.when.value`). Empty when the refusal
+   * names no field.
    */
   readonly fieldErrors: Record<string, string[]>;
 
@@ -102,7 +103,7 @@ export class InvalidRequest extends APIError {
 /**
  * 429 `rate_limited`: too many calls for the key or the client's address, or too many reads in
  * progress on the account. Nothing was sent. Reads and keyed trade calls wait `retryAfter` seconds and
- * try again on their own, while retries and time allow; copier and webhook changes never do.
+ * try again on their own, while retries and time allow; copier, webhook and rules changes never do.
  */
 export class RateLimited extends APIError {
   /** Seconds to wait before sending again, from the Retry-After header; null when it had none. */
@@ -115,8 +116,9 @@ export class RateLimited extends APIError {
 }
 
 /**
- * 409 from the copier or webhook API: the change doesn't fit what is there now (`conflict`,
- * `too_many_webhooks`, `endpoint_paused`, `not_retrying`, `not_replayable`). Nothing was changed.
+ * 409 from the copier, webhook or rules API: the change doesn't fit what is there now (`conflict`,
+ * such as deleting or lifting a rule that holds no lock, `too_many_webhooks`, `endpoint_paused`,
+ * `not_retrying`, `not_replayable`). Nothing was changed.
  */
 export class Conflict extends APIError {}
 
@@ -138,8 +140,19 @@ export class SymbolBusy extends APIError {
   }
 }
 
-/** 423 `kill_switch_engaged`: lift the kill switch to open new exposure. Nothing was sent. */
+/**
+ * 423 `kill_switch_engaged`: new orders and changes to pending orders are refused until it is
+ * lifted. When an automation rule engaged it, the message names the rule and when it lifts. Nothing
+ * was sent.
+ */
 export class KillSwitchEngaged extends APIError {}
+
+/**
+ * 423 `rule_blocked`: an automation rule on the account limits how much it may take on and this
+ * order would go past it. The message names the rule and its limit. Closing positions, cancelling
+ * orders and setting stops still work. Nothing was sent.
+ */
+export class RuleBlocked extends APIError {}
 
 /** 423 `billing_hold`: the account is close-only until the workspace's payment goes through. */
 export class BillingHold extends APIError {}
@@ -164,8 +177,8 @@ export class EngineBusy extends APIError {}
 
 /**
  * 503 `engine_unavailable` or 504 `engine_timeout` on a call that is safe to repeat, or 503
- * `host_unavailable`, `control_unavailable` or `not_ready` from the copier and webhook API, or 503
- * `hosted_ea_not_stopped` from engaging an account's kill switch: its Hosted EAs couldn't be
+ * `host_unavailable`, `control_unavailable` or `not_ready` from the copier, webhook and rules API,
+ * or 503 `hosted_ea_not_stopped` from engaging an account's kill switch: its Hosted EAs couldn't be
  * stopped, so the switch is not engaged and nothing was closed.
  */
 export class Unavailable extends APIError {}

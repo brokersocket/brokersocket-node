@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0 (23 Dec 2026)
+
+Automation rules, the `rule_blocked` error, new webhook event types, and the Trade copier's daily drawdown limit removed in favour of account rules. Built from the current API document.
+
+- Removed (breaking): the Trade copier's daily drawdown fields: `daily_drawdown_pct` from `FollowerSettings` and `FollowerSettingsInput`, `daily_drawdown_pct` and `daily_drawdown_limit_pct` from `CopierFollowerLive`, and `worst_daily_drawdown_pct` from `CopierScorecard`. To migrate, set a `daily_loss` or `max_drawdown` account rule with `client.rules` instead; `equity_protector` stays in the enums for older history.
+- Added: `client.rules`, covering the 13 operations under `/v1/rules`: `list`, `create`, `preview`, `status`, `get`, `update`, `delete`, `liftLock`, `presets`, `applyPreset`, `clone`, `executions` and `execution`. Answers are the API's JSON as it is, envelopes included. `preview` is a POST that stores nothing: it sends its body and is retried like a read, with the read options. Every other rules change is sent once and never retried, and `liftLock` takes the body as the API does (`{ confirm: true }`): the SDK never fills in `confirm`.
+- Added: `RuleBlocked` for `423 rule_blocked`: an automation rule on the account limits how much it may take on and the order would go past it; the message names the rule and its limit, and closing positions, cancelling orders and setting stops still work. It is never retried: nothing was sent. After an earlier attempt may have been sent, it ends as `OutcomeUnknown` with `RuleBlocked` as its cause.
+- Added: named types for the rules schemas and the `ListRulesQuery`, `RuleStatusQuery` and `RuleExecutionsQuery` query shapes, `KillSwitchLockView`, `RuleRefusal`, `locks` and `message` on `KillSwitchView`, `swap` on `CopierPosition`, and `connected` on `CopierFollowerLive`.
+- Added: webhook event types `rule.triggered`, `rule.warning`, `rule.locked`, `rule.unlocked` and `rule.attention`, and patterns `rules.*` and `rule.*`.
+- Changed: every rules call uses the 95 s attempt timeout copier calls use (the gateway waits up to 90 s for them too); webhooks keep 40 s. Rules refusals reuse the existing errors: `NotFound` (`not_found`), `InvalidRequest` (`invalid`, with `fieldErrors` by path such as `stages.0.when.value`), `Conflict` (`conflict`) and `Unavailable` (`host_unavailable`, `control_unavailable`, `not_ready`). `host_unavailable` on `liftLock` is not retried, as the lock's state is unknown.
+- Changed: lifting an account's kill switch takes off only the manual lock; when a rule holds the switch too, the answer still has `engaged: true` with the rules in `locks` and a `message` naming them. `resume` on a Follower now resumes one paused by `conflict` or `spec_drift`.
+- Changed: the README documents rules, the new error and events, the 65 operations, and the migration from `daily_drawdown_pct` to an account rule; the scorecard wording no longer mentions drawdown.
+- Spec: synced `openapi.json` with the published document: 65 operations (52 before, plus 13 under `/v1/rules`), `rule_blocked` and the reworded `kill_switch_engaged`, `KillSwitchView`'s `locks` and `message`, the new rules schemas, the new webhook event types and patterns, and the Trade copier field removals (`daily_drawdown_pct`, `daily_drawdown_limit_pct`, `worst_daily_drawdown_pct`) and additions (`swap`, `connected`).
+
 ## 0.6.1 (22 Dec 2026)
 
 Built from the current API document. No API or behavior changes from `0.6.0`.

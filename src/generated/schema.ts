@@ -409,7 +409,7 @@ export interface paths {
         post: operations["engage_kill_switch"];
         /**
          * Lift the kill switch
-         * @description Lifts the account's kill switch: new orders and changes to pending orders are accepted again, unless the account is close-only for an overdue payment (`billing_hold`), which lifting the kill switch doesn't lift. Lifting a switch that is not engaged changes nothing.
+         * @description Lifts the account's kill switch: new orders and changes to pending orders are accepted again, unless the account is close-only for an overdue payment (`billing_hold`), which lifting the kill switch doesn't lift. It takes off only the lock put on by engaging the switch. When a rule holds the switch too, it stays engaged: the answer has `engaged` true, the rules in `locks`, and a `message` naming them. Lifting a switch that is not engaged changes nothing.
          */
         delete: operations["lift_kill_switch"];
         options?: never;
@@ -552,7 +552,7 @@ export interface paths {
         head?: never;
         /**
          * Change a Follower
-         * @description Changes a Follower's settings (the fields you send; the rest keep their values, `max_lots` too), turns its copying off or on (`enabled`: closes of copied positions keep flowing while it is off), or resumes it after the equity protector paused it or a symbol went into `conflict` (`resume: true`, copying starts again with the Master's next trade).
+         * @description Changes a Follower's settings (the fields you send; the rest keep their values, `max_lots` too), turns its copying off or on (`enabled`: closes of copied positions keep flowing while it is off), or resumes it from a `conflict` or `spec_drift` pause (`resume: true`, copying starts again with the Master's next trade).
          */
         patch: operations["change_follower"];
         trace?: never;
@@ -670,7 +670,7 @@ export interface paths {
         };
         /**
          * Get a copier's scorecard
-         * @description How the copier did over its last days, for every Follower or one: delay, fill rate, slippage and the worst daily drawdown.
+         * @description How the copier did over its last days, for every Follower or one: delay, fill rate and slippage.
          */
         get: operations["copier_scorecard"];
         put?: never;
@@ -889,6 +889,218 @@ export interface paths {
          * @description Makes a `pending` or `retrying` delivery's next attempt now instead of on the schedule, and answers the delivery after it (at most 15 seconds). If another attempt of it is already under way, none is added and the answer is the delivery as it stands. The webhook must be active.
          */
         post: operations["retry_webhook_delivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List rules
+         * @description Every rule of the key's workspace, oldest first, with its definition, summary and state. Filter by account, scope or status. A foreign account is 404.
+         */
+        get: operations["list_rules"];
+        put?: never;
+        /**
+         * Create a rule
+         * @description Makes a rule on one account of the key's workspace. The definition is checked for its template and against the account's other rules; two live rules with overlapping position scopes cannot both take `partial_close` or both set levels. An account holds at most 30 rules. A new rule starts at once (or as a dry run with `monitor_only`) and is pushed to the account's host. The rule records the workspace's owner as its maker.
+         */
+        post: operations["create_rule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a rule
+         * @description Checks a definition as saving it would, for its template and against the account's other rules, and says it in words. It stores nothing. An unknown template or account is refused; a definition that has the wrong shape or fails its checks answers 200 with `errors`, a field and its messages, keyed by path such as `stages.0.when.value`.
+         */
+        post: operations["preview_rule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List preset packs
+         * @description The ready-made packs of account rules. Each lists the numbers it takes and the rules it makes, built with nothing filled in. Apply a pack to accounts with `POST /v1/rules/presets/{pack}/apply`.
+         */
+        get: operations["list_rule_presets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/presets/{pack}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a preset pack
+         * @description Makes the pack's rules on every account named, all or none. Fill the pack's `inputs`; every value must be above 0. The account holds at most 30 rules, and the same overlap checks as saving a rule apply. Each rule starts live (or as a dry run with `monitor_only`) and is pushed to its host.
+         */
+        post: operations["apply_rule_preset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clone rules
+         * @description Copies rules of the workspace to other accounts of the workspace, each turned on or paused as it is (or as `monitor_only` says). Copies keep their definitions; on a copier follower, copied trades are excluded when the source account was not one. A warning notes symbol names that may differ on another broker server, or a fixed starting equity. All or none are made.
+         */
+        post: operations["clone_rules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/executions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List executions
+         * @description A page of the workspace's Execution log, newest first. Kept 90 days; executions outlive their rule. Filter by account, rule, outcome or start time, and pass `next` from a page as `cursor` for the next, older page.
+         */
+        get: operations["list_rule_executions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/executions/{execution}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an execution
+         * @description One execution from the workspace's Execution log, by the `id` an execution in the list carries (not its `execution` token). Another workspace's execution is 404.
+         */
+        get: operations["rule_execution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get rule status
+         * @description How the workspace's rules stand now: for each account that has rules (or only the one `account` names), its engine's live answer with connection, currency, balance, equity, kill switch, each rule's state, meters and lock. An account whose host does not answer is shown as stored, with `answered: false` and empty figures. This reads the engines, so it can wait a few seconds.
+         */
+        get: operations["rule_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/{rule}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a rule
+         * @description One rule of the key's workspace, by its id. Another workspace's rule is 404.
+         */
+        get: operations["rule"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a rule
+         * @description Deletes a rule from the workspace and drops it from its account's next pushed set. A rule that holds a lock on its account cannot be deleted: lift its lock first (409). A deleted rule's executions stay in the Execution log.
+         */
+        delete: operations["delete_rule"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a rule
+         * @description Renames a rule, edits its definition, turns it on or off, or switches its dry run. Its template stays. A saved rule can't switch between positions and the whole account. An edited definition raises `version`; pausing only raises the account's rules revision. A change is pushed to the account's host and the rule is answered with any warnings. Sending the same values changes nothing.
+         */
+        patch: operations["update_rule"];
+        trace?: never;
+    };
+    "/v1/rules/{rule}/lift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lift a rule's lock
+         * @description Lifts the lock this rule holds on its account, on the account's engine first. Trading opens again at once if no other lock is held; the rule is suspended until its next reset (for a session rule, until the closed window ends), and a `max_drawdown` rule restarts from the current equity. Send `confirm: true`. A rule that holds no lock answers 409; a host that does not answer answers 503 `host_unavailable`.
+         */
+        post: operations["lift_rule_lock"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1382,6 +1594,37 @@ export interface components {
              */
             time_done_msc: number;
         };
+        /** @description One thing holding the account's kill switch. */
+        KillSwitchLockView: {
+            /**
+             * @description `manual` (the API, the dashboard or a TradingView alert engaged it) or `rule` (an automation
+             *     rule did).
+             */
+            source: string;
+            /** @description The automation rule's id. Null for the manual lock, as are `name` and `template`. */
+            rule?: string | null;
+            /** @description The rule's name. */
+            name?: string | null;
+            /** @description The rule's template, for example `daily_loss`. */
+            template?: string | null;
+            /**
+             * Format: int64
+             * @description When it was put on: milliseconds since 1970 (UTC).
+             */
+            since_ms: number;
+            /**
+             * Format: int64
+             * @description When the rule lifts it by itself: milliseconds since 1970 (UTC). Null when only a person does.
+             */
+            auto_lift_at_ms?: number | null;
+            /**
+             * @description Whether the kill switch closes positions and cancels pending orders while this holds it. When
+             *     no lock does, it only refuses new orders and changes to pending orders.
+             */
+            flatten: boolean;
+            /** @description Why it is on, in a sentence. */
+            message: string;
+        };
         /** @description The kill switch engaged, but the terminal did not answer, so nothing was closed. */
         KillSwitchNotConnected: {
             /** @description `account_not_connected`. */
@@ -1432,6 +1675,13 @@ export interface components {
              * @description The deviation, in points, its closing deals carry. Null when it is not engaged.
              */
             deviation?: number | null;
+            /**
+             * @description What holds it, oldest first: it stays engaged until each is lifted. Empty when it is not
+             *     engaged.
+             */
+            locks: components["schemas"]["KillSwitchLockView"][];
+            /** @description Only when lifting the kill switch left it engaged: which automation rule still holds it. */
+            message?: string;
         };
         /**
          * @description A pending order's new levels. `price`, `sl`, `tp` and `type_time` are all required, as the terminal
@@ -2248,10 +2498,8 @@ export interface components {
             max_price_distance: components["schemas"]["CopierPriceDistanceOpen"] | null;
             /** @description Widens the copied stop loss away from the entry: `pips` in the Follower symbol's pips, `percent` of the Follower's entry price. The take profit is not changed, and `risk_pct` sizes at the widened stop loss. `null` when it is off. */
             sl_buffer: components["schemas"]["CopierPriceDistanceOpen"] | null;
-            /** @description The equity protector's daily drawdown limit in percent, or `null` when it is off. */
-            daily_drawdown_pct: number | null;
         };
-        /** @description Follower settings to set. When a Follower is added, a field left out gets its default; when one is changed, a field left out keeps its value. `null` is the same as leaving a field out, except for `max_lots` (no cap), `max_price_distance` (the price guard off), `sl_buffer` (no buffer) and `daily_drawdown_pct` (the equity protector off). `copy_sl` and `copy_tp` refuse `null`. A field not listed here is refused. */
+        /** @description Follower settings to set. When a Follower is added, a field left out gets its default; when one is changed, a field left out keeps its value. `null` is the same as leaving a field out, except for `max_lots` (no cap), `max_price_distance` (the price guard off) and `sl_buffer` (no buffer). `copy_sl` and `copy_tp` refuse `null`. A field not listed here is refused. Daily loss and drawdown limits on an account are set with rules (`POST /v1/rules`). */
         FollowerSettingsInput: {
             /** @description `mode` and `value`, both. Default: `balance_ratio`, 1.0. */
             sizing?: components["schemas"]["CopierSizing"] | null;
@@ -2279,8 +2527,6 @@ export interface components {
             max_price_distance?: components["schemas"]["CopierPriceDistance"] | null;
             /** @description Widens the copied stop loss away from the entry: `pips` in the Follower symbol's pips, `percent` of the Follower's entry price. The take profit is not changed, and `risk_pct` sizes at the widened stop loss. `unit` and `value`, both, or `null` for no buffer. Default: off. */
             sl_buffer?: components["schemas"]["CopierPriceDistance"] | null;
-            /** @description Above 0 and below 100, or `null` for off. Default: off. */
-            daily_drawdown_pct?: number | null;
         };
         /** @description A Follower in a copier list. */
         CopierFollowerBrief: {
@@ -2306,7 +2552,7 @@ export interface components {
              */
             hop: "same_host" | "cross_host" | (string & {});
             /**
-             * @description What the Follower's host last reported, or `null` before it has.
+             * @description What the Follower's host last reported, or `null` before it has. `equity_protector` appears only in older history (the copier's former daily drawdown limit).
              * @enum {string|null}
              */
             engine_status: "synced" | "paused" | "conflict" | "spec_drift" | "stalled" | "equity_protector" | "kill_switch" | "billing_hold" | "disconnected" | null | (string & {});
@@ -2567,6 +2813,8 @@ export interface components {
             tp: number | null;
             /** @description The floating profit in the account currency. */
             profit: number | null;
+            /** @description The swap charged or paid so far, in the account currency. `profit` doesn't include it. `null` when the terminal doesn't report it. */
+            swap: number | null;
         };
         /** @description The Master as its host reports it now. */
         CopierMasterLive: {
@@ -2605,8 +2853,10 @@ export interface components {
             follower: string;
             /** @description The Follower's account id. */
             account: string;
+            /** @description Whether its terminal is connected to the broker. `false` too when its host didn't answer, or has no word on it yet. */
+            connected: boolean;
             /**
-             * @description Its copy status. `disconnected` too when its host didn't answer, or has no word on it yet.
+             * @description Its copy status. `disconnected` too when its host didn't answer, or has no word on it yet. `equity_protector` appears only in older history (the copier's former daily drawdown limit).
              * @enum {string}
              */
             status: "synced" | "paused" | "conflict" | "spec_drift" | "stalled" | "equity_protector" | "kill_switch" | "billing_hold" | "disconnected" | (string & {});
@@ -2628,10 +2878,6 @@ export interface components {
             open_copies: number | null;
             /** @description Every open position on the account, copied or not. */
             positions: components["schemas"]["CopierPosition"][];
-            /** @description How far equity is below the broker day's starting balance now, in percent. */
-            daily_drawdown_pct: number | null;
-            /** @description The equity protector's limit, or `null` when it is off. */
-            daily_drawdown_limit_pct: number | null;
             /** @description When the host last read the account, in Unix milliseconds. */
             last_snapshot_ms: number | null;
             /**
@@ -2698,7 +2944,7 @@ export interface components {
              */
             result: "filled" | "skipped" | "failed" | "pending" | (string & {});
             /**
-             * @description Why: `copied` and `max_lots` (capped) are fills; the rest say why a copy was skipped or failed.
+             * @description Why: `copied` and `max_lots` (capped) are fills; the rest say why a copy was skipped or failed. `equity_protector` appears only in older history (the copier's former daily drawdown limit).
              * @enum {string}
              */
             code: "copied" | "max_lots" | "stale_price" | "stale_age" | "unmapped_symbol" | "kill_switch" | "conflict" | "follower_unreachable" | "billing_hold" | "spec_drift" | "paused" | "equity_protector" | "below_min_lot" | "sizing_refused" | "broker_rejected" | "unknown_outcome" | "not_copied_existing" | (string & {});
@@ -2786,7 +3032,7 @@ export interface components {
              */
             result: "filled" | "skipped" | "failed" | "pending" | (string & {});
             /**
-             * @description Why: `copied` and `max_lots` (capped) are fills; the rest say why a copy was skipped or failed.
+             * @description Why: `copied` and `max_lots` (capped) are fills; the rest say why a copy was skipped or failed. `equity_protector` appears only in older history (the copier's former daily drawdown limit).
              * @enum {string}
              */
             code: "copied" | "max_lots" | "stale_price" | "stale_age" | "unmapped_symbol" | "kill_switch" | "conflict" | "follower_unreachable" | "billing_hold" | "spec_drift" | "paused" | "equity_protector" | "below_min_lot" | "sizing_refused" | "broker_rejected" | "unknown_outcome" | "not_copied_existing" | (string & {});
@@ -2838,7 +3084,7 @@ export interface components {
             median_delay_ms: number | null;
             /** @description The 95th percentile of the same. */
             p95_delay_ms: number | null;
-            /** @description 0 to 1. Deliberate skips (`paused`, `kill_switch`, `billing_hold`, `equity_protector`, `not_copied_existing`) and mirrored pending orders count neither for nor against it. */
+            /** @description 0 to 1. Deliberate skips (`paused`, `kill_switch`, `billing_hold`, `equity_protector`, `not_copied_existing`) and mirrored pending orders count neither for nor against it. `equity_protector` appears only in older history (the copier's former daily drawdown limit). */
             fill_rate: number | null;
             /** @description The average slippage of filled copies, in pips. */
             avg_slippage_pips: number | null;
@@ -2846,8 +3092,6 @@ export interface components {
             avg_slippage_money: number | null;
             /** @description That currency. */
             currency: string | null;
-            /** @description The worst daily drawdown a Follower reported. */
-            worst_daily_drawdown_pct: number | null;
             /** @description When a Follower's host last read its account, in Unix milliseconds. */
             last_snapshot_ms: number | null;
         };
@@ -2883,19 +3127,19 @@ export interface components {
             settings?: components["schemas"]["FollowerSettingsInput"] | null;
             /** @description `false` turns its copying off (closes keep flowing); `true` turns it back on. */
             enabled?: boolean | null;
-            /** @description `true` resumes a Follower the equity protector paused, or a symbol in `conflict`. `false` is refused. */
+            /** @description `true` resumes a Follower paused by `conflict` or `spec_drift`. `false` is refused. */
             resume?: boolean | null;
         };
         /**
-         * @description One of the 13 webhook event types, in catalog order: Trading, then Account health, then TradingView.
+         * @description One of the 18 webhook event types, in catalog order: Trading, then Account health, then TradingView, then Rules.
          * @enum {string}
          */
-        WebhookEventType: "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | (string & {});
+        WebhookEventType: "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "rule.triggered" | "rule.warning" | "rule.locked" | "rule.unlocked" | "rule.attention" | (string & {});
         /**
-         * @description A subscription pattern: `*` for every event, an event type such as `deal.created`, a group (`trading.*`, `account_health.*`, `tradingview.*`), or a prefix (`deal.*`, `request.*`, `order.*`, `account.*`, `kill_switch.*`, `billing_hold.*`, `alert.*`, `delivery.*`). `account.*` covers the three `account.` events only, not the whole Account health group. `webhook.test` is not a pattern.
+         * @description A subscription pattern: `*` for every event, an event type such as `deal.created`, a group (`trading.*`, `account_health.*`, `tradingview.*`, `rules.*`), or a prefix (`deal.*`, `request.*`, `order.*`, `account.*`, `kill_switch.*`, `billing_hold.*`, `alert.*`, `delivery.*`, `rule.*`). `account.*` covers the three `account.` events only, not the whole Account health group. `webhook.test` is not a pattern.
          * @enum {string}
          */
-        WebhookEventPattern: "*" | "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "trading.*" | "account_health.*" | "tradingview.*" | "deal.*" | "request.*" | "order.*" | "account.*" | "kill_switch.*" | "billing_hold.*" | "alert.*" | "delivery.*";
+        WebhookEventPattern: "*" | "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "rule.triggered" | "rule.warning" | "rule.locked" | "rule.unlocked" | "rule.attention" | "trading.*" | "account_health.*" | "tradingview.*" | "rules.*" | "deal.*" | "request.*" | "order.*" | "account.*" | "kill_switch.*" | "billing_hold.*" | "alert.*" | "delivery.*" | "rule.*";
         /** @description A signing secret rotation whose 24 hour window is still open. During it every attempt is signed with the new secret and the previous one. */
         WebhookRotation: {
             /**
@@ -3084,7 +3328,7 @@ export interface components {
              * @description The event's type, or `webhook.test` for a test.
              * @enum {string}
              */
-            event_type: "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "webhook.test" | (string & {});
+            event_type: "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "rule.triggered" | "rule.warning" | "rule.locked" | "rule.unlocked" | "rule.attention" | "webhook.test" | (string & {});
             endpoint: components["schemas"]["WebhookDeliveryEndpoint"];
             /** @description The account the event happened on, or `null` for an event with no account. */
             account: components["schemas"]["WebhookDeliveryAccount"] | null;
@@ -3224,7 +3468,7 @@ export interface components {
              * @description The event's type, or `webhook.test` for a test.
              * @enum {string}
              */
-            event_type: "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "webhook.test" | (string & {});
+            event_type: "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "rule.triggered" | "rule.warning" | "rule.locked" | "rule.unlocked" | "rule.attention" | "webhook.test" | (string & {});
             endpoint: components["schemas"]["WebhookDeliveryEndpoint"];
             /** @description The account the event happened on, or `null` for an event with no account. */
             account: components["schemas"]["WebhookDeliveryAccount"] | null;
@@ -3303,11 +3547,1312 @@ export interface components {
             /** @description What went wrong and what to do. */
             message: string;
         };
+        /** @description A refusal from the Rules API. `errors` comes with `invalid` only: each field's messages, keyed by the field's path in the request or definition (such as `stages.0.when.value` or `inputs.profit_target`). It is empty when the body or query string as a whole isn't the call's shape, and `message` then says what is wrong. Over an API key, `forbidden` never comes back: the key acts for the workspace. */
+        RuleRefusal: {
+            /**
+             * @description Why the call was refused.
+             * @enum {string}
+             */
+            error: "not_found" | "invalid" | "conflict" | "forbidden" | "host_unavailable" | (string & {});
+            /** @description What went wrong, in a sentence. On `invalid`, the first field's message. */
+            message: string;
+            /** @description On `invalid` only: each field's messages, by the field's path. */
+            errors?: {
+                [key: string]: string[];
+            };
+        };
         /**
-         * @description A subscription pattern: `*` for every event, an event type such as `deal.created`, a group (`trading.*`, `account_health.*`, `tradingview.*`), or a prefix (`deal.*`, `request.*`, `order.*`, `account.*`, `kill_switch.*`, `billing_hold.*`, `alert.*`, `delivery.*`). `account.*` covers the three `account.` events only, not the whole Account health group. `webhook.test` is not a pattern.
+         * @description The rule template. Position templates are `breakeven` (Auto breakeven), `trailing_stop` (Trailing stop), `profit_ladder` (Profit ladder), `default_levels` (Default SL / TP) and `max_hold` (Max hold time). Account templates are `daily_loss` (Daily loss limit), `daily_profit` (Daily profit lock), `consistency` (Consistency guard), `max_drawdown` (Max drawdown), `overtrading` (Overtrading guard) and `session` (Trading hours & flat times). `custom` takes either scope and the same triggers and actions.
          * @enum {string}
          */
-        WebhookEventPatternOpen: "*" | "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "trading.*" | "account_health.*" | "tradingview.*" | "deal.*" | "request.*" | "order.*" | "account.*" | "kill_switch.*" | "billing_hold.*" | "alert.*" | "delivery.*" | (string & {});
+        RuleTemplate: "breakeven" | "trailing_stop" | "profit_ladder" | "default_levels" | "max_hold" | "daily_loss" | "daily_profit" | "consistency" | "max_drawdown" | "overtrading" | "session" | "custom";
+        /**
+         * @description The rule's status: `locked` while it holds a lock, `attention` when it needs you, `paused` while it is off, `pending` until the account's host has taken the current revision, `suspended` after someone lifted its lock, until `suspended_until`, then `dry_run` (monitor only) or `active`.
+         * @enum {string}
+         */
+        RuleState: "active" | "dry_run" | "paused" | "locked" | "attention" | "pending" | "suspended" | (string & {});
+        /** @description The rule in plain words, as the dashboard, the API and previews show it. */
+        RuleSummary: {
+            /** @description Which trades: `EURUSD, GBPUSD · Magic 4201`, `All symbols` or `Whole account`. */
+            scope: string;
+            /** @description The first stage's trigger, such as `At 500 profit`. */
+            trigger: string;
+            /** @description What it does, and every later stage in full. */
+            actions: string;
+            /** @description The trigger and the actions as one text. */
+            sentence: string;
+        };
+        /** @description The account a rule runs on, as rules name it. */
+        RuleAccount: {
+            /** @description The account's id (`acc_...`). */
+            id: string;
+            /** @description The account's name, its server and login. */
+            name: string;
+            /** @description The broker server. */
+            server: string;
+            /** @description The broker login. */
+            login: number;
+            /**
+             * @description The account's platform.
+             * @enum {string}
+             */
+            platform: "mt5" | "mt4" | "ctrader" | (string & {});
+            /** @description Whether it is the workspace's sandbox account. */
+            sandbox: boolean;
+        };
+        /** @description The lock a rule holds on its account, as the control plane last recorded it. */
+        RuleLock: {
+            /** @description When the lock was recorded, in RFC 3339. */
+            locked_at: string;
+            /** @description When the lock lifts by itself, in RFC 3339, or `null` when it stays until someone lifts it. */
+            auto_lift_at: string | null;
+            /** @description Why the rule locked the account. */
+            message: string;
+        };
+        /** @description Why the rule needs attention. */
+        RuleAttention: {
+            /** @description When it first needed attention, in RFC 3339. */
+            since: string;
+            /** @description What it needs attention for. */
+            message: string;
+        };
+        /** @description One lock holding an account's kill switch: a rule's lock or the manual lock. */
+        RuleKillSwitchLock: {
+            /**
+             * @description Whether a rule or a person put the lock on.
+             * @enum {string}
+             */
+            source: "manual" | "rule" | (string & {});
+            /** @description The rule's id for a rule's lock, or `null` for the manual lock. */
+            rule: string | null;
+            /** @description The rule's name, or `null` for the manual lock. */
+            name: string | null;
+            /** @description The rule's template, or `null` for the manual lock. */
+            template: string | null;
+            /** @description When the lock was put on, in Unix milliseconds. */
+            since_ms: number;
+            /** @description When the lock lifts by itself, in Unix milliseconds, or `null` when it stays until someone lifts it. */
+            auto_lift_at_ms: number | null;
+            /** @description Whether trading was flattened when the lock went on. */
+            flatten: boolean;
+            /** @description Why the lock is on. */
+            message: string;
+        };
+        /** @description An account's kill switch: whether it is engaged, and what holds it on. */
+        RuleKillSwitch: {
+            /** @description Whether the kill switch is engaged. It is engaged while any lock is held. */
+            engaged: boolean;
+            /** @description Every lock holding it, the manual lock and each rule's lock. */
+            locks: components["schemas"]["RuleKillSwitchLock"][];
+        };
+        /** @description One measured limit of an account rule, as its engine last evaluated it. */
+        RuleMeter: {
+            /**
+             * @description Which limit is measured. `profit_lock` is the daily profit or pullback guard; `losses_in_a_row`, `trades_today`, `open_positions` and `open_lots` are the overtrading limits.
+             * @enum {string}
+             */
+            kind: "daily_loss" | "daily_profit" | "profit_lock" | "consistency" | "drawdown" | "losses_in_a_row" | "trades_today" | "open_positions" | "open_lots" | (string & {});
+            /**
+             * @description What the figures are counted in.
+             * @enum {string}
+             */
+            unit: "money" | "count" | "lots" | (string & {});
+            /** @description How much of the limit is used, never negative. */
+            used: number;
+            /** @description The limit in force. */
+            limit: number;
+            /** @description How much of the limit is left. */
+            remaining: number;
+            /** @description The signed figure measured: today's profit or loss, equity, or a count. */
+            value: number;
+            /** @description The equity floor or peak the figure is measured against, or `null`. */
+            level: number | null;
+            /** @description The balance at the start of the trading day, or `null` when it doesn't apply. */
+            day_start_balance: number | null;
+            /** @description The equity at the start of the trading day, or `null` when it doesn't apply. */
+            day_start_equity: number | null;
+            /** @description Whether the day's start was worked out after the day had begun. */
+            estimated: boolean;
+        };
+        /** @description Why a rule needs attention, as its engine reports it. */
+        RuleEngineAttention: {
+            /** @description When it first needed attention, in Unix milliseconds. */
+            since_ms: number;
+            /** @description A short code for why. */
+            reason: string;
+            /** @description What it needs attention for. */
+            message: string;
+        };
+        /** @description One rule as its account's engine last reported it. When the engine does not answer, the control plane fills it in from the stored rule and reports no meters. */
+        RuleStatus: {
+            /** @description The rule's id (`rl_...`). */
+            rule: string;
+            /**
+             * @description The engine's live state: `watching`, `waiting` for a trigger or data, `dry_run`, `locked`, `suspended` until the next reset after a lift, `attention` or `paused`.
+             * @enum {string}
+             */
+            state: "watching" | "waiting" | "dry_run" | "locked" | "suspended" | "attention" | "paused" | (string & {});
+            /** @description What the rule is waiting for, or `null`. */
+            waiting_for: string | null;
+            lock: components["schemas"]["RuleKillSwitchLock"] | null;
+            /** @description When a suspended rule resumes, in Unix milliseconds, or `null`. */
+            suspended_until_ms: number | null;
+            /** @description When the account's next daily reset is, in Unix milliseconds, or `null`. */
+            next_reset_ms: number | null;
+            /** @description The account rule's measured limits. */
+            meters: components["schemas"]["RuleMeter"][];
+            /** @description How many open positions the rule manages. */
+            managed_positions: number;
+            attention: components["schemas"]["RuleEngineAttention"] | null;
+            /** @description When the rule last ran, in Unix milliseconds, or `null`. */
+            last_run_ms: number | null;
+        };
+        /** @description How one account's rules stand now, as its engine answers or as stored when it doesn't. */
+        RuleAccountStatus: {
+            account: components["schemas"]["RuleAccount"];
+            /** @description Whether the account's terminal is connected to the broker. */
+            connected: boolean;
+            /** @description The account's currency, or `null` when its host did not answer. */
+            currency: string | null;
+            /** @description The account's balance, or `null` when its host did not answer. */
+            balance: number | null;
+            /** @description The account's equity, or `null` when its host did not answer. */
+            equity: number | null;
+            /** @description Whether the account's host answered. `false`: the figures are empty and the rules are as stored. */
+            answered: boolean;
+            kill_switch: components["schemas"]["RuleKillSwitch"] | null;
+            /** @description Each rule's live state. */
+            rules: components["schemas"]["RuleStatus"][];
+        };
+        /** @description How the workspace's rules stand now per account. */
+        RuleStatusList: {
+            /** @description Each account that has rules, or the one named by `account`. */
+            accounts: components["schemas"]["RuleAccountStatus"][];
+        };
+        /** @description Which positions a position rule manages. Empty lists mean every symbol or every magic. */
+        RulePositionScope: {
+            /**
+             * @description Always `position`.
+             * @constant
+             */
+            type: "position";
+            /** @description The broker's symbol names; empty is every symbol. */
+            symbols?: string[];
+            /**
+             * @description Which side to manage.
+             * @enum {string}
+             */
+            side?: "all" | "buy" | "sell";
+            /** @description The magic numbers; empty is every magic. */
+            magics?: number[];
+            /** @description Text the position's comment holds, in any case (1 to 64 characters), or `null` for any comment. */
+            comment?: string | null;
+            /** @description Whether to leave out positions the Trade copier opened. Default `true`. */
+            exclude_copier_trades?: boolean;
+            /** @description Whether to leave out positions Hosted EAs opened. Default `false`. */
+            exclude_hosted_ea_trades?: boolean;
+            /**
+             * @description `new` watches positions opened at or after the rule was last turned on (default); `all` also watches those already open then.
+             * @enum {string}
+             */
+            positions?: "new" | "all";
+        };
+        /** @description An account rule watches the whole account. */
+        RuleAccountScope: {
+            /**
+             * @description Always `account`.
+             * @constant
+             */
+            type: "account";
+        };
+        /**
+         * @description A day of the week.
+         * @enum {string}
+         */
+        RuleDay: "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+        /** @description An amount and its unit for an account trigger. A money amount is above 0; a percentage is above 0 and at most 100. */
+        RuleAccountMeasure: {
+            /**
+             * @description `money` is account currency; `percent` is a share of the stated base.
+             * @enum {string}
+             */
+            unit: "money" | "percent";
+            /** @description The amount, above 0. A percentage is at most 100. */
+            value: number;
+        };
+        /** @description How far past entry to move the stop. A pips amount is in the symbol's pips; a money amount is in account currency. */
+        RuleOffsetMeasure: {
+            /**
+             * @description `pips` or account currency `money`.
+             * @enum {string}
+             */
+            unit: "pips" | "money";
+            /** @description The offset, 0 or more. */
+            value: number;
+        };
+        /** @description How far the trailing stop follows the best price. A `price_percent` is a percentage of the price, above 0 and at most 100; `pips` and `money` are above 0. */
+        RuleTrailDistance: {
+            /**
+             * @description `pips`, `price_percent` or account currency `money`.
+             * @enum {string}
+             */
+            unit: "pips" | "price_percent" | "money";
+            /** @description The distance, above 0. */
+            value: number;
+        };
+        /** @description A stop loss distance to fill when the position has none. `balance_percent` is a percentage of the account balance, above 0 and at most 100; `pips` and `money` are above 0. */
+        RuleStopLevel: {
+            /**
+             * @description `pips`, account currency `money` or `balance_percent` of the account balance.
+             * @enum {string}
+             */
+            unit: "pips" | "money" | "balance_percent";
+            /** @description The distance, above 0. */
+            value: number;
+        };
+        /** @description A take profit distance to fill when the position has none. `r` is a multiple of the stop loss distance (the existing stop or the one just set); `balance_percent` is above 0 and at most 100; the others are above 0. */
+        RuleTargetLevel: {
+            /**
+             * @description `pips`, account currency `money`, `balance_percent` of the account balance or `r` of the stop loss distance.
+             * @enum {string}
+             */
+            unit: "pips" | "money" | "balance_percent" | "r";
+            /** @description The distance, above 0. */
+            value: number;
+        };
+        /** @description A weekly trading window. `to` before `from` runs past midnight and belongs to the day it starts. Times are `HH:MM`; `to` may be up to `24:00`. */
+        RuleWindow: {
+            /** @description At least one day, each once. */
+            days: components["schemas"]["RuleDay"][];
+            /** @description Start time, `HH:MM` from `00:00` to `23:59`. */
+            from: string;
+            /** @description End time, `HH:MM` from `00:00` to `24:00`, different from `from`. */
+            to: string;
+        };
+        /** @description A weekly blackout, in the session's time zone. */
+        RuleBlackoutWeekly: {
+            /**
+             * @description Always `weekly`.
+             * @constant
+             */
+            type: "weekly";
+            /** @description At least one day, each once. */
+            days: components["schemas"]["RuleDay"][];
+            /** @description Start time, `HH:MM`. */
+            from: string;
+            /** @description End time, `HH:MM` up to `24:00`. */
+            to: string;
+        };
+        /** @description A one-off blackout, in the session's time zone. Dates and times are `YYYY-MM-DDTHH:MM`. */
+        RuleBlackoutDated: {
+            /**
+             * @description Always `dated`.
+             * @constant
+             */
+            type: "dated";
+            /** @description Start, `YYYY-MM-DDTHH:MM` in the session's time zone. */
+            start: string;
+            /** @description End, `YYYY-MM-DDTHH:MM`, after the start. */
+            end: string;
+        };
+        /** @description A weekly or dated blackout. */
+        RuleBlackout: components["schemas"]["RuleBlackoutWeekly"] | components["schemas"]["RuleBlackoutDated"];
+        /** @description A time every day when the rule closes positions and cancels pending orders until reopened. Times are `HH:MM`; when `reopen` is earlier than `at`, it reopens the next day. */
+        RuleDailyFlat: {
+            /** @description Flat time, `HH:MM`. */
+            at: string;
+            /** @description Reopen time, `HH:MM`, different from `at`. */
+            reopen: string;
+        };
+        /** @description A weekend close: closed from Friday's `close_at` minus `minutes_before` until `reopen_at` on `reopen_day`. */
+        RuleWeekend: {
+            /** @description Friday close time, `HH:MM` up to `24:00`. */
+            close_at: string;
+            /** @description Minutes before the close to flatten, 0 to 1440. */
+            minutes_before: number;
+            /**
+             * @description Day to reopen: Saturday, Sunday or Monday.
+             * @enum {string}
+             */
+            reopen_day: "sat" | "sun" | "mon";
+            /** @description Reopen time, `HH:MM`. */
+            reopen_at: string;
+        };
+        /** @description Position trigger: true at once when a matching position is seen. */
+        RuleWhenOpened: {
+            /**
+             * @description Always `opened`.
+             * @constant
+             */
+            type: "opened";
+        };
+        /** @description Position trigger: fires when the position's floating profit reaches or exceeds `value`. `money` is account currency; `pips` is the symbol's pips; `balance_percent` is a share of account balance (above 0 and at most 100); `r` is multiples of the initial risk `|entry - initial SL|` (a position with no initial stop waits and never fires); `tp_percent` is the share of the way from entry to take profit (above 0 and at most 100, and needs a take profit). Later profit stages of the same unit must have higher values. */
+        RuleWhenProfit: {
+            /**
+             * @description Always `profit`.
+             * @constant
+             */
+            type: "profit";
+            /**
+             * @description What the profit is counted in.
+             * @enum {string}
+             */
+            unit: "money" | "pips" | "balance_percent" | "r" | "tp_percent";
+            /** @description The profit target, above 0. */
+            value: number;
+        };
+        /** @description Position trigger: fires once the position has been open longer than `minutes` (1 to 525600, up to 365 days) and the `only` condition holds. */
+        RuleWhenHeld: {
+            /**
+             * @description Always `held`.
+             * @constant
+             */
+            type: "held";
+            /** @description Minutes open, 1 to 525600. */
+            minutes: number;
+            /**
+             * @description `any` (default), `losing` for floating profit below 0, or `below` for floating profit below `below`.
+             * @enum {string}
+             */
+            only?: "any" | "losing" | "below";
+            /** @description The floating profit in account currency to compare with when `only` is `below` (may be negative); required then, otherwise omit or `null`. */
+            below?: number | null;
+        };
+        /** @description Account trigger: today's loss reaches the limit, measured from the day-start balance, day-start equity or the higher of the two. A `percent` value is above 0 and at most 100; `money` is account currency above 0. */
+        RuleWhenDailyLoss: {
+            /**
+             * @description Always `daily_loss`.
+             * @constant
+             */
+            type: "daily_loss";
+            /**
+             * @description `money` in account currency or `percent` of the basis.
+             * @enum {string}
+             */
+            unit: "money" | "percent";
+            /** @description The loss limit, above 0. */
+            value: number;
+            /**
+             * @description What the limit is measured from: the balance or equity at the start of the trading day, or the higher of the two.
+             * @enum {string}
+             */
+            basis: "balance" | "equity" | "higher";
+        };
+        /** @description Account trigger: today's profit from the day-start balance reaches `value`. A `percent` value is of the day-start balance, above 0 and at most 100; `money` is account currency above 0. */
+        RuleWhenDailyProfit: {
+            /**
+             * @description Always `daily_profit`.
+             * @constant
+             */
+            type: "daily_profit";
+            /**
+             * @description `money` in account currency or `percent` of the day-start balance.
+             * @enum {string}
+             */
+            unit: "money" | "percent";
+            /** @description The profit limit, above 0. */
+            value: number;
+        };
+        /** @description Account trigger: arms once today's profit reaches `activation`, then fires when profit falls `pullback` below today's peak. A percent activation is of the day-start balance; a percent pullback is of the peak profit. Both values are above 0. */
+        RuleWhenDailyProfitPullback: {
+            /**
+             * @description Always `daily_profit_pullback`.
+             * @constant
+             */
+            type: "daily_profit_pullback";
+            activation: components["schemas"]["RuleAccountMeasure"];
+            pullback: components["schemas"]["RuleAccountMeasure"];
+        };
+        /** @description Account trigger: today's profit reaches the daily cap `profit_target × percent × buffer_percent`. `profit_target` is in account currency, above 0; `percent` and `buffer_percent` are above 0 and at most 100. */
+        RuleWhenConsistencyTarget: {
+            /**
+             * @description Always `consistency_target`.
+             * @constant
+             */
+            type: "consistency_target";
+            /** @description The profit target in account currency, above 0. */
+            profit_target: number;
+            /** @description The share of the target allowed in a day, above 0 and at most 100. */
+            percent: number;
+            /** @description The buffer share, above 0 and at most 100. */
+            buffer_percent: number;
+        };
+        /** @description Account trigger: today's profit reaches a share of all profit since `cycle_start` (00:00 in the reset's time zone, today included). With `p = percent × buffer_percent / 10000`, the cap is `p × C / (1 - p)`, where `C` is realised profit since `cycle_start` before today. `C <= 0` means no cap yet. `percent` is above 0 and below 100; `buffer_percent` is above 0 and at most 100. */
+        RuleWhenConsistencyDynamic: {
+            /**
+             * @description Always `consistency_dynamic`.
+             * @constant
+             */
+            type: "consistency_dynamic";
+            /** @description The share of the cycle's profit allowed in a day, above 0 and below 100. */
+            percent: number;
+            /** @description The buffer share, above 0 and at most 100. */
+            buffer_percent: number;
+            /** @description The cycle's first day, `YYYY-MM-DD`. */
+            cycle_start: string;
+        };
+        /** @description Account trigger: equity falls to or below the drawdown floor. `floor` is `static` (below the starting equity `start_equity`, or the equity when the rule was turned on when `start_equity` is `null`), `trailing` (below the highest equity seen on every heartbeat) or `trailing_eod` (below the highest equity sampled at each daily reset). A `percent` value is of the reference, above 0 and at most 100; `money` is account currency above 0. */
+        RuleWhenMaxDrawdown: {
+            /**
+             * @description Always `max_drawdown`.
+             * @constant
+             */
+            type: "max_drawdown";
+            /**
+             * @description `money` in account currency or `percent` of the reference equity.
+             * @enum {string}
+             */
+            unit: "money" | "percent";
+            /** @description The drawdown limit, above 0. */
+            value: number;
+            /**
+             * @description What the floor follows.
+             * @enum {string}
+             */
+            floor: "static" | "trailing" | "trailing_eod";
+            /** @description The starting equity for a `static` floor, above 0, or `null` to use the equity when the rule was turned on. */
+            start_equity?: number | null;
+        };
+        /** @description Account trigger: at least one limit is set, and any one reached fires. `max_losses_in_a_row`, `max_trades_per_day` and `max_open_positions` are whole numbers from 1 or `null`; `max_open_lots` is above 0 or `null`. Orders sent through Brokersocket that would cross a limit are refused with HTTP 423 `rule_blocked`; a limit broken by a trade opened elsewhere locks the account. This trigger allows the lock alone, without flatten. */
+        RuleWhenOvertrading: {
+            /**
+             * @description Always `overtrading`.
+             * @constant
+             */
+            type: "overtrading";
+            /** @description Consecutive losing trades limit, from 1, or `null` for no limit. */
+            max_losses_in_a_row?: number | null;
+            /** @description Trades per trading day limit, from 1, or `null` for no limit. */
+            max_trades_per_day?: number | null;
+            /** @description Open positions limit, from 1, or `null` for no limit. */
+            max_open_positions?: number | null;
+            /** @description Open lots limit, above 0, or `null` for no limit. */
+            max_open_lots?: number | null;
+        };
+        /** @description Account trigger: fires outside the trading hours. At least one of `allowed` (empty is always allowed), `blackouts`, `daily_flat` and `weekend` is set. Weekly windows and blackouts use the session's time zone; `to` before `from` runs past midnight and belongs to the day it starts. This trigger allows the lock alone, without flatten, and has no daily `reset` or `warn_at_percent`. */
+        RuleWhenSession: {
+            /**
+             * @description Always `session`.
+             * @constant
+             */
+            type: "session";
+            /** @description An IANA time zone, such as `America/New_York`. */
+            zone: string;
+            /** @description Weekly windows when trading is allowed; empty is always allowed. */
+            allowed?: components["schemas"]["RuleWindow"][];
+            /** @description Weekly or dated blackouts; up to 50. */
+            blackouts?: components["schemas"]["RuleBlackout"][];
+            daily_flat?: components["schemas"]["RuleDailyFlat"] | null;
+            weekend?: components["schemas"]["RuleWeekend"] | null;
+        };
+        /** @description When a rule acts: a position trigger for position rules, or an account trigger for account rules. */
+        RuleTrigger: components["schemas"]["RuleWhenOpened"] | components["schemas"]["RuleWhenProfit"] | components["schemas"]["RuleWhenHeld"] | components["schemas"]["RuleWhenDailyLoss"] | components["schemas"]["RuleWhenDailyProfit"] | components["schemas"]["RuleWhenDailyProfitPullback"] | components["schemas"]["RuleWhenConsistencyTarget"] | components["schemas"]["RuleWhenConsistencyDynamic"] | components["schemas"]["RuleWhenMaxDrawdown"] | components["schemas"]["RuleWhenOvertrading"] | components["schemas"]["RuleWhenSession"];
+        /** @description Position action: moves the stop loss to entry plus `offset` in the position's favour, once. It never moves a stop further against the position. */
+        RuleActionBreakeven: {
+            /**
+             * @description Always `breakeven`.
+             * @constant
+             */
+            type: "breakeven";
+            offset: components["schemas"]["RuleOffsetMeasure"];
+        };
+        /** @description Position action: starts a trailing stop that follows the high-water mark since it started (bid for buys, ask for sells). It improves the stop by at least `step_pips` (0.1 or more), at most once every `cooldown_s` seconds (5 to 3600, default 5). It must be the last action of its stage; a later stage's trail replaces an earlier one. Spread wider than `max_spread_pips` pauses trailing. */
+        RuleActionTrail: {
+            /**
+             * @description Always `trail`.
+             * @constant
+             */
+            type: "trail";
+            distance: components["schemas"]["RuleTrailDistance"];
+            /** @description The least a move improves the stop by, 0.1 pips or more. */
+            step_pips: number;
+            /**
+             * @description The least time between two moves, 5 to 3600 seconds. Default 5.
+             * @default 5
+             */
+            cooldown_s?: number;
+        };
+        /** @description Position action: closes a share of the position, rounded down to the symbol's lot step, up to its minimum lot; if what would remain is below the minimum lot, closes the whole position. Two live rules with overlapping position scopes cannot both run `partial_close`. */
+        RuleActionPartialClose: {
+            /**
+             * @description Always `partial_close`.
+             * @constant
+             */
+            type: "partial_close";
+            /** @description The share to close, above 0 and at most 100. */
+            percent: number;
+            /**
+             * @description Whether the share is of the `original` volume or the `remaining` volume.
+             * @enum {string}
+             */
+            of: "original" | "remaining";
+        };
+        /** @description Position action: closes the whole position. It must be the only or the last action of its stage. */
+        RuleActionClose: {
+            /**
+             * @description Always `close`.
+             * @constant
+             */
+            type: "close";
+        };
+        /** @description Position action: fills only a missing stop loss or take profit, once per position. At least one of `sl` and `tp` is set. Two live rules with overlapping position scopes cannot both run `set_levels`. */
+        RuleActionSetLevels: {
+            /**
+             * @description Always `set_levels`.
+             * @constant
+             */
+            type: "set_levels";
+            sl?: components["schemas"]["RuleStopLevel"] | null;
+            tp?: components["schemas"]["RuleTargetLevel"] | null;
+        };
+        /** @description Account action: closes every open position at market and cancels every pending order. */
+        RuleActionFlatten: {
+            /**
+             * @description Always `flatten`.
+             * @constant
+             */
+            type: "flatten";
+        };
+        /** @description Account action: engages the account's kill switch under this rule's lock, until it lifts at reset or someone lifts it. While a flattening lock is on, any trade opened elsewhere is closed once seen. */
+        RuleActionLock: {
+            /**
+             * @description Always `lock`.
+             * @constant
+             */
+            type: "lock";
+        };
+        /** @description What a stage does when its trigger fires, run in order after the broker confirms the one before. */
+        RuleAction: components["schemas"]["RuleActionBreakeven"] | components["schemas"]["RuleActionTrail"] | components["schemas"]["RuleActionPartialClose"] | components["schemas"]["RuleActionClose"] | components["schemas"]["RuleActionSetLevels"] | components["schemas"]["RuleActionFlatten"] | components["schemas"]["RuleActionLock"];
+        /** @description One trigger and its actions. Position rules have 1 to 3 stages, run in order; a stage starts only when the one before is complete. Account rules have exactly one stage, with `[flatten, lock]`, or `[lock]` alone for overtrading and session. Position actions in a stage are 1 to 3, each type once, run in order. */
+        RuleStage: {
+            when: components["schemas"]["RuleTrigger"];
+            /** @description The actions, 1 to 3 for position rules, each type once. */
+            then: components["schemas"]["RuleAction"][];
+        };
+        /** @description When the account's trading day starts for an account rule: an IANA time zone and a local `HH:MM` time, handled across daylight saving changes. `auto_lift` ends a lock at the next reset; default `true`, but `false` for `max_drawdown`. Required for every account trigger except `session`, which must omit it or send `null`. */
+        RuleReset: {
+            /** @description An IANA time zone, such as `America/New_York`. */
+            zone: string;
+            /** @description The time of day, `HH:MM` from `00:00` to `23:59`. */
+            time: string;
+            /** @description Whether a lock ends at the next reset. Default `true`, except `false` for `max_drawdown`. */
+            auto_lift?: boolean;
+        };
+        /** @description A position rule definition. It manages each matching position on its own. */
+        RuleDefinitionPosition: {
+            /**
+             * @description Always `1`.
+             * @constant
+             */
+            version: 1;
+            scope: components["schemas"]["RulePositionScope"];
+            /** @description 1 to 3 ordered stages. */
+            stages: components["schemas"]["RuleStage"][];
+            /** @description While the symbol's spread (`ask - bid`) is wider than this many pips, no stop is moved (breakeven or trailing). Closes are not held. Above 0, or `null` to always act. */
+            max_spread_pips?: number | null;
+            /** @description Not used by position rules: leave out or `null`. */
+            reset?: null;
+            /** @description Not used by position rules: leave out or `null`. */
+            warn_at_percent?: null;
+        };
+        /** @description An account rule definition. It watches the whole account and locks it when a limit is hit. */
+        RuleDefinitionAccount: {
+            /**
+             * @description Always `1`.
+             * @constant
+             */
+            version: 1;
+            scope: components["schemas"]["RuleAccountScope"];
+            /** @description Exactly one stage. */
+            stages: components["schemas"]["RuleStage"][];
+            /** @description Not used by account rules: leave out or `null`. */
+            max_spread_pips?: null;
+            reset?: components["schemas"]["RuleReset"] | null;
+            /** @description Warn once this share of the limit is used, 1 to 99. Not for `session`. */
+            warn_at_percent?: number | null;
+        };
+        /** @description A rule definition, version 1. Unknown fields are refused and all numbers are finite, with at most 2 decimals (`max_open_lots`: 3). A position rule or an account rule, by `scope.type`. */
+        RuleDefinition: components["schemas"]["RuleDefinitionPosition"] | components["schemas"]["RuleDefinitionAccount"];
+        /** @description A trading rule: its definition, scope, summary and current state. */
+        Rule: {
+            /** @description The rule's id (`rl_...`). */
+            id: string;
+            /** @description Its name, 1 to 64 characters. */
+            name: string;
+            template: components["schemas"]["RuleTemplateOpen"];
+            /**
+             * @description Whether it manages positions or the whole account.
+             * @enum {string}
+             */
+            scope: "position" | "account" | (string & {});
+            account: components["schemas"]["RuleAccount"];
+            definition: components["schemas"]["RuleDefinitionOpen"];
+            summary: components["schemas"]["RuleSummary"];
+            /** @description Whether the rule is turned on. */
+            enabled: boolean;
+            /** @description Whether it is a dry run: it records what it would do and changes nothing. */
+            monitor_only: boolean;
+            /** @description Rises with each edit of its definition; pausing does not raise it. */
+            version: number;
+            status: components["schemas"]["RuleState"];
+            /** @description Whether the account's host has taken the current rules revision. */
+            applied: boolean;
+            lock: components["schemas"]["RuleLock"] | null;
+            /** @description When the rule acts again after someone lifted its lock, in RFC 3339, or `null` when it is not suspended. A `max_drawdown` rule is never suspended. */
+            suspended_until: string | null;
+            attention: components["schemas"]["RuleAttention"] | null;
+            /** @description When the rule last ran, in RFC 3339, or `null`. */
+            last_run_at: string | null;
+            /** @description When it was made, in RFC 3339. */
+            created_at: string;
+            /** @description When it last changed, in RFC 3339. */
+            updated_at: string;
+        };
+        /** @description The workspace's rules. */
+        RuleList: {
+            /** @description The rules, oldest first. */
+            rules: components["schemas"]["Rule"][];
+        };
+        /** @description A saved rule and any warnings about how it sits with the account's other rules and Hosted EAs. */
+        RuleSaved: {
+            rule: components["schemas"]["Rule"];
+            /** @description What to know: overlap with another stop-moving rule, Hosted EAs the rule also watches, or Hosted EAs that stay off after a lock. */
+            warnings: string[];
+        };
+        /** @description Rules made at once, by a preset pack or a clone, and any warnings. */
+        RuleSavedAll: {
+            /** @description Each rule made. */
+            rules: components["schemas"]["Rule"][];
+            /** @description What to know, with the account's name first when several accounts were picked. */
+            warnings: string[];
+        };
+        /** @description One rule of the workspace. */
+        RuleShown: {
+            rule: components["schemas"]["Rule"];
+        };
+        /** @description A deleted rule. */
+        RuleDeleted: {
+            /** @description The deleted rule's id. */
+            rule: string;
+            /**
+             * @description Always `true`.
+             * @constant
+             */
+            deleted: true;
+        };
+        /** @description What saving the definition would say, in words. Nothing is saved. */
+        RulePreview: {
+            summary: components["schemas"]["RuleSummary"] | null;
+            /** @description What to know if it were saved. */
+            warnings: string[];
+            /** @description Each field's errors by its path in the definition, such as `stages.0.when.value`. Empty when the definition is valid. */
+            errors: {
+                [key: string]: string[];
+            };
+        };
+        /** @description One number a preset pack takes, and how to show it. */
+        RulePackInput: {
+            /** @description The key to send in `inputs`, such as `profit_target`. */
+            key: string;
+            /** @description The input's label, such as `Starting balance`. */
+            label: string;
+            /** @description The unit to show, such as `account currency`, or `null`. */
+            unit: string | null;
+            /** @description Whether the pack needs a value. Values are above 0. */
+            required: boolean;
+            /** @description A default value, or `null`. */
+            default: number | null;
+        };
+        /** @description One rule a preset pack makes, as shown before any inputs are filled in. */
+        RulePackRule: {
+            template: components["schemas"]["RuleTemplateOpen"];
+            /** @description The rule's name. */
+            name: string;
+            /** @description The rule's limit in a few words. */
+            value: string;
+            definition: components["schemas"]["RuleDefinitionOpen"];
+        };
+        /** @description A ready-made set of account rules to apply to one or more accounts at once. */
+        RulePack: {
+            /** @description The pack's id, such as `two_step_challenge`. */
+            id: string;
+            /** @description The pack's name. */
+            name: string;
+            /** @description What the pack does, in a sentence. */
+            description: string;
+            /** @description The numbers the pack takes. */
+            inputs: components["schemas"]["RulePackInput"][];
+            /** @description The rules the pack makes. */
+            rules: components["schemas"]["RulePackRule"][];
+        };
+        /** @description The preset packs. */
+        RulePackList: {
+            /** @description Every preset pack. */
+            packs: components["schemas"]["RulePack"][];
+        };
+        /** @description A new rule. Its definition is checked for its template and against the account's other rules before it is saved. */
+        CreateRule: {
+            /** @description The account's id (`acc_...`). Not an account whose Hosted EAs hold the broker login alone. */
+            account: string;
+            /** @description 1 to 64 characters. Left out: the template's name. */
+            name?: string;
+            template: components["schemas"]["RuleTemplate"];
+            definition: components["schemas"]["RuleDefinition"];
+            /** @description Whether the rule is turned on. Default `true`. */
+            enabled?: boolean;
+            /** @description Dry run: record what it would do without changing anything. Default `false`. */
+            monitor_only?: boolean;
+        };
+        /** @description The rule to check, without saving it. */
+        PreviewRule: {
+            /** @description The account's id (`acc_...`). */
+            account: string;
+            template: components["schemas"]["RuleTemplate"];
+            definition: components["schemas"]["RuleDefinition"];
+            /** @description The id of the rule being edited, so it is not compared with itself. */
+            rule?: string;
+        };
+        /** @description A change to a rule: either field or any combination. A field left out (or `null`) keeps its value. Its template stays. */
+        UpdateRule: {
+            /** @description 1 to 64 characters. */
+            name?: string | null;
+            definition?: components["schemas"]["RuleDefinition"] | null;
+            /** @description Turn the rule on or off. Turning it on watches positions opened from now. */
+            enabled?: boolean | null;
+            /** @description Dry run on or off. */
+            monitor_only?: boolean | null;
+        };
+        /** @description Accounts to apply the preset pack to, and the pack's numbers. All or none are made. */
+        ApplyRulePreset: {
+            /** @description 1 to 50 different accounts. */
+            accounts: string[];
+            /** @description The pack's inputs by key, each above 0. Only the pack's own inputs are accepted. */
+            inputs?: {
+                [key: string]: number;
+            };
+            /** @description Make every rule a dry run. Default `false`. */
+            monitor_only?: boolean;
+        };
+        /** @description Rules to copy to other accounts, each turned on or paused as it is. */
+        CloneRules: {
+            /** @description 1 to 30 different rules of the workspace. */
+            rules: string[];
+            /** @description 1 to 50 different accounts to copy them to. */
+            accounts: string[];
+            /** @description Make every copy a dry run, or `true`/`false` for all; left out or `null` keeps each rule's setting. */
+            monitor_only?: boolean | null;
+        };
+        /** @description Confirm lifting a rule's lock. */
+        LiftRule: {
+            /** @description Send `true` to lift the lock. Trading opens again at once; the rule is suspended until its next reset (for session, until the closed window ends). A `max_drawdown` rule restarts from the current equity. */
+            confirm: boolean;
+        };
+        /** @description The rule an execution belongs to, named as it was at the time. Executions outlive their rule. */
+        RuleExecutionRule: {
+            /** @description The rule's id (`rl_...`). */
+            id: string;
+            /** @description The rule's name then. */
+            name: string;
+            /** @description The rule's template then. */
+            template: string;
+            /** @description The rule's definition version then. */
+            version: number;
+            /** @description Whether the rule has been deleted since. */
+            deleted: boolean;
+        };
+        /** @description The account an execution happened on, as the log remembers it. Fields are `null` once the account is gone. */
+        RuleExecutionAccount: {
+            /** @description The account's id, or `null` when it is gone. */
+            id: string | null;
+            /** @description Its server and login, or `null`. */
+            name: string | null;
+            /** @description The broker server, or `null`. */
+            server: string | null;
+            /** @description The broker login, or `null`. */
+            login: number | null;
+            /**
+             * @description The account's platform, or `null`.
+             * @enum {string|null}
+             */
+            platform: "mt5" | "mt4" | "ctrader" | null | (string & {});
+            /** @description Whether it was the workspace's sandbox account. */
+            sandbox: boolean;
+        };
+        /** @description The account-rule figure the event judged. */
+        RuleExecutionMetric: {
+            /**
+             * @description Which meter, or `session` for trading hours.
+             * @enum {string}
+             */
+            kind: "daily_loss" | "daily_profit" | "profit_lock" | "consistency" | "drawdown" | "losses_in_a_row" | "trades_today" | "open_positions" | "open_lots" | "session" | (string & {});
+            /** @description The measured value, or `null`. */
+            value: number | null;
+            /** @description The limit, or `null`. */
+            limit: number | null;
+            /** @description What it was measured from, or `null`. */
+            basis: string | null;
+            /** @description The equity floor or peak, or `null`. */
+            level: number | null;
+        };
+        /** @description The lock an account rule put on or took off. */
+        RuleExecutionLock: {
+            /** @description When the lock lifts by itself, in Unix milliseconds, or `null`. */
+            auto_lift_at_ms: number | null;
+            /** @description Whether the lock flattens trading. */
+            flatten: boolean;
+            /**
+             * @description What lifted or put on the lock.
+             * @enum {string}
+             */
+            by: "rule" | "reset" | "user" | "window" | (string & {});
+            /** @description When the rule acts again after someone lifted the lock, in Unix milliseconds, or `null`. */
+            suspended_until_ms: number | null;
+        };
+        /** @description One rule event from the Execution log: what a rule did or reported, as its engine journaled it. Kept 90 days. */
+        RuleExecution: {
+            /** @description The event's id. Use it for `GET /v1/rules/executions/{execution}`. */
+            id: string;
+            /** @description The execution id (`rx_` and 16 hex digits): one event per action shares it. */
+            execution: string;
+            /** @description When it happened, in RFC 3339. */
+            at: string;
+            /**
+             * @description The event type.
+             * @enum {string}
+             */
+            kind: "rule.triggered" | "rule.skipped" | "rule.failed" | "rule.warning" | "rule.locked" | "rule.unlocked" | "rule.attention" | "rule.recovered" | (string & {});
+            rule: components["schemas"]["RuleExecutionRule"];
+            account: components["schemas"]["RuleExecutionAccount"];
+            /** @description The position rule's stage, 1 to 3, or `null`. */
+            stage: number | null;
+            /**
+             * @description The action the event is about, or `null`.
+             * @enum {string|null}
+             */
+            action: "breakeven" | "trail" | "partial_close" | "close" | "set_levels" | "lock" | "unlock" | "warning" | "block" | null | (string & {});
+            /**
+             * @description What came of it.
+             * @enum {string}
+             */
+            outcome: "applied" | "filled" | "partial" | "dry_run" | "skipped" | "failed" | "locked" | "unlocked" | "warning" | "attention" | "recovered" | (string & {});
+            /** @description Whether the rule was in dry run. */
+            dry_run: boolean;
+            /** @description The position's symbol, or `null`. */
+            symbol: string | null;
+            /** @description The position's ticket, or `null`. */
+            position: number | null;
+            /** @description A broker ticket the event names, or `null`. */
+            ticket: number | null;
+            /**
+             * @description The position's side, or `null`.
+             * @enum {string|null}
+             */
+            side: "buy" | "sell" | null | (string & {});
+            /** @description The position's volume, or `null`. */
+            volume: number | null;
+            /** @description The volume closed, or `null`. */
+            closed_volume: number | null;
+            /** @description The position's entry price, or `null`. */
+            entry_price: number | null;
+            /** @description The price that triggered it, or `null`. */
+            trigger_price: number | null;
+            /** @description The fill price, or `null`. */
+            fill_price: number | null;
+            /** @description The position's floating profit in account currency, or `null`. */
+            profit: number | null;
+            /** @description The account's currency, or `null`. */
+            currency: string | null;
+            /** @description The stop loss before the action, or `null`. */
+            sl_before: number | null;
+            /** @description The stop loss after the action, or `null`. */
+            sl_after: number | null;
+            /** @description The take profit before the action, or `null`. */
+            tp_before: number | null;
+            /** @description The take profit after the action, or `null`. */
+            tp_after: number | null;
+            /** @description A short reason code, or `null`. */
+            reason: string | null;
+            /** @description A message of at most 300 characters, or `null`. */
+            message: string | null;
+            /** @description The broker's return code, or `null`. */
+            retcode: number | null;
+            /** @description The return code's name, or `null`. */
+            retcode_name: string | null;
+            /** @description The trade request's id, or `null`. */
+            request: string | null;
+            /** @description When the engine acted, in Unix milliseconds, or `null`. */
+            engine_ms: number | null;
+            /** @description When the broker answered, in Unix milliseconds, or `null`. */
+            broker_ms: number | null;
+            /** @description The account's equity then, or `null`. */
+            equity: number | null;
+            /** @description The account's balance then, or `null`. */
+            balance: number | null;
+            metric: components["schemas"]["RuleExecutionMetric"] | null;
+            lock: components["schemas"]["RuleExecutionLock"] | null;
+            /** @description Open positions on the account then, or `null`. */
+            open_positions: number | null;
+            /** @description Pending orders on the account then, or `null`. */
+            pending_orders: number | null;
+        };
+        /** @description A page of the workspace's executions, newest first. */
+        RuleExecutionPage: {
+            /** @description The executions, newest first. */
+            executions: components["schemas"]["RuleExecution"][];
+            /** @description Pass back as `cursor` for the next, older page; `null` on the last page. */
+            next: string | null;
+        };
+        /** @description One execution of the workspace. */
+        RuleExecutionShown: {
+            execution: components["schemas"]["RuleExecution"];
+        };
+        /** @description The rule after its lock was lifted, and the account's kill switch now. */
+        RuleLifted: {
+            rule: components["schemas"]["Rule"];
+            kill_switch: components["schemas"]["RuleKillSwitch"];
+        };
+        /** @description A rule definition, version 1. Unknown fields are refused and all numbers are finite, with at most 2 decimals (`max_open_lots`: 3). A position rule or an account rule, by `scope.type`. */
+        RuleDefinitionOpen: components["schemas"]["RuleDefinitionPositionOpen"] | components["schemas"]["RuleDefinitionAccountOpen"];
+        /** @description An account rule definition. It watches the whole account and locks it when a limit is hit. */
+        RuleDefinitionAccountOpen: {
+            /**
+             * @description Always `1`.
+             * @constant
+             */
+            version: 1;
+            scope: components["schemas"]["RuleAccountScope"];
+            /** @description Exactly one stage. */
+            stages: components["schemas"]["RuleStageOpen"][];
+            /** @description Not used by account rules: leave out or `null`. */
+            max_spread_pips?: null;
+            reset?: components["schemas"]["RuleReset"] | null;
+            /** @description Warn once this share of the limit is used, 1 to 99. Not for `session`. */
+            warn_at_percent?: number | null;
+        };
+        /** @description One trigger and its actions. Position rules have 1 to 3 stages, run in order; a stage starts only when the one before is complete. Account rules have exactly one stage, with `[flatten, lock]`, or `[lock]` alone for overtrading and session. Position actions in a stage are 1 to 3, each type once, run in order. */
+        RuleStageOpen: {
+            when: components["schemas"]["RuleTriggerOpen"];
+            /** @description The actions, 1 to 3 for position rules, each type once. */
+            then: components["schemas"]["RuleActionOpen"][];
+        };
+        /** @description What a stage does when its trigger fires, run in order after the broker confirms the one before. */
+        RuleActionOpen: components["schemas"]["RuleActionBreakevenOpen"] | components["schemas"]["RuleActionTrailOpen"] | components["schemas"]["RuleActionPartialCloseOpen"] | components["schemas"]["RuleActionClose"] | components["schemas"]["RuleActionSetLevelsOpen"] | components["schemas"]["RuleActionFlatten"] | components["schemas"]["RuleActionLock"];
+        /** @description Position action: fills only a missing stop loss or take profit, once per position. At least one of `sl` and `tp` is set. Two live rules with overlapping position scopes cannot both run `set_levels`. */
+        RuleActionSetLevelsOpen: {
+            /**
+             * @description Always `set_levels`.
+             * @constant
+             */
+            type: "set_levels";
+            sl?: components["schemas"]["RuleStopLevelOpen"] | null;
+            tp?: components["schemas"]["RuleTargetLevelOpen"] | null;
+        };
+        /** @description A take profit distance to fill when the position has none. `r` is a multiple of the stop loss distance (the existing stop or the one just set); `balance_percent` is above 0 and at most 100; the others are above 0. */
+        RuleTargetLevelOpen: {
+            /**
+             * @description `pips`, account currency `money`, `balance_percent` of the account balance or `r` of the stop loss distance.
+             * @enum {string}
+             */
+            unit: "pips" | "money" | "balance_percent" | "r" | (string & {});
+            /** @description The distance, above 0. */
+            value: number;
+        };
+        /** @description A stop loss distance to fill when the position has none. `balance_percent` is a percentage of the account balance, above 0 and at most 100; `pips` and `money` are above 0. */
+        RuleStopLevelOpen: {
+            /**
+             * @description `pips`, account currency `money` or `balance_percent` of the account balance.
+             * @enum {string}
+             */
+            unit: "pips" | "money" | "balance_percent" | (string & {});
+            /** @description The distance, above 0. */
+            value: number;
+        };
+        /** @description Position action: closes a share of the position, rounded down to the symbol's lot step, up to its minimum lot; if what would remain is below the minimum lot, closes the whole position. Two live rules with overlapping position scopes cannot both run `partial_close`. */
+        RuleActionPartialCloseOpen: {
+            /**
+             * @description Always `partial_close`.
+             * @constant
+             */
+            type: "partial_close";
+            /** @description The share to close, above 0 and at most 100. */
+            percent: number;
+            /**
+             * @description Whether the share is of the `original` volume or the `remaining` volume.
+             * @enum {string}
+             */
+            of: "original" | "remaining" | (string & {});
+        };
+        /** @description Position action: starts a trailing stop that follows the high-water mark since it started (bid for buys, ask for sells). It improves the stop by at least `step_pips` (0.1 or more), at most once every `cooldown_s` seconds (5 to 3600, default 5). It must be the last action of its stage; a later stage's trail replaces an earlier one. Spread wider than `max_spread_pips` pauses trailing. */
+        RuleActionTrailOpen: {
+            /**
+             * @description Always `trail`.
+             * @constant
+             */
+            type: "trail";
+            distance: components["schemas"]["RuleTrailDistanceOpen"];
+            /** @description The least a move improves the stop by, 0.1 pips or more. */
+            step_pips: number;
+            /**
+             * @description The least time between two moves, 5 to 3600 seconds. Default 5.
+             * @default 5
+             */
+            cooldown_s?: number;
+        };
+        /** @description How far the trailing stop follows the best price. A `price_percent` is a percentage of the price, above 0 and at most 100; `pips` and `money` are above 0. */
+        RuleTrailDistanceOpen: {
+            /**
+             * @description `pips`, `price_percent` or account currency `money`.
+             * @enum {string}
+             */
+            unit: "pips" | "price_percent" | "money" | (string & {});
+            /** @description The distance, above 0. */
+            value: number;
+        };
+        /** @description Position action: moves the stop loss to entry plus `offset` in the position's favour, once. It never moves a stop further against the position. */
+        RuleActionBreakevenOpen: {
+            /**
+             * @description Always `breakeven`.
+             * @constant
+             */
+            type: "breakeven";
+            offset: components["schemas"]["RuleOffsetMeasureOpen"];
+        };
+        /** @description How far past entry to move the stop. A pips amount is in the symbol's pips; a money amount is in account currency. */
+        RuleOffsetMeasureOpen: {
+            /**
+             * @description `pips` or account currency `money`.
+             * @enum {string}
+             */
+            unit: "pips" | "money" | (string & {});
+            /** @description The offset, 0 or more. */
+            value: number;
+        };
+        /** @description When a rule acts: a position trigger for position rules, or an account trigger for account rules. */
+        RuleTriggerOpen: components["schemas"]["RuleWhenOpened"] | components["schemas"]["RuleWhenProfitOpen"] | components["schemas"]["RuleWhenHeldOpen"] | components["schemas"]["RuleWhenDailyLossOpen"] | components["schemas"]["RuleWhenDailyProfitOpen"] | components["schemas"]["RuleWhenDailyProfitPullbackOpen"] | components["schemas"]["RuleWhenConsistencyTarget"] | components["schemas"]["RuleWhenConsistencyDynamic"] | components["schemas"]["RuleWhenMaxDrawdownOpen"] | components["schemas"]["RuleWhenOvertrading"] | components["schemas"]["RuleWhenSessionOpen"];
+        /** @description Account trigger: fires outside the trading hours. At least one of `allowed` (empty is always allowed), `blackouts`, `daily_flat` and `weekend` is set. Weekly windows and blackouts use the session's time zone; `to` before `from` runs past midnight and belongs to the day it starts. This trigger allows the lock alone, without flatten, and has no daily `reset` or `warn_at_percent`. */
+        RuleWhenSessionOpen: {
+            /**
+             * @description Always `session`.
+             * @constant
+             */
+            type: "session";
+            /** @description An IANA time zone, such as `America/New_York`. */
+            zone: string;
+            /** @description Weekly windows when trading is allowed; empty is always allowed. */
+            allowed?: components["schemas"]["RuleWindowOpen"][];
+            /** @description Weekly or dated blackouts; up to 50. */
+            blackouts?: components["schemas"]["RuleBlackoutOpen"][];
+            daily_flat?: components["schemas"]["RuleDailyFlat"] | null;
+            weekend?: components["schemas"]["RuleWeekendOpen"] | null;
+        };
+        /** @description A weekend close: closed from Friday's `close_at` minus `minutes_before` until `reopen_at` on `reopen_day`. */
+        RuleWeekendOpen: {
+            /** @description Friday close time, `HH:MM` up to `24:00`. */
+            close_at: string;
+            /** @description Minutes before the close to flatten, 0 to 1440. */
+            minutes_before: number;
+            /**
+             * @description Day to reopen: Saturday, Sunday or Monday.
+             * @enum {string}
+             */
+            reopen_day: "sat" | "sun" | "mon" | (string & {});
+            /** @description Reopen time, `HH:MM`. */
+            reopen_at: string;
+        };
+        /** @description A weekly or dated blackout. */
+        RuleBlackoutOpen: components["schemas"]["RuleBlackoutWeeklyOpen"] | components["schemas"]["RuleBlackoutDated"];
+        /** @description A weekly blackout, in the session's time zone. */
+        RuleBlackoutWeeklyOpen: {
+            /**
+             * @description Always `weekly`.
+             * @constant
+             */
+            type: "weekly";
+            /** @description At least one day, each once. */
+            days: components["schemas"]["RuleDayOpen"][];
+            /** @description Start time, `HH:MM`. */
+            from: string;
+            /** @description End time, `HH:MM` up to `24:00`. */
+            to: string;
+        };
+        /**
+         * @description A day of the week.
+         * @enum {string}
+         */
+        RuleDayOpen: "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun" | (string & {});
+        /** @description A weekly trading window. `to` before `from` runs past midnight and belongs to the day it starts. Times are `HH:MM`; `to` may be up to `24:00`. */
+        RuleWindowOpen: {
+            /** @description At least one day, each once. */
+            days: components["schemas"]["RuleDayOpen"][];
+            /** @description Start time, `HH:MM` from `00:00` to `23:59`. */
+            from: string;
+            /** @description End time, `HH:MM` from `00:00` to `24:00`, different from `from`. */
+            to: string;
+        };
+        /** @description Account trigger: equity falls to or below the drawdown floor. `floor` is `static` (below the starting equity `start_equity`, or the equity when the rule was turned on when `start_equity` is `null`), `trailing` (below the highest equity seen on every heartbeat) or `trailing_eod` (below the highest equity sampled at each daily reset). A `percent` value is of the reference, above 0 and at most 100; `money` is account currency above 0. */
+        RuleWhenMaxDrawdownOpen: {
+            /**
+             * @description Always `max_drawdown`.
+             * @constant
+             */
+            type: "max_drawdown";
+            /**
+             * @description `money` in account currency or `percent` of the reference equity.
+             * @enum {string}
+             */
+            unit: "money" | "percent" | (string & {});
+            /** @description The drawdown limit, above 0. */
+            value: number;
+            /**
+             * @description What the floor follows.
+             * @enum {string}
+             */
+            floor: "static" | "trailing" | "trailing_eod" | (string & {});
+            /** @description The starting equity for a `static` floor, above 0, or `null` to use the equity when the rule was turned on. */
+            start_equity?: number | null;
+        };
+        /** @description Account trigger: arms once today's profit reaches `activation`, then fires when profit falls `pullback` below today's peak. A percent activation is of the day-start balance; a percent pullback is of the peak profit. Both values are above 0. */
+        RuleWhenDailyProfitPullbackOpen: {
+            /**
+             * @description Always `daily_profit_pullback`.
+             * @constant
+             */
+            type: "daily_profit_pullback";
+            activation: components["schemas"]["RuleAccountMeasureOpen"];
+            pullback: components["schemas"]["RuleAccountMeasureOpen"];
+        };
+        /** @description An amount and its unit for an account trigger. A money amount is above 0; a percentage is above 0 and at most 100. */
+        RuleAccountMeasureOpen: {
+            /**
+             * @description `money` is account currency; `percent` is a share of the stated base.
+             * @enum {string}
+             */
+            unit: "money" | "percent" | (string & {});
+            /** @description The amount, above 0. A percentage is at most 100. */
+            value: number;
+        };
+        /** @description Account trigger: today's profit from the day-start balance reaches `value`. A `percent` value is of the day-start balance, above 0 and at most 100; `money` is account currency above 0. */
+        RuleWhenDailyProfitOpen: {
+            /**
+             * @description Always `daily_profit`.
+             * @constant
+             */
+            type: "daily_profit";
+            /**
+             * @description `money` in account currency or `percent` of the day-start balance.
+             * @enum {string}
+             */
+            unit: "money" | "percent" | (string & {});
+            /** @description The profit limit, above 0. */
+            value: number;
+        };
+        /** @description Account trigger: today's loss reaches the limit, measured from the day-start balance, day-start equity or the higher of the two. A `percent` value is above 0 and at most 100; `money` is account currency above 0. */
+        RuleWhenDailyLossOpen: {
+            /**
+             * @description Always `daily_loss`.
+             * @constant
+             */
+            type: "daily_loss";
+            /**
+             * @description `money` in account currency or `percent` of the basis.
+             * @enum {string}
+             */
+            unit: "money" | "percent" | (string & {});
+            /** @description The loss limit, above 0. */
+            value: number;
+            /**
+             * @description What the limit is measured from: the balance or equity at the start of the trading day, or the higher of the two.
+             * @enum {string}
+             */
+            basis: "balance" | "equity" | "higher" | (string & {});
+        };
+        /** @description Position trigger: fires once the position has been open longer than `minutes` (1 to 525600, up to 365 days) and the `only` condition holds. */
+        RuleWhenHeldOpen: {
+            /**
+             * @description Always `held`.
+             * @constant
+             */
+            type: "held";
+            /** @description Minutes open, 1 to 525600. */
+            minutes: number;
+            /**
+             * @description `any` (default), `losing` for floating profit below 0, or `below` for floating profit below `below`.
+             * @enum {string}
+             */
+            only?: "any" | "losing" | "below" | (string & {});
+            /** @description The floating profit in account currency to compare with when `only` is `below` (may be negative); required then, otherwise omit or `null`. */
+            below?: number | null;
+        };
+        /** @description Position trigger: fires when the position's floating profit reaches or exceeds `value`. `money` is account currency; `pips` is the symbol's pips; `balance_percent` is a share of account balance (above 0 and at most 100); `r` is multiples of the initial risk `|entry - initial SL|` (a position with no initial stop waits and never fires); `tp_percent` is the share of the way from entry to take profit (above 0 and at most 100, and needs a take profit). Later profit stages of the same unit must have higher values. */
+        RuleWhenProfitOpen: {
+            /**
+             * @description Always `profit`.
+             * @constant
+             */
+            type: "profit";
+            /**
+             * @description What the profit is counted in.
+             * @enum {string}
+             */
+            unit: "money" | "pips" | "balance_percent" | "r" | "tp_percent" | (string & {});
+            /** @description The profit target, above 0. */
+            value: number;
+        };
+        /** @description A position rule definition. It manages each matching position on its own. */
+        RuleDefinitionPositionOpen: {
+            /**
+             * @description Always `1`.
+             * @constant
+             */
+            version: 1;
+            scope: components["schemas"]["RulePositionScopeOpen"];
+            /** @description 1 to 3 ordered stages. */
+            stages: components["schemas"]["RuleStageOpen"][];
+            /** @description While the symbol's spread (`ask - bid`) is wider than this many pips, no stop is moved (breakeven or trailing). Closes are not held. Above 0, or `null` to always act. */
+            max_spread_pips?: number | null;
+            /** @description Not used by position rules: leave out or `null`. */
+            reset?: null;
+            /** @description Not used by position rules: leave out or `null`. */
+            warn_at_percent?: null;
+        };
+        /** @description Which positions a position rule manages. Empty lists mean every symbol or every magic. */
+        RulePositionScopeOpen: {
+            /**
+             * @description Always `position`.
+             * @constant
+             */
+            type: "position";
+            /** @description The broker's symbol names; empty is every symbol. */
+            symbols?: string[];
+            /**
+             * @description Which side to manage.
+             * @enum {string}
+             */
+            side?: "all" | "buy" | "sell" | (string & {});
+            /** @description The magic numbers; empty is every magic. */
+            magics?: number[];
+            /** @description Text the position's comment holds, in any case (1 to 64 characters), or `null` for any comment. */
+            comment?: string | null;
+            /** @description Whether to leave out positions the Trade copier opened. Default `true`. */
+            exclude_copier_trades?: boolean;
+            /** @description Whether to leave out positions Hosted EAs opened. Default `false`. */
+            exclude_hosted_ea_trades?: boolean;
+            /**
+             * @description `new` watches positions opened at or after the rule was last turned on (default); `all` also watches those already open then.
+             * @enum {string}
+             */
+            positions?: "new" | "all" | (string & {});
+        };
+        /**
+         * @description The rule template. Position templates are `breakeven` (Auto breakeven), `trailing_stop` (Trailing stop), `profit_ladder` (Profit ladder), `default_levels` (Default SL / TP) and `max_hold` (Max hold time). Account templates are `daily_loss` (Daily loss limit), `daily_profit` (Daily profit lock), `consistency` (Consistency guard), `max_drawdown` (Max drawdown), `overtrading` (Overtrading guard) and `session` (Trading hours & flat times). `custom` takes either scope and the same triggers and actions.
+         * @enum {string}
+         */
+        RuleTemplateOpen: "breakeven" | "trailing_stop" | "profit_ladder" | "default_levels" | "max_hold" | "daily_loss" | "daily_profit" | "consistency" | "max_drawdown" | "overtrading" | "session" | "custom" | (string & {});
+        /**
+         * @description A subscription pattern: `*` for every event, an event type such as `deal.created`, a group (`trading.*`, `account_health.*`, `tradingview.*`, `rules.*`), or a prefix (`deal.*`, `request.*`, `order.*`, `account.*`, `kill_switch.*`, `billing_hold.*`, `alert.*`, `delivery.*`, `rule.*`). `account.*` covers the three `account.` events only, not the whole Account health group. `webhook.test` is not a pattern.
+         * @enum {string}
+         */
+        WebhookEventPatternOpen: "*" | "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "rule.triggered" | "rule.warning" | "rule.locked" | "rule.unlocked" | "rule.attention" | "trading.*" | "account_health.*" | "tradingview.*" | "rules.*" | "deal.*" | "request.*" | "order.*" | "account.*" | "kill_switch.*" | "billing_hold.*" | "alert.*" | "delivery.*" | "rule.*" | (string & {});
         /** @description A distance in pips or percent, used by the price guard (`max_price_distance`) and the stop loss buffer (`sl_buffer`). Above 0, at most 10000 pips or 100%. */
         CopierPriceDistanceOpen: {
             /**
@@ -3623,7 +5168,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `kill_switch_engaged`: The account's kill switch is engaged: new orders and changes to pending orders are refused until it is lifted. Nothing was sent.
+             * @description - `kill_switch_engaged`: The account's kill switch is engaged: new orders and changes to pending orders are refused until it is lifted. When an automation rule engaged it, the message names the rule and when it lifts. Nothing was sent.
+             *     - `rule_blocked`: An automation rule on the account limits how much it may take on, and this order would go past it. The message names the rule and its limit. Closing positions, cancelling orders and setting stops still work. Nothing was sent.
              *     - `billing_hold`: The account is close-only because the workspace's payment is overdue: new orders and changes to pending orders are refused until the payment goes through (update the card on the dashboard's Billing page). Lifting the kill switch doesn't lift it. Nothing was sent.
              */
             423: {
@@ -4047,7 +5593,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `kill_switch_engaged`: The account's kill switch is engaged: new orders and changes to pending orders are refused until it is lifted. Nothing was sent.
+             * @description - `kill_switch_engaged`: The account's kill switch is engaged: new orders and changes to pending orders are refused until it is lifted. When an automation rule engaged it, the message names the rule and when it lifts. Nothing was sent.
              *     - `billing_hold`: The account is close-only because the workspace's payment is overdue: new orders and changes to pending orders are refused until the payment goes through (update the card on the dashboard's Billing page). Lifting the kill switch doesn't lift it. Nothing was sent.
              */
             423: {
@@ -5637,7 +7183,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The kill switch, lifted. */
+            /** @description The kill switch: lifted, or still engaged by a rule (see `locks`). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5788,8 +7334,7 @@ export interface operations {
                  *             "sizing": {
                  *               "mode": "risk_pct",
                  *               "value": 0.5
-                 *             },
-                 *             "daily_drawdown_pct": 4
+                 *             }
                  *           }
                  *         }
                  *       ]
@@ -6713,7 +8258,7 @@ export interface operations {
                  * @example {
                  *       "enabled": false,
                  *       "settings": {
-                 *         "daily_drawdown_pct": 4,
+                 *         "max_lots": 4,
                  *         "sl_buffer": {
                  *           "unit": "pips",
                  *           "value": 2
@@ -7197,7 +8742,7 @@ export interface operations {
                  */
                 follower?: string;
                 /**
-                 * @description Only traces with this code.
+                 * @description Only traces with this code. `equity_protector` appears only in older history (the copier's former daily drawdown limit).
                  * @example stale_price
                  */
                 code?: "copied" | "max_lots" | "stale_price" | "stale_age" | "unmapped_symbol" | "kill_switch" | "conflict" | "follower_unreachable" | "billing_hold" | "spec_drift" | "paused" | "equity_protector" | "below_min_lot" | "sizing_refused" | "broker_rejected" | "unknown_outcome" | "not_copied_existing";
@@ -8697,6 +10242,1314 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    list_rules: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this account's rules (`acc_...`). Another workspace's account is 404.
+                 * @example acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f
+                 */
+                account?: string;
+                /**
+                 * @description Only rules of this scope.
+                 * @example position
+                 */
+                scope?: "position" | "account";
+                /**
+                 * @description Only rules with this status.
+                 * @example active
+                 */
+                status?: "active" | "dry_run" | "paused" | "locked" | "attention" | "pending" | "suspended";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace's rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleList"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such account: another workspace's look the same. `message` says which. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"];
+                };
+            };
+            /** @description - `invalid`: A filter isn't one this list takes (a `status` or `scope` other than those shown): `errors` may name the field, or be empty and `message` says what is wrong. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    create_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "account": "acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f",
+                 *       "name": "Auto breakeven EURUSD",
+                 *       "template": "breakeven",
+                 *       "definition": {
+                 *         "version": 1,
+                 *         "scope": {
+                 *           "type": "position",
+                 *           "symbols": [
+                 *             "EURUSD"
+                 *           ],
+                 *           "side": "all",
+                 *           "magics": [
+                 *             4201
+                 *           ],
+                 *           "comment": null,
+                 *           "exclude_copier_trades": true,
+                 *           "exclude_hosted_ea_trades": false,
+                 *           "positions": "new"
+                 *         },
+                 *         "stages": [
+                 *           {
+                 *             "when": {
+                 *               "type": "profit",
+                 *               "unit": "money",
+                 *               "value": 500
+                 *             },
+                 *             "then": [
+                 *               {
+                 *                 "type": "breakeven",
+                 *                 "offset": {
+                 *                   "unit": "pips",
+                 *                   "value": 1
+                 *                 }
+                 *               },
+                 *               {
+                 *                 "type": "trail",
+                 *                 "distance": {
+                 *                   "unit": "pips",
+                 *                   "value": 15
+                 *                 },
+                 *                 "step_pips": 5,
+                 *                 "cooldown_s": 5
+                 *               }
+                 *             ]
+                 *           }
+                 *         ],
+                 *         "max_spread_pips": 3
+                 *       },
+                 *       "enabled": true,
+                 *       "monitor_only": false
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateRule"];
+            };
+        };
+        responses: {
+            /** @description The new rule. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSaved"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such account: another workspace's look the same. `message` says which. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: A field is wrong: `template`, `name`, `account`, or a path in `definition` such as `stages.0.when.value`, or the rule clashes with another rule on the account. Or the body isn't the call's shape (no body, not JSON for its content type, a missing field, a field the call doesn't take, a wrong type): `errors` is then empty and `message` says what's wrong.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    preview_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "account": "acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f",
+                 *       "template": "breakeven",
+                 *       "definition": {
+                 *         "version": 1,
+                 *         "scope": {
+                 *           "type": "position",
+                 *           "symbols": [
+                 *             "EURUSD"
+                 *           ],
+                 *           "side": "all",
+                 *           "magics": [
+                 *             4201
+                 *           ],
+                 *           "comment": null,
+                 *           "exclude_copier_trades": true,
+                 *           "exclude_hosted_ea_trades": false,
+                 *           "positions": "new"
+                 *         },
+                 *         "stages": [
+                 *           {
+                 *             "when": {
+                 *               "type": "profit",
+                 *               "unit": "money",
+                 *               "value": 500
+                 *             },
+                 *             "then": [
+                 *               {
+                 *                 "type": "breakeven",
+                 *                 "offset": {
+                 *                   "unit": "pips",
+                 *                   "value": 1
+                 *                 }
+                 *               },
+                 *               {
+                 *                 "type": "trail",
+                 *                 "distance": {
+                 *                   "unit": "pips",
+                 *                   "value": 15
+                 *                 },
+                 *                 "step_pips": 5,
+                 *                 "cooldown_s": 5
+                 *               }
+                 *             ]
+                 *           }
+                 *         ],
+                 *         "max_spread_pips": 3
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["PreviewRule"];
+            };
+        };
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulePreview"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such account: another workspace's look the same. `message` says which. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: The body isn't the call's shape, or `template` is not a template. A definition with the wrong shape or failing checks answers 200 with `errors` instead.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    list_rule_presets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preset packs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulePackList"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    apply_rule_preset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The pack's id (`two_step_challenge`, `consistency_eval` or `intraday_funded`).
+                 * @example two_step_challenge
+                 */
+                pack: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "accounts": [
+                 *         "acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f"
+                 *       ],
+                 *       "inputs": {
+                 *         "start_balance": 100000
+                 *       },
+                 *       "monitor_only": false
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApplyRulePreset"];
+            };
+        };
+        responses: {
+            /** @description The rules made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSavedAll"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such pack or account: another workspace's account looks the same as one that doesn't exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: A field is wrong (`inputs.<key>` for a missing, unknown or non-positive input, or `accounts.<index>` for a bad or clashing account), or the body isn't the call's shape: `errors` names each one, or is empty and `message` says what is wrong.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    clone_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "rules": [
+                 *         "rl_01kc3m9qf2v8s5t6x4b0c1d2e7"
+                 *       ],
+                 *       "accounts": [
+                 *         "acc_0195f1e2a3b47c8d9e0f1a2b3c4d7a10"
+                 *       ],
+                 *       "monitor_only": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["CloneRules"];
+            };
+        };
+        responses: {
+            /** @description The rules made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSavedAll"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such rule or account: another workspace's look the same. `message` says which. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: A field is wrong (`rules` empty, too many or repeated; `accounts` empty, too many, repeated or clashing), or the body isn't the call's shape: `errors` names each one, or is empty and `message` says what is wrong.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    list_rule_executions: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this account's executions (`acc_...`).
+                 * @example acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f
+                 */
+                account?: string;
+                /**
+                 * @description Only this rule's executions (`rl_...`).
+                 * @example rl_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                rule?: string;
+                /**
+                 * @description Only executions with this outcome.
+                 * @example applied
+                 */
+                outcome?: "applied" | "filled" | "partial" | "dry_run" | "skipped" | "failed" | "locked" | "unlocked" | "warning" | "attention" | "recovered";
+                /**
+                 * @description Only executions at or after this time: RFC 3339, or Unix milliseconds.
+                 * @example 2026-12-01T00:00:00Z
+                 */
+                since?: string;
+                /**
+                 * @description The `next` of the page before.
+                 * @example 1798036277204-ev_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                cursor?: string;
+                /**
+                 * @description The most executions in a page, 1 to 100. Default 50.
+                 * @example 50
+                 */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of executions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleExecutionPage"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid`: A filter isn't one this list takes (`limit` outside 1 to 100, a `since` that isn't a time or Unix milliseconds, a `cursor` that isn't one this list handed out): `errors` names the field, or is empty and `message` says what is wrong. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    rule_execution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The execution's `id` from the log.
+                 * @example ev_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                execution: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The execution. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleExecutionShown"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such execution: another workspace's look the same. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    rule_status: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this account's status (`acc_...`), whether it has rules or not.
+                 * @example acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f
+                 */
+                account?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts' rule status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleStatusList"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such account: another workspace's look the same. `message` says which. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule's id (`rl_...`).
+                 * @example rl_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                rule: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleShown"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such rule: another workspace's look the same. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    delete_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule's id (`rl_...`).
+                 * @example rl_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                rule: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deleted rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleDeleted"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such rule: another workspace's look the same. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"];
+                };
+            };
+            /** @description - `conflict`: This rule is locking the account: lift its lock before deleting it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `invalid_request`: The body is not valid JSON. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    update_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule's id (`rl_...`).
+                 * @example rl_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                rule: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Early breakeven"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateRule"];
+            };
+        };
+        responses: {
+            /** @description The changed rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSaved"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such rule: another workspace's look the same. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: A field is wrong (`name`, or a path in `definition` such as `stages.0.when.value`, or the rule clashes with another rule on the account), or the body isn't the call's shape: `errors` names each one, or is empty and `message` says what is wrong.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    lift_rule_lock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The rule's id (`rl_...`).
+                 * @example rl_01kc3m9qf2v8s5t6x4b0c1d2e7
+                 */
+                rule: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "confirm": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["LiftRule"];
+            };
+        };
+        responses: {
+            /** @description The rule and the account's kill switch now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleLifted"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such rule: another workspace's look the same. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"];
+                };
+            };
+            /** @description - `conflict`: This rule holds no lock on the account, or the engine refused the lift. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: `confirm` is not `true`, or the body isn't the call's shape: `errors` names each one, or is empty and `message` says what is wrong.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `host_unavailable`: The account's host did not answer, so the lock's state is unknown. Check the rule before trying again.
+             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
         };

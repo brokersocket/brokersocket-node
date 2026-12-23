@@ -11,6 +11,7 @@ import type {
   CopyTracesQuery,
   CreateCopier,
   ErrorBody,
+  FollowerSettingsInput,
   HandSettlement,
   NewWebhook,
   PlaceOrderBody,
@@ -68,6 +69,8 @@ describe("copier and webhook enums", () => {
     expectTypeOf<"a_unit_added_later">().toExtend<NonNullable<FollowerSettingsAnswer["max_price_distance"]>["unit"]>();
     expectTypeOf<"a_unit_added_later">().toExtend<NonNullable<FollowerSettingsAnswer["sl_buffer"]>["unit"]>();
     expectTypeOf<"an_event_added_later">().toExtend<Webhook["events"][number]>();
+    expectTypeOf<"rule.triggered">().toExtend<Webhook["events"][number]>();
+    expectTypeOf<"rules.*">().toExtend<Webhook["events"][number]>();
     expectTypeOf<"a_status_added_later">().toExtend<CopierFollower["engine_status"]>();
     expectTypeOf<null>().toExtend<CopierFollower["engine_status"]>();
   });
@@ -80,6 +83,14 @@ describe("copier and webhook enums", () => {
     expectTypeOf<"pip">().not.toExtend<NonNullable<FollowerSettingsBody["sl_buffer"]>["unit"]>();
     expectTypeOf<"deal.created">().toExtend<NewWebhook["events"][number]>();
     expectTypeOf<"deal.creatd">().not.toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rule.triggered">().toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rule.warning">().toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rule.locked">().toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rule.unlocked">().toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rule.attention">().toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rules.*">().toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rule.*">().toExtend<NewWebhook["events"][number]>();
+    expectTypeOf<"rule.triggerd">().not.toExtend<NewWebhook["events"][number]>();
     expectTypeOf<"stale_prize">().not.toExtend<CopyTracesQuery["code"]>();
     const create = (body: NewWebhook) => body;
     // @ts-expect-error: "deal.creatd" is not an event pattern.
@@ -101,6 +112,12 @@ describe("copier follower settings", () => {
     expectTypeOf<null>().toExtend<FollowerSettingsAnswer["sl_buffer"]>();
     expectTypeOf<undefined>().not.toExtend<FollowerSettingsAnswer["max_price_distance"]>();
     expectTypeOf<undefined>().not.toExtend<FollowerSettingsAnswer["sl_buffer"]>();
+  });
+
+  test("the daily drawdown limit is gone: it is an account rule now", () => {
+    const settings = (body: FollowerSettingsInput) => body;
+    // @ts-expect-error: daily_drawdown_pct was removed from the copier; use a daily_loss or max_drawdown account rule.
+    settings({ daily_drawdown_pct: 4 });
   });
 
   test("a body may leave each out, turns the guard or buffer off with null, and refuses null for copy_sl and copy_tp", () => {

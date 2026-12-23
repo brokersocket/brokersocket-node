@@ -1,5 +1,5 @@
 import { type AttemptResult, attempt, type FetchLike, type HttpRequest } from "./attempt.js";
-import { Copiers, Webhooks } from "./control.js";
+import { Copiers, Rules, Webhooks } from "./control.js";
 import { backoffMs, type CallKind, interpret } from "./core.js";
 import { APIError, APITimeoutError, BrokersocketError, OutcomeUnknown } from "./errors.js";
 import { OPERATIONS, type OperationId } from "./generated/tables.js";
@@ -50,7 +50,7 @@ export interface ClientOptions {
   baseUrl?: string;
   /**
    * How long one attempt may take. Defaults to 40000 (the API itself waits up to 30 s), and to 95000
-   * for copier calls, which can wait on several accounts' hosts for up to 90 s.
+   * for copier and rules calls, which can wait on several accounts' hosts for up to 90 s.
    */
   timeoutMs?: number;
   /** Retries after the first attempt. Defaults to 2; 0 turns retries off. */
@@ -172,12 +172,12 @@ export interface CallSpec {
   successJson?: boolean;
 }
 
-/** How long a copier call may take by default: the gateway gives one up to 90 s. */
-const COPIER_TIMEOUT_MS = 95_000;
+/** How long a copier or rules call may take by default: the gateway gives one up to 90 s. */
+const CONTROL_TIMEOUT_MS = 95_000;
 
 /**
  * The Brokersocket API client. An account's calls are on a handle from `account(id)`; the workspace's
- * Trade copiers and webhooks are on `copiers` and `webhooks`.
+ * Trade copiers, webhooks and automation rules are on `copiers`, `webhooks` and `rules`.
  *
  * ```ts
  * const client = new Brokersocket() // reads BROKERSOCKET_API_KEY
@@ -195,6 +195,8 @@ export class Brokersocket {
   readonly copiers: Copiers;
   /** The workspace's webhooks. */
   readonly webhooks: Webhooks;
+  /** The workspace's automation rules. */
+  readonly rules: Rules;
   // Private fields stay out of console.log and util.inspect, so the key is never printed.
   readonly #apiKey: string;
   readonly #transport: { fetch: FetchLike; runtimeFetch: boolean };
@@ -234,10 +236,11 @@ export class Brokersocket {
     this.#userAgent = `brokersocket-node/${VERSION} ${runtimeName()}`;
     const control = {
       send: (spec: CallSpec, callOptions?: CallOptions) => this.#send(spec, callOptions),
-      copierTimeoutMs: options.timeoutMs ?? COPIER_TIMEOUT_MS,
+      controlTimeoutMs: options.timeoutMs ?? CONTROL_TIMEOUT_MS,
     };
     this.copiers = new Copiers(control);
     this.webhooks = new Webhooks(control);
+    this.rules = new Rules(control);
   }
 
   /** A handle for one account, MT5, MT4 or cTrader, by its id (`acc_` and 32 hex characters). */
@@ -688,7 +691,12 @@ export class Account {
       if (body !== undefined) spec.body = body;
       return this.#send(spec, options) as Promise<KillSwitchOutcome>;
     },
-    /** Lifts the kill switch: new orders are allowed again. */
+    /**
+     * Lifts the account's kill switch: new orders and changes to pending orders are accepted again,
+     * unless the account is close-only for an overdue payment (`billing_hold`). It takes off only
+     * the lock put on by engaging the switch: when a rule holds it too, the answer still has
+     * `engaged: true`, the rules in `locks`, and a `message` naming them.
+     */
     lift: async (options?: CallOptions): Promise<KillSwitchView> =>
       this.#send({ call: "read", method: "DELETE", path: "/kill-switch" }, options) as Promise<KillSwitchView>,
   };

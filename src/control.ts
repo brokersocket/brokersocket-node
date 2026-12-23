@@ -1,9 +1,11 @@
-// The Trade copier and webhook calls: workspace-wide, under /v1/copiers and /v1/webhooks.
+// The Trade copier, webhook and rules calls: workspace-wide, under /v1/copiers, /v1/webhooks and /v1/rules.
 
 import type { CallOptions, CallSpec } from "./client.js";
 import type {
+  ApplyRulePreset,
   ChangeFollower,
   ChangeWebhook,
+  CloneRules,
   Copier,
   CopierDeleted,
   CopierFollowerRemoved,
@@ -18,10 +20,28 @@ import type {
   CopyTracesQuery,
   CreateCopier,
   CreateCopierFollower,
+  CreateRule,
+  LiftRule,
+  ListRulesQuery,
   NewWebhook,
   PreviewCopierQuery,
+  PreviewRule,
   PutFollowerSymbols,
+  RuleDeleted,
+  RuleExecutionPage,
+  RuleExecutionShown,
+  RuleExecutionsQuery,
+  RuleLifted,
+  RuleList,
+  RulePackList,
+  RulePreview,
+  RuleSaved,
+  RuleSavedAll,
+  RuleShown,
+  RuleStatusList,
+  RuleStatusQuery,
   UpdateCopier,
+  UpdateRule,
   Webhook,
   WebhookDeleted,
   WebhookDeliveriesQuery,
@@ -33,17 +53,17 @@ import type {
 } from "./types.js";
 
 /**
- * Options the copier and webhook changes take, as their last argument. A change is sent once: it has
- * no idempotency key, so the SDK never sends it again on its own, whatever `maxRetries` says.
+ * Options the copier, webhook and rules changes take, as their last argument. A change is sent once:
+ * it has no idempotency key, so the SDK never sends it again on its own, whatever `maxRetries` says.
  */
 export type WriteOptions = Omit<CallOptions, "maxRetries">;
 
 type ControlSend = (spec: CallSpec, options?: CallOptions) => Promise<unknown>;
 
-/** The client's sender, and how long one copier call may take unless the caller says otherwise. */
+/** The client's sender, and how long one copier or rules call may take unless the caller says otherwise. */
 export interface ControlContext {
   send: ControlSend;
-  copierTimeoutMs: number;
+  controlTimeoutMs: number;
 }
 
 /**
@@ -87,8 +107,8 @@ export class Copiers {
   }
 
   #call<T>(spec: CallSpec, options: CallOptions | undefined): Promise<T> {
-    // A copier call can wait on several engines, for up to 90 seconds at the gateway.
-    const timeoutMs = options?.timeoutMs ?? this.#context.copierTimeoutMs;
+    // A copier or rules call can wait on several engines, for up to 90 seconds at the gateway.
+    const timeoutMs = options?.timeoutMs ?? this.#context.controlTimeoutMs;
     return this.#context.send(spec, { ...options, timeoutMs }) as Promise<T>;
   }
 
@@ -150,7 +170,7 @@ export class Copiers {
     return this.#write("POST", `/${segment("The copier id", id)}/followers`, body, options);
   }
 
-  /** Changes a Follower's settings, turns its copying off or on, or resumes it after a pause. */
+  /** Changes a Follower's settings, turns its copying off or on, or resumes it after a `conflict` or `spec_drift` pause. */
   async changeFollower(id: string, followerId: string, body: ChangeFollower, options?: WriteOptions): Promise<Copier> {
     return this.#write("PATCH", followerPath(id, followerId), body, options);
   }
@@ -195,7 +215,7 @@ export class Copiers {
     return this.#read(`/${segment("The copier id", id)}/traces/${segment("The trace id", traceId)}`, options);
   }
 
-  /** How the copier did over its last days: delay, fill rate, slippage and the worst daily drawdown. */
+  /** How the copier did over its last days: delay, fill rate and slippage. */
   async scorecard(id: string, query?: CopierScorecardQuery, options?: CallOptions): Promise<CopierScorecard> {
     return this.#read(`/${segment("The copier id", id)}/scorecard${queryString(query)}`, options);
   }
@@ -204,6 +224,113 @@ export class Copiers {
 /** A Follower's path, under /v1/copiers. */
 function followerPath(id: string, followerId: string): string {
   return `/${segment("The copier id", id)}/followers/${segment("The follower id", followerId)}`;
+}
+
+/**
+ * The workspace's automation rules: `client.rules`.
+ *
+ * Reads are retried like any other read, and so is `preview`: it is a POST that stores nothing, and
+ * it sends its body on every attempt. Changes (create, update, delete, the lock lift, presets and
+ * cloning) are sent once and never retried: when one fails with no answer, or with a 5xx, it may
+ * still have been made, so read the rule back before sending it again.
+ */
+export class Rules {
+  readonly #context: ControlContext;
+
+  /** Use `client.rules` rather than this. */
+  constructor(context: ControlContext) {
+    this.#context = context;
+  }
+
+  #call<T>(spec: CallSpec, options: CallOptions | undefined): Promise<T> {
+    // A rules call can wait on several engines, for up to 90 seconds at the gateway.
+    const timeoutMs = options?.timeoutMs ?? this.#context.controlTimeoutMs;
+    return this.#context.send(spec, { ...options, timeoutMs }) as Promise<T>;
+  }
+
+  #read<T>(path: string, options: CallOptions | undefined): Promise<T> {
+    return this.#call<T>({ call: "read", method: "GET", path: `/v1/rules${path}` }, options);
+  }
+
+  #write<T>(method: CallSpec["method"], path: string, body: unknown, options: WriteOptions | undefined): Promise<T> {
+    const spec: CallSpec = { call: "write", method, path: `/v1/rules${path}` };
+    if (body !== undefined) spec.body = body;
+    return this.#call<T>(spec, options);
+  }
+
+  /** Every rule of the workspace, oldest first, with its definition, summary and state. */
+  async list(query?: ListRulesQuery, options?: CallOptions): Promise<RuleList> {
+    return this.#read(queryString(query), options);
+  }
+
+  /** Makes a rule on one account. Its definition is checked for its template and against the account's other rules. */
+  async create(body: CreateRule, options?: WriteOptions): Promise<RuleSaved> {
+    return this.#write("POST", "", body, options);
+  }
+
+  /**
+   * Checks a definition as saving it would, for its template and against the account's other rules,
+   * and says it in words. Nothing is stored. A definition that fails its checks answers 200 with
+   * `errors`, by path such as `stages.0.when.value`.
+   */
+  async preview(body: PreviewRule, options?: CallOptions): Promise<RulePreview> {
+    return this.#call<RulePreview>({ call: "read", method: "POST", path: "/v1/rules/preview", body }, options);
+  }
+
+  /** How the workspace's rules stand now, per account, from each account's engine. */
+  async status(query?: RuleStatusQuery, options?: CallOptions): Promise<RuleStatusList> {
+    return this.#read(`/status${queryString(query)}`, options);
+  }
+
+  /** One rule of the workspace, with its definition, summary and state. */
+  async get(id: string, options?: CallOptions): Promise<RuleShown> {
+    return this.#read(`/${segment("The rule id", id)}`, options);
+  }
+
+  /** Renames a rule, edits its definition, turns it on or off, or switches its dry run. Its template stays. */
+  async update(id: string, body: UpdateRule, options?: WriteOptions): Promise<RuleSaved> {
+    return this.#write("PATCH", `/${segment("The rule id", id)}`, body, options);
+  }
+
+  /** Deletes a rule. A rule that holds a lock on its account cannot be deleted: lift its lock first. */
+  async delete(id: string, options?: WriteOptions): Promise<RuleDeleted> {
+    return this.#write("DELETE", `/${segment("The rule id", id)}`, undefined, options);
+  }
+
+  /**
+   * Lifts the lock this rule holds on its account, on the account's engine first. Send
+   * `{ confirm: true }`: trading opens again at once if no other lock is held, and the rule is
+   * suspended until its next reset. When the account's host doesn't answer (`503 host_unavailable`),
+   * the lock's state is unknown, so read the rule before trying again.
+   */
+  async liftLock(id: string, body: LiftRule, options?: WriteOptions): Promise<RuleLifted> {
+    return this.#write("POST", `/${segment("The rule id", id)}/lift`, body, options);
+  }
+
+  /** The ready-made packs of account rules, with the numbers each takes and the rules it makes. */
+  async presets(options?: CallOptions): Promise<RulePackList> {
+    return this.#read("/presets", options);
+  }
+
+  /** Makes a preset pack's rules on every account named, all or none. `monitor_only` makes each a dry run. */
+  async applyPreset(pack: string, body: ApplyRulePreset, options?: WriteOptions): Promise<RuleSavedAll> {
+    return this.#write("POST", `/presets/${segment("The pack id", pack)}/apply`, body, options);
+  }
+
+  /** Copies rules of the workspace to other accounts, each turned on or paused as it is, all or none. */
+  async clone(body: CloneRules, options?: WriteOptions): Promise<RuleSavedAll> {
+    return this.#write("POST", "/clone", body, options);
+  }
+
+  /** A page of the workspace's Execution log, newest first. Pass the page's `next` as `cursor` for the one after it. */
+  async executions(query?: RuleExecutionsQuery, options?: CallOptions): Promise<RuleExecutionPage> {
+    return this.#read(`/executions${queryString(query)}`, options);
+  }
+
+  /** One execution from the workspace's Execution log, by the `id` the log carries. */
+  async execution(id: string, options?: CallOptions): Promise<RuleExecutionShown> {
+    return this.#read(`/executions/${segment("The execution id", id)}`, options);
+  }
 }
 
 /**

@@ -25,6 +25,7 @@ export type KillSwitchNotConnected = Schemas["KillSwitchNotConnected"];
 export type KillSwitchOutcome = Schemas["KillSwitchOutcome"];
 /** A kill switch call answered 503: a refusal, or the switch engaged while the terminal stopped answering. */
 export type KillSwitchUnavailable = Schemas["KillSwitchUnavailable"];
+export type KillSwitchLockView = Schemas["KillSwitchLockView"];
 export type KillSwitchView = Schemas["KillSwitchView"];
 export type PendingOrderView = Schemas["PendingOrderView"];
 export type PositionView = Schemas["PositionView"];
@@ -96,11 +97,12 @@ export type Settlement = Schemas["Settlement"];
 export type Timeframe = Schemas["Timeframe"];
 export type TypeTime = Schemas["TypeTime"];
 
-// Copier and webhook refusals.
-/** A refusal from the gateway, before the call reaches the copier and webhook service. */
+// Copier, webhook and rules refusals.
+/** A refusal from the gateway, before the call reaches the copier, webhook or rules service. */
 export type GatewayError = Schemas["GatewayError"];
 export type CopierRefusal = Schemas["CopierRefusal"];
 export type WebhookRefusal = Schemas["WebhookRefusal"];
+export type RuleRefusal = Schemas["RuleRefusal"];
 
 // Trade copier answers.
 export type Copier = Schemas["Copier"];
@@ -171,3 +173,87 @@ export type NewWebhook = Schemas["NewWebhook"];
 export type WebhookEventPattern = Schemas["WebhookEventPattern"];
 export type WebhookTestRequest = Schemas["WebhookTestRequest"];
 export type WebhookDeliveriesQuery = Query<"webhook_deliveries">;
+
+// Rule answers.
+export type Rule = Schemas["Rule"];
+export type RuleAccount = Schemas["RuleAccount"];
+export type RuleAccountMeasure = Schemas["RuleAccountMeasure"];
+export type RuleAccountScope = Schemas["RuleAccountScope"];
+export type RuleAccountStatus = Schemas["RuleAccountStatus"];
+export type RuleAction = Schemas["RuleAction"];
+export type RuleActionBreakeven = Schemas["RuleActionBreakeven"];
+export type RuleActionClose = Schemas["RuleActionClose"];
+export type RuleActionFlatten = Schemas["RuleActionFlatten"];
+export type RuleActionLock = Schemas["RuleActionLock"];
+export type RuleActionPartialClose = Schemas["RuleActionPartialClose"];
+export type RuleActionSetLevels = Schemas["RuleActionSetLevels"];
+export type RuleActionTrail = Schemas["RuleActionTrail"];
+export type RuleAttention = Schemas["RuleAttention"];
+export type RuleBlackout = Schemas["RuleBlackout"];
+export type RuleBlackoutDated = Schemas["RuleBlackoutDated"];
+export type RuleBlackoutWeekly = Schemas["RuleBlackoutWeekly"];
+export type RuleDailyFlat = Schemas["RuleDailyFlat"];
+export type RuleDay = Schemas["RuleDay"];
+export type RuleDefinition = Schemas["RuleDefinition"];
+export type RuleDefinitionAccount = Schemas["RuleDefinitionAccount"];
+export type RuleDefinitionPosition = Schemas["RuleDefinitionPosition"];
+export type RuleDeleted = Schemas["RuleDeleted"];
+export type RuleEngineAttention = Schemas["RuleEngineAttention"];
+export type RuleExecution = Schemas["RuleExecution"];
+export type RuleExecutionAccount = Schemas["RuleExecutionAccount"];
+export type RuleExecutionLock = Schemas["RuleExecutionLock"];
+export type RuleExecutionMetric = Schemas["RuleExecutionMetric"];
+export type RuleExecutionPage = Schemas["RuleExecutionPage"];
+export type RuleExecutionRule = Schemas["RuleExecutionRule"];
+export type RuleExecutionShown = Schemas["RuleExecutionShown"];
+export type RuleKillSwitch = Schemas["RuleKillSwitch"];
+export type RuleKillSwitchLock = Schemas["RuleKillSwitchLock"];
+export type RuleLifted = Schemas["RuleLifted"];
+export type RuleList = Schemas["RuleList"];
+export type RuleLock = Schemas["RuleLock"];
+export type RuleMeter = Schemas["RuleMeter"];
+export type RuleOffsetMeasure = Schemas["RuleOffsetMeasure"];
+export type RulePack = Schemas["RulePack"];
+export type RulePackInput = Schemas["RulePackInput"];
+export type RulePackList = Schemas["RulePackList"];
+export type RulePackRule = Schemas["RulePackRule"];
+export type RulePositionScope = Schemas["RulePositionScope"];
+export type RulePreview = Schemas["RulePreview"];
+export type RuleReset = Schemas["RuleReset"];
+export type RuleSaved = Schemas["RuleSaved"];
+export type RuleSavedAll = Schemas["RuleSavedAll"];
+export type RuleShown = Schemas["RuleShown"];
+export type RuleStage = Schemas["RuleStage"];
+export type RuleState = Schemas["RuleState"];
+export type RuleStatus = Schemas["RuleStatus"];
+export type RuleStatusList = Schemas["RuleStatusList"];
+export type RuleStopLevel = Schemas["RuleStopLevel"];
+export type RuleSummary = Schemas["RuleSummary"];
+export type RuleTargetLevel = Schemas["RuleTargetLevel"];
+export type RuleTemplate = Schemas["RuleTemplate"];
+export type RuleTrailDistance = Schemas["RuleTrailDistance"];
+export type RuleTrigger = Schemas["RuleTrigger"];
+export type RuleWeekend = Schemas["RuleWeekend"];
+export type RuleWhenConsistencyDynamic = Schemas["RuleWhenConsistencyDynamic"];
+export type RuleWhenConsistencyTarget = Schemas["RuleWhenConsistencyTarget"];
+export type RuleWhenDailyLoss = Schemas["RuleWhenDailyLoss"];
+export type RuleWhenDailyProfit = Schemas["RuleWhenDailyProfit"];
+export type RuleWhenDailyProfitPullback = Schemas["RuleWhenDailyProfitPullback"];
+export type RuleWhenHeld = Schemas["RuleWhenHeld"];
+export type RuleWhenMaxDrawdown = Schemas["RuleWhenMaxDrawdown"];
+export type RuleWhenOpened = Schemas["RuleWhenOpened"];
+export type RuleWhenOvertrading = Schemas["RuleWhenOvertrading"];
+export type RuleWhenProfit = Schemas["RuleWhenProfit"];
+export type RuleWhenSession = Schemas["RuleWhenSession"];
+export type RuleWindow = Schemas["RuleWindow"];
+
+// Rule requests: their enums are closed.
+export type ApplyRulePreset = Schemas["ApplyRulePreset"];
+export type CloneRules = Schemas["CloneRules"];
+export type CreateRule = Schemas["CreateRule"];
+export type LiftRule = Schemas["LiftRule"];
+export type PreviewRule = Schemas["PreviewRule"];
+export type UpdateRule = Schemas["UpdateRule"];
+export type ListRulesQuery = Query<"list_rules">;
+export type RuleStatusQuery = Query<"rule_status">;
+export type RuleExecutionsQuery = Query<"list_rule_executions">;
