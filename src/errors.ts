@@ -117,8 +117,8 @@ export class RateLimited extends APIError {
 
 /**
  * 409 from the copier, webhook or rules API: the change doesn't fit what is there now (`conflict`,
- * such as deleting or lifting a rule that holds no lock, `too_many_webhooks`, `endpoint_paused`,
- * `not_retrying`, `not_replayable`). Nothing was changed.
+ * such as deleting a rule that holds a lock or lifting one that holds none, `too_many_webhooks`,
+ * `endpoint_paused`, `not_retrying`, `not_replayable`). Nothing was changed.
  */
 export class Conflict extends APIError {}
 

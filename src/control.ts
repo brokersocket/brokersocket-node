@@ -107,7 +107,7 @@ export class Copiers {
   }
 
   #call<T>(spec: CallSpec, options: CallOptions | undefined): Promise<T> {
-    // A copier or rules call can wait on several engines, for up to 90 seconds at the gateway.
+    // A copier call can wait on several engines, for up to 90 seconds at the gateway.
     const timeoutMs = options?.timeoutMs ?? this.#context.controlTimeoutMs;
     return this.#context.send(spec, { ...options, timeoutMs }) as Promise<T>;
   }
@@ -230,8 +230,8 @@ function followerPath(id: string, followerId: string): string {
  * The workspace's automation rules: `client.rules`.
  *
  * Reads are retried like any other read, and so is `preview`: it is a POST that stores nothing, and
- * it sends its body on every attempt. Changes (create, update, delete, the lock lift, presets and
- * cloning) are sent once and never retried: when one fails with no answer, or with a 5xx, it may
+ * it sends its body on every attempt. Changes (create, update, delete, liftLock, applyPreset and
+ * clone) are sent once and never retried: when one fails with no answer, or with a 5xx, it may
  * still have been made, so read the rule back before sending it again.
  */
 export class Rules {
@@ -299,9 +299,10 @@ export class Rules {
 
   /**
    * Lifts the lock this rule holds on its account, on the account's engine first. Send
-   * `{ confirm: true }`: trading opens again at once if no other lock is held, and the rule is
-   * suspended until its next reset. When the account's host doesn't answer (`503 host_unavailable`),
-   * the lock's state is unknown, so read the rule before trying again.
+   * `{ confirm: true }`: trading opens again if no other lock is held. The rule is suspended until
+   * its next reset (a session rule until the closed window ends), but a `max_drawdown` rule is never
+   * suspended: it restarts from the current equity. When the account's host doesn't answer
+   * (`503 host_unavailable`), the lock's state is unknown, so read the rule before trying again.
    */
   async liftLock(id: string, body: LiftRule, options?: WriteOptions): Promise<RuleLifted> {
     return this.#write("POST", `/${segment("The rule id", id)}/lift`, body, options);

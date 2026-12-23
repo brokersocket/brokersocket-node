@@ -2,7 +2,7 @@
 
 [Website](https://brokersocket.com) · [Try the API](https://brokersocket.com/metatrader-rest-api) · [Documentation](https://docs.brokersocket.com/sdks) · [Free sandbox](https://app.brokersocket.com/register)
 
-TypeScript client for the Brokersocket API: REST access to MetaTrader 5, MetaTrader 4 and cTrader accounts hosted by Brokersocket, the Trade copier between them, webhooks and automation rules.
+TypeScript client for the Brokersocket API: REST access to MetaTrader 5, MetaTrader 4 and cTrader accounts hosted by Brokersocket, the Trade copier between them, webhooks and Rules.
 
 > Versions are 0.x for now: until 1.0, a minor release may change this package's API. [CHANGELOG.md](CHANGELOG.md) says what each one changes.
 
@@ -132,7 +132,7 @@ See [MT4 accounts](https://docs.brokersocket.com/mt4) and [cTrader accounts](htt
 
 ## Every call
 
-The client covers all 65 operations of the [API document](https://docs.brokersocket.com/openapi.json): the account calls on a handle from `client.account(id)`, and the workspace's Trade copier, webhooks and automation rules on `client.copiers`, `client.webhooks` and `client.rules`.
+The client covers all 65 operations of the [API document](https://docs.brokersocket.com/openapi.json): the account calls on a handle from `client.account(id)`, and the workspace's Trade copier, webhooks and Rules on `client.copiers`, `client.webhooks` and `client.rules`.
 
 ### Accounts
 
@@ -171,20 +171,20 @@ A webhook's id is `wh_...` and a delivery's `wdl_...`.
 | [Rotate the signing secret, pause, resume, send a test](https://docs.brokersocket.com/api/webhook-endpoints) | `client.webhooks.rotateSecret(id)`, `client.webhooks.pause(id)`, `client.webhooks.resume(id)`, `client.webhooks.test(id, { resume })`                                                                                |
 | [Deliveries](https://docs.brokersocket.com/api/webhook-deliveries)                                           | `client.webhooks.deliveries(id, { event, account, status, before, limit })`, `client.webhooks.delivery(id, delivery)`, `client.webhooks.replayDelivery(id, delivery)`, `client.webhooks.retryDelivery(id, delivery)` |
 
-Answers are the API's JSON as it is, envelopes included: `copiers.list()` answers `{ copiers }`, `webhooks.list()` answers `{ webhooks }`, `rules.list()` answers `{ rules }`, and a page answers `next`, `null` on the last page: pass it as `cursor` to `copiers.traces` or `rules.executions`, or as `before` to `webhooks.deliveries`, for the page after.
-
 ### Rules
 
-A rule's id is `rl_...`; an execution's id is `ev_...`; a preset pack's id is one of the pack's `id` values.
+A rule's id is `rl_...`; an execution's id is `ev_...`; a preset pack's id comes from `presets()` (such as `two_step_challenge`).
 
-| Call                                                                            | Method                                                                                                                                                              |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [List, make, read, change or delete rules](https://docs.brokersocket.com/rules) | `client.rules.list({ account, scope, status })`, `client.rules.create(body)`, `client.rules.get(id)`, `client.rules.update(id, changes)`, `client.rules.delete(id)` |
-| [Preview a rule and read rule status](https://docs.brokersocket.com/rules)      | `client.rules.preview(body)`, `client.rules.status({ account })`                                                                                                    |
-| [Lift a rule's lock](https://docs.brokersocket.com/rules)                       | `client.rules.liftLock(id, { confirm: true })`                                                                                                                      |
-| [Preset packs](https://docs.brokersocket.com/api/rule-presets)                  | `client.rules.presets()`, `client.rules.applyPreset(pack, { accounts, inputs, monitor_only })`                                                                      |
-| [Clone rules](https://docs.brokersocket.com/rules)                              | `client.rules.clone({ rules, accounts, monitor_only })`                                                                                                             |
-| [Executions](https://docs.brokersocket.com/api/rule-executions)                 | `client.rules.executions({ account, rule, outcome, since, cursor, limit })`, `client.rules.execution(id)`                                                           |
+| Call                                                                                    | Method                                                                                                                                                              |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [List, make, read, change or delete rules](https://docs.brokersocket.com/api/rules-api) | `client.rules.list({ account, scope, status })`, `client.rules.create(body)`, `client.rules.get(id)`, `client.rules.update(id, changes)`, `client.rules.delete(id)` |
+| [Preview a rule](https://docs.brokersocket.com/api/rules-api)                           | `client.rules.preview(body)`                                                                                                                                        |
+| [Rule status, lift a rule's lock](https://docs.brokersocket.com/api/rule-locks)         | `client.rules.status({ account })`, `client.rules.liftLock(id, { confirm: true })`                                                                                  |
+| [Preset packs](https://docs.brokersocket.com/api/rule-presets)                          | `client.rules.presets()`, `client.rules.applyPreset(pack, { accounts, inputs, monitor_only })`                                                                      |
+| [Clone rules](https://docs.brokersocket.com/api/rule-presets)                           | `client.rules.clone({ rules, accounts, monitor_only })`                                                                                                             |
+| [Execution log](https://docs.brokersocket.com/api/rule-executions)                      | `client.rules.executions({ account, rule, outcome, since, cursor, limit })`, `client.rules.execution(id)`                                                           |
+
+Answers are the API's JSON as it is, envelopes included: `copiers.list()` answers `{ copiers }`, `webhooks.list()` answers `{ webhooks }`, `rules.list()` answers `{ rules }`, and a page answers `next`, `null` on the last page: pass it as `cursor` to `copiers.traces` or `rules.executions`, or as `before` to `webhooks.deliveries`, for the page after.
 
 ### Positions, bars and history
 
@@ -359,7 +359,7 @@ When a call can't give you its answer, it throws a `BrokersocketError`. Every `B
 | `Conflict`                                                  | 409 from a copier, webhook or rules call: the change doesn't fit what is there now, such as `too_many_webhooks`, deleting a rule that holds a lock, or lifting a rule that holds none. Nothing was changed                                                                                                      |
 | `SymbolBusy`                                                | 409: an earlier request on the symbol has no outcome yet. `blocking` lists them; `retryAfter` is null when one is `unknown`. Nothing was sent                                                                                                                                                                   |
 | `KillSwitchEngaged`, `BillingHold`                          | 423: new exposure is refused: the kill switch is engaged (when a rule engaged it, the message names the rule and when it lifts), or the workspace has a billing hold. Nothing was sent                                                                                                                          |
-| `RuleBlocked`                                               | 423 `rule_blocked`: an automation rule on the account limits how much it may take on and this order would go past it. The message names the rule and its limit; closing positions, cancelling orders and setting stops still work. Nothing was sent                                                             |
+| `RuleBlocked`                                               | 423 `rule_blocked`: this order would cross a rule's limit on the account. The message names the rule and its limit; closing positions, cancelling orders and setting stops still work. Nothing was sent                                                                                                         |
 | `AccountUnavailable`                                        | 503: the account's terminal isn't connected, is restarting, or needs a restart. On engaging the kill switch, `killSwitch` shows it engaged all the same                                                                                                                                                         |
 | `Unavailable`                                               | 503 `engine_unavailable` or 504 `engine_timeout` on a call that is safe to repeat, after the retries; or a copier, webhook or rules call's 503; or, on engaging the kill switch, 503 `hosted_ea_not_stopped`: the account's Hosted EAs couldn't be stopped, so the switch is not engaged and nothing was closed |
 | `EngineBusy`, `TerminalTimeout`, `TerminalError`, `NoPrice` | The host or the terminal couldn't answer                                                                                                                                                                                                                                                                        |
@@ -465,17 +465,15 @@ for (const copier of copiers) {
 
 `copiers.preview({ master, follower, mode, value })` shows what a 1.00 lot Master trade would be on a Follower before you add it, and stores nothing. `status(id)` asks every host for its positions and each Follower's copy status, and `scorecard(id, { days })` sums up delay, fill rate and slippage. `changeFollower(id, follower, { resume: true })` resumes a Follower paused by `conflict` or `spec_drift`. A refusal throws `NotFound` (`not_found`), `InvalidRequest` (`invalid`: its `fieldErrors` has each field's messages by the field's path, such as `followers.0.settings.sizing.value`), `Conflict` (`conflict`: the copier doesn't allow it now) or `Unavailable` (`host_unavailable`: a host didn't answer). See the [Trade copier guide](https://docs.brokersocket.com/trade-copier) for sizing, stops and stale guards.
 
-Daily loss and drawdown limits are account rules, not copier settings: the former `daily_drawdown_pct` setting is gone, and its replacement is a `daily_loss` or `max_drawdown` account rule with `client.rules` (see [Rules](#rules)).
+For daily loss and drawdown limits on an account, set a `daily_loss` or `max_drawdown` rule with `client.rules` (see [Rules](#rules)).
 
 ## Rules
 
-Automation rules watch one account's positions or the whole account and act when their trigger is met, such as moving stops to breakeven, trailing, a partial close, or flattening and locking the account. The calls act for the key's workspace, with no prompt to confirm, so know what each one does:
+Rules watch an account's positions or the whole account and act when a trigger is met: moving stops to breakeven, trailing, taking partial closes, or flattening and locking the account. The calls act for the key's workspace, with no prompt to confirm, so know what each one does:
 
-- **A live rule can close positions and lock the account when its limit is reached.** Start with `monitor_only: true` (a dry run), or check a definition with `preview` first: it stores nothing, and is a POST that is retried like a read.
-- **A change is never retried.** `create`, `update`, `delete`, `liftLock`, `applyPreset` and `clone` carry no idempotency key, so a lost answer (a dropped connection, `503 control_unavailable`) may still have made the change, and the client throws (`APIConnectionError` or `Unavailable`) instead of sending it again. Read the rule before you send it again.
-- **A lock is lifted with `liftLock(id, { confirm: true })`.** Trading opens again at once if no other lock is held, and the rule is suspended until its next reset. A rule that holds no lock answers `Conflict`. A `503 host_unavailable` on `liftLock` leaves the lock's state unknown: read the rule before trying again.
-- **An order past a rule's limit throws `RuleBlocked` (423).** The message names the rule and its limit; closing positions, cancelling orders and setting stops still work. When a rule engages the account's kill switch, `acct.killSwitch.lift()` takes off only the manual lock: the answer still has `engaged: true`, the rules in `locks`, and a `message` naming them.
-- **Refusals reuse the error classes.** `NotFound` (`not_found`), `InvalidRequest` (`invalid`, with `fieldErrors` by path such as `stages.0.when.value`), `Conflict` (`conflict`: deleting a rule that holds a lock, lifting one that holds none, or the engine refusing the lift) and `Unavailable` (`host_unavailable`, `control_unavailable`, `not_ready`).
+- **A live rule can close positions and lock the account.** Start with `monitor_only: true` (a dry run), or check a definition with `preview` first (it stores nothing and retries like a read).
+- **A change is never retried.** `create`, `update`, `delete`, `liftLock`, `applyPreset` and `clone` carry no idempotency key, so a lost answer (a dropped connection, `503 control_unavailable`) may still have made the change, and the client throws (`APIConnectionError` or `Unavailable`) instead of sending it again. Read the rule before trying again.
+- **Lift a lock with `liftLock(id, { confirm: true })`.** Trading opens again if no other lock is held. The rule is suspended until its next reset (a session rule until the closed window ends), except `max_drawdown`, which restarts from the current equity instead. `acct.killSwitch.lift()` removes only the manual lock, leaving a rule's lock in `locks` with `engaged: true`. A `503 host_unavailable` on `liftLock` leaves the lock's state unknown: read the rule before trying again.
 
 This reads what your rules are doing:
 
@@ -495,11 +493,11 @@ for (const account of accounts) {
 }
 ```
 
-See the [Rules guide](https://docs.brokersocket.com/rules), and the [preset packs](https://docs.brokersocket.com/api/rule-presets) and [executions](https://docs.brokersocket.com/api/rule-executions) reference.
+See the [Rules guide](https://docs.brokersocket.com/rules), and the [Rules API](https://docs.brokersocket.com/api/rules-api), [locks](https://docs.brokersocket.com/api/rule-locks), [preset packs](https://docs.brokersocket.com/api/rule-presets) and [Execution log](https://docs.brokersocket.com/api/rule-executions) reference.
 
 ## Webhooks
 
-A webhook is a URL on your own HTTPS server that Brokersocket posts signed events to: a deal filled, a request settled, an account disconnected, the kill switch engaged, an automation rule triggered, warned, locked, unlocked or needing attention, a TradingView alert refused. Subscribe with an event type such as `deal.created` or a pattern such as `order.*`, `rules.*` or `rule.*`. A workspace has at most 20. The API never answers a webhook's signing secret, only `secret_hint`, its last four characters: the secret itself is in the dashboard. `rotateSecret(id)` makes a new one, and the old one keeps signing for 24 hours.
+A webhook is a URL on your own HTTPS server that Brokersocket posts signed events to: a deal filled, a request settled, an account disconnected, the kill switch engaged, a rule triggered or locked, a TradingView alert refused. Subscribe with an event type such as `deal.created` or a pattern such as `order.*` or `rule.*`. A workspace has at most 20. The API never answers a webhook's signing secret, only `secret_hint`, its last four characters: the secret itself is in the dashboard. `rotateSecret(id)` makes a new one, and the old one keeps signing for 24 hours.
 
 ```ts
 import { Brokersocket } from "brokersocket";
