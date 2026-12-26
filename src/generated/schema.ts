@@ -1107,6 +1107,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/journal/trades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Journal trades
+         * @description The trades of the key's workspace that pass the filters, newest first, with the totals of all of them. Copies are listed on their own: `copy` says a trade's role and group. The sandbox account's trades are never kept, so filtering by it answers no trades.
+         */
+        get: operations["list_journal_trades"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/journal/trades/{trade}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a Journal trade
+         * @description One trade of the key's workspace in full: its fills, what happened to it, its checklist, notes and copies. Another workspace's trade is 404.
+         */
+        get: operations["journal_trade"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a Journal trade
+         * @description Changes a trade's review: its playbook and checklist, grade, tags, notes and risk, and whether it is reviewed. It never changes the trade at the broker. A field left out keeps its value, a note is replaced whole, and sending the same values changes nothing. The review is recorded as the workspace owner's.
+         */
+        patch: operations["update_journal_trade"];
+        trace?: never;
+    };
+    "/v1/journal/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Journal statistics
+         * @description The statistics of the closed trades that pass the filters: totals, then net by source, session, symbol, mistake and time held, and ratios. Money is `null` when the trades use more than one currency: filter by `account` or `currency`.
+         */
+        get: operations["journal_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/journal/playbooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List playbooks
+         * @description Every playbook of the key's workspace with its checklist and the figures of the trades that used it: all of them, those that followed every check, and those that didn't.
+         */
+        get: operations["list_journal_playbooks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/journal/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List tags
+         * @description Every tag of the key's workspace: mistakes, conditions and custom ones. Use their ids to tag and filter trades.
+         */
+        get: operations["list_journal_tags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/journal/days/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a Journal day
+         * @description One local date: the trades that closed on it with their totals, what rules did, the daily routine and the trader's notes. The notes and routine are the workspace's, whatever the account.
+         */
+        get: operations["journal_day"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a Journal day
+         * @description Writes a date's premarket and debrief notes and ticks its routine. A field left out keeps its value, a note is replaced whole, and sending the same values changes nothing. The date is from 2000-01-01 to a year from today. The change is recorded as the workspace owner's.
+         */
+        patch: operations["update_journal_day"];
+        trace?: never;
+    };
+    "/v1/ea/compile-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a compile URL
+         * @description Gives you a grant to compile your own MQL5 or MQL4 source, so you can build an EA from Linux, macOS or a script without MetaEditor.
+         *
+         *     1. `POST` the source to `compile_url` with the grant in `Authorization: Bearer <grant>` (not your API key), as `multipart/form-data`: one `source` part with a `.mq5` or `.mq4` file or a `.zip`, or several `source` parts whose filenames are relative paths, such as the `.mq5` with its `.mqh` headers. An optional `entry_file` part names the file to compile and replaces the one in this call. The whole body is at most 8 MiB.
+         *     2. Read `status` in the answer. `failed` lists `diagnostics` with the file, line, column and message. Fix the source and post it again with the same grant until it expires. `compiled` has the program's file name, its warnings and a `download_url`.
+         *     3. `GET` the `download_url` within 15 minutes to save the `.ex5` or `.ex4` file. It takes no API key.
+         *
+         *     The grant and the `download_url` are secrets: keep them out of logs. Compiling attaches nothing to an account and trades nothing. To run the program, upload it to an account in the dashboard.
+         */
+        post: operations["create_ea_compile_url"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4292,7 +4446,7 @@ export interface components {
         };
         /** @description A new rule. Its definition is checked for its template and against the account's other rules before it is saved. */
         CreateRule: {
-            /** @description The account's id (`acc_...`). Not an account whose Hosted EAs hold the broker login alone. */
+            /** @description The account's id (`acc_...`). */
             account: string;
             /** @description 1 to 64 characters. Left out: the template's name. */
             name?: string;
@@ -4510,6 +4664,662 @@ export interface components {
         RuleLifted: {
             rule: components["schemas"]["Rule"];
             kill_switch: components["schemas"]["RuleKillSwitch"];
+        };
+        /** @description A refusal from the Journal API. `errors` comes with `invalid` only: each field's messages. It is empty when the body or query string as a whole isn't the call's shape, and `message` then says what is wrong. */
+        JournalRefusal: {
+            /**
+             * @description Why the call was refused.
+             * @enum {string}
+             */
+            error: "not_found" | "invalid" | (string & {});
+            /** @description What went wrong, in a sentence. On `invalid`, the first field's message. */
+            message: string;
+            /** @description On `invalid` only: each field's messages, by the field. */
+            errors?: {
+                [key: string]: string[];
+            };
+        };
+        /** @description The broker login a trade was made on. The Journal keeps it after the account is removed. */
+        JournalAccount: {
+            /** @description The Journal's own id for the login (`ja_...`). It stays the same when the account is removed and connected again. */
+            id: string;
+            /** @description The account's id (`acc_...`) in the trading API: the one connected with this login now, or the last one that was. */
+            account_id: string;
+            /** @description The broker server and login. */
+            name: string;
+            /** @description The broker server. */
+            server: string;
+            /** @description The login number. */
+            login: number;
+            /**
+             * @description The platform.
+             * @enum {string}
+             */
+            platform: "mt5" | "mt4" | "ctrader" | (string & {});
+            /** @description The account's currency, or an empty string until its first trade. */
+            currency: string;
+            /**
+             * @description `prop` is a prop firm challenge.
+             * @enum {string}
+             */
+            environment: "live" | "demo" | "prop" | (string & {});
+            /** @description Whether no account is connected with this login any more. */
+            removed: boolean;
+        };
+        /** @description A tag of the workspace. */
+        JournalTag: {
+            /** @description The tag's id (`tg_...`). */
+            id: string;
+            /**
+             * @description What the tag is for.
+             * @enum {string}
+             */
+            kind: "mistake" | "condition" | "custom" | (string & {});
+            /** @description Its name. */
+            name: string;
+        };
+        /** @description The tags of a workspace. */
+        JournalTagList: {
+            /** @description Every tag, by name. */
+            tags: components["schemas"]["JournalTag"][];
+        };
+        /** @description What opened a trade. */
+        JournalSource: {
+            /**
+             * @description What opened it. `before_connection` is a trade from the broker's history, opened before the account was connected.
+             * @enum {string}
+             */
+            kind: "manual" | "tradingview" | "copier" | "hosted_ea" | "ea" | "api" | "ai" | "dashboard" | "before_connection" | (string & {});
+            /** @description Which one: the hook, copier, hosted EA, magic number or AI app. `null` when there is none to name. The `source` filter takes `kind:id`, or `kind:unnamed` for a `tradingview`, `copier`, `hosted_ea` or `ai` source with no known name. */
+            id: string | null;
+            /** @description The same, ready to show. */
+            text: string;
+        };
+        /** @description A trade's part in a copy group. */
+        JournalCopy: {
+            /**
+             * @description `master` is the trade that was copied, `follower` a copy of it.
+             * @enum {string}
+             */
+            role: "master" | "follower" | (string & {});
+            /** @description The same for the master trade and all its copies. */
+            group: string;
+        };
+        /** @description The playbook a trade was taken with. */
+        JournalTradePlaybook: {
+            /** @description The playbook's id (`pb_...`). */
+            id: string;
+            /** @description Its name. */
+            name: string;
+        };
+        /** @description How much of the playbook's checklist a trade followed. */
+        JournalCheckCount: {
+            /** @description The checks followed. */
+            done: number;
+            /** @description All of them. */
+            total: number;
+        };
+        /** @description One trade: a round trip from its first fill until it is flat. A netting position that reverses is two trades. */
+        JournalTrade: {
+            /** @description The trade's id (`jt_...`). */
+            id: string;
+            account: components["schemas"]["JournalAccount"];
+            /** @description The broker's symbol. */
+            symbol: string;
+            /**
+             * @description `long` for a buy, `short` for a sell.
+             * @enum {string}
+             */
+            side: "long" | "short" | (string & {});
+            /**
+             * @description Open trades are never in the statistics.
+             * @enum {string}
+             */
+            status: "open" | "closed" | (string & {});
+            /** @description The most lots it held. */
+            volume: number;
+            /** @description The lots still open, 0 once closed. */
+            volume_open: number;
+            /** @description When it was opened, in RFC 3339. */
+            opened_at: string;
+            /** @description When it was closed, in RFC 3339, or `null` while it is open. */
+            closed_at: string | null;
+            /** @description How long it was held in milliseconds, or `null` while it is open. */
+            hold_ms: number | null;
+            /**
+             * @description The session it was opened in, by the clock in New York.
+             * @enum {string}
+             */
+            session: "Asia" | "London" | "NY Open" | "NY Afternoon" | (string & {});
+            /** @description The average entry price, or `null` when no fill says it. */
+            entry_price: number | null;
+            /** @description The average exit price, or `null` while nothing is closed. */
+            exit_price: number | null;
+            /** @description The realised profit or loss, `fees` included. */
+            net: number;
+            /** @description Commission, swap and fees, negative when they cost money. */
+            fees: number;
+            /** @description The currency of `net`, `fees` and `risk`: the account's. */
+            currency: string;
+            /** @description `net` as a fraction of the balance when it was opened (0.01 is 1%), or `null` when the balance is not known. */
+            return_fraction: number | null;
+            /** @description What the trade risked, in the account's currency, or `null` when it has no risk. */
+            risk: number | null;
+            /**
+             * @description Where `risk` comes from. `auto` is measured from the first stop loss the broker had within a minute of the entry, so no one can choose it afterwards. `edited` was entered by the trader. `r` uses either one. Verified R counts only trades with `verified` true and `risk_source` `auto`: a risk entered by hand never counts towards it. `null` when there is no risk.
+             * @enum {string|null}
+             */
+            risk_source: "auto" | "edited" | null | (string & {});
+            /** @description `net` divided by `risk`, or `null` when there is no risk. */
+            r: number | null;
+            /** @description Whether it was opened while the account was connected to Brokersocket. */
+            verified: boolean;
+            /**
+             * @description How well its prices were seen while it was open, for `mae` and `mfe`: `live` all the time, `partial` with a gap, `estimated` from bars, `none` not at all.
+             * @enum {string}
+             */
+            capture: "live" | "partial" | "estimated" | "none" | (string & {});
+            source: components["schemas"]["JournalSource"];
+            /** @description Its part in a copy group, or `null` when it was not copied. */
+            copy: components["schemas"]["JournalCopy"] | null;
+            /** @description Its playbook, or `null`. */
+            playbook: components["schemas"]["JournalTradePlaybook"] | null;
+            /** @description Its checklist, or `null` when it was never filled in. */
+            checks: components["schemas"]["JournalCheckCount"] | null;
+            /**
+             * @description The trader's grade, or `null`.
+             * @enum {string|null}
+             */
+            grade: "A" | "B" | "C" | "D" | null | (string & {});
+            /** @description Its tags, by name. */
+            tags: components["schemas"]["JournalTag"][];
+            /** @description Whether the trader said it had no mistakes. */
+            no_mistakes: boolean;
+            /** @description Whether it was reviewed. */
+            reviewed: boolean;
+        };
+        /** @description The figures of the closed trades. Money is `null` when they use more than one currency: filter by `account` or `currency`. */
+        JournalTotals: {
+            /** @description The closed trades. */
+            trades: number;
+            /** @description Those with `net` above 0. */
+            wins: number;
+            /** @description Those with `net` below 0. */
+            losses: number;
+            /** @description Those with `net` of exactly 0. */
+            breakeven: number;
+            /** @description The currency of the money here, or `null` when there is none or more than one. */
+            currency: string | null;
+            /** @description Every currency the trades use. */
+            currencies: string[];
+            /** @description The sum of `net`. */
+            net: number | null;
+            /** @description The sum of the wins. */
+            gross_win: number | null;
+            /** @description The sum of the losses, negative or 0. */
+            gross_loss: number | null;
+            /** @description The sum of `fees`. */
+            fees: number | null;
+            /** @description `net` as a fraction of the first trade's opening balance, or `null` when the trades are on more than one account or the balance is not known. */
+            return_fraction: number | null;
+            /** @description Wins as a fraction of all closed trades, or `null` without trades. */
+            win_rate: number | null;
+            /** @description `gross_win` over the size of `gross_loss`, or `null` without losses. */
+            profit_factor: number | null;
+            /** @description The sum of `r` over the trades with a risk, or `null` when none has one. */
+            total_r: number | null;
+            /** @description `total_r` divided by `sized`. */
+            avg_r: number | null;
+            /** @description The trades with a risk. */
+            sized: number;
+            /** @description How much of their checklists the graded trades followed on average, as a fraction, or `null` when none is graded. */
+            adherence: number | null;
+            /** @description The trades with a filled in checklist. */
+            graded: number;
+            /** @description The trades with a playbook. */
+            with_playbook: number;
+            /** @description The trades still to review. */
+            unreviewed: number;
+        };
+        /** @description A page of trades. */
+        JournalTradePage: {
+            /** @description The page, newest first by close (an open trade by its open). */
+            trades: components["schemas"]["JournalTrade"][];
+            /** @description Every trade that passes the filters. */
+            total: number;
+            /** @description This page, from 1. */
+            page: number;
+            /** @description The most trades on a page. */
+            per_page: number;
+            totals: components["schemas"]["JournalTotals"];
+        };
+        /** @description A price the trade could have been closed at while it was open, and what that was worth. */
+        JournalExcursion: {
+            /** @description The price. */
+            price: number;
+            /** @description The profit or loss there for the full volume. */
+            money: number;
+            /** @description The same in R, or `null` when the trade has no risk. */
+            r: number | null;
+        };
+        /** @description One fill of a trade. */
+        JournalFill: {
+            /** @description The broker's deal ticket. */
+            ticket: number;
+            /** @description When, in RFC 3339. */
+            at: string;
+            /**
+             * @description What was dealt.
+             * @enum {string}
+             */
+            side: "buy" | "sell" | (string & {});
+            /**
+             * @description What it did to the trade: `reversal` closed it and opened the next one the other way.
+             * @enum {string}
+             */
+            kind: "entry" | "partial" | "exit" | "reversal" | (string & {});
+            /** @description Its lots in this trade. */
+            volume: number;
+            /** @description Its price. */
+            price: number;
+            /** @description Its profit before fees. */
+            profit: number;
+            /** @description Its commission, swap and fees. */
+            fees: number;
+        };
+        /** @description Something that happened to a trade. */
+        JournalTradeEvent: {
+            /** @description When, in RFC 3339. */
+            at: string;
+            /**
+             * @description `rule` is something a trading rule did.
+             * @enum {string}
+             */
+            kind: "initial_sl" | "rule" | "closed" | (string & {});
+            /** @description What happened, in a sentence. */
+            text: string;
+        };
+        /** @description One of a trade's checks, as the checklist was when it was filled in. */
+        JournalCheckedItem: {
+            /** @description The check's id (`pc_...`). */
+            id: string;
+            /** @description What it says. */
+            label: string;
+            /** @description Whether the trade followed it. */
+            checked: boolean;
+        };
+        /** @description The trader's notes on a trade, empty strings when there are none. */
+        JournalNotes: {
+            /** @description Why it was taken. */
+            thesis: string;
+            /** @description How it was managed. */
+            management: string;
+            /** @description What to do next time. */
+            takeaway: string;
+            /** @description When they were last changed, in RFC 3339, or `null`. */
+            saved_at: string | null;
+        };
+        /** @description A trade in full. */
+        JournalTradeDetail: {
+            /** @description The trade's id (`jt_...`). */
+            id: string;
+            account: components["schemas"]["JournalAccount"];
+            /** @description The broker's symbol. */
+            symbol: string;
+            /**
+             * @description `long` for a buy, `short` for a sell.
+             * @enum {string}
+             */
+            side: "long" | "short" | (string & {});
+            /**
+             * @description Open trades are never in the statistics.
+             * @enum {string}
+             */
+            status: "open" | "closed" | (string & {});
+            /** @description The most lots it held. */
+            volume: number;
+            /** @description The lots still open, 0 once closed. */
+            volume_open: number;
+            /** @description When it was opened, in RFC 3339. */
+            opened_at: string;
+            /** @description When it was closed, in RFC 3339, or `null` while it is open. */
+            closed_at: string | null;
+            /** @description How long it was held in milliseconds, or `null` while it is open. */
+            hold_ms: number | null;
+            /**
+             * @description The session it was opened in, by the clock in New York.
+             * @enum {string}
+             */
+            session: "Asia" | "London" | "NY Open" | "NY Afternoon" | (string & {});
+            /** @description The average entry price, or `null` when no fill says it. */
+            entry_price: number | null;
+            /** @description The average exit price, or `null` while nothing is closed. */
+            exit_price: number | null;
+            /** @description The realised profit or loss, `fees` included. */
+            net: number;
+            /** @description Commission, swap and fees, negative when they cost money. */
+            fees: number;
+            /** @description The currency of `net`, `fees` and `risk`: the account's. */
+            currency: string;
+            /** @description `net` as a fraction of the balance when it was opened (0.01 is 1%), or `null` when the balance is not known. */
+            return_fraction: number | null;
+            /** @description What the trade risked, in the account's currency, or `null` when it has no risk. */
+            risk: number | null;
+            /**
+             * @description Where `risk` comes from. `auto` is measured from the first stop loss the broker had within a minute of the entry, so no one can choose it afterwards. `edited` was entered by the trader. `r` uses either one. Verified R counts only trades with `verified` true and `risk_source` `auto`: a risk entered by hand never counts towards it. `null` when there is no risk.
+             * @enum {string|null}
+             */
+            risk_source: "auto" | "edited" | null | (string & {});
+            /** @description `net` divided by `risk`, or `null` when there is no risk. */
+            r: number | null;
+            /** @description Whether it was opened while the account was connected to Brokersocket. */
+            verified: boolean;
+            /**
+             * @description How well its prices were seen while it was open, for `mae` and `mfe`: `live` all the time, `partial` with a gap, `estimated` from bars, `none` not at all.
+             * @enum {string}
+             */
+            capture: "live" | "partial" | "estimated" | "none" | (string & {});
+            source: components["schemas"]["JournalSource"];
+            /** @description Its part in a copy group, or `null` when it was not copied. */
+            copy: components["schemas"]["JournalCopy"] | null;
+            /** @description Its playbook, or `null`. */
+            playbook: components["schemas"]["JournalTradePlaybook"] | null;
+            /** @description Its checklist, or `null` when it was never filled in. */
+            checks: components["schemas"]["JournalCheckCount"] | null;
+            /**
+             * @description The trader's grade, or `null`.
+             * @enum {string|null}
+             */
+            grade: "A" | "B" | "C" | "D" | null | (string & {});
+            /** @description Its tags, by name. */
+            tags: components["schemas"]["JournalTag"][];
+            /** @description Whether the trader said it had no mistakes. */
+            no_mistakes: boolean;
+            /** @description Whether it was reviewed. */
+            reviewed: boolean;
+            /** @description The broker's position ticket. */
+            position: number;
+            /** @description The risk from the first stop loss, kept when `risk` is edited, or `null`. */
+            auto_risk: number | null;
+            /** @description The first stop loss, or `null`. */
+            initial_sl: number | null;
+            /** @description The first take profit, or `null`. */
+            initial_tp: number | null;
+            /** @description The reward the first take profit planned for each unit of risk, or `null`. */
+            planned_rr: number | null;
+            /** @description Where a rule last moved the stop loss, or `null`. */
+            breakeven_price: number | null;
+            /** @description The worst the trade stood at while it was open, or `null` when its prices were not seen. */
+            mae: components["schemas"]["JournalExcursion"] | null;
+            /** @description The best it stood at, or `null`. */
+            mfe: components["schemas"]["JournalExcursion"] | null;
+            /** @description The timeframe of the bars `mae` and `mfe` were estimated from, such as `M1`, when `capture` is `estimated`. */
+            estimated_from: string | null;
+            /** @description `net` as a fraction of the best it stood at, 0 to 1, or `null`. */
+            capture_efficiency: number | null;
+            /** @description Its fills, oldest first. */
+            fills: components["schemas"]["JournalFill"][];
+            /** @description What happened to it, oldest first. */
+            events: components["schemas"]["JournalTradeEvent"][];
+            /** @description Its checklist, empty until it is filled in. */
+            checklist: components["schemas"]["JournalCheckedItem"][];
+            notes: components["schemas"]["JournalNotes"];
+            /** @description The other trades of its copy group. */
+            copies: components["schemas"]["JournalTrade"][];
+        };
+        /** @description One trade. */
+        JournalTradeShown: {
+            trade: components["schemas"]["JournalTradeDetail"];
+        };
+        /** @description A change to a trade's review. A field left out keeps its value. */
+        UpdateJournalTrade: {
+            /** @description A playbook's id (`pb_...`), or `null` for none. Another playbook clears the checklist. */
+            playbook?: string | null;
+            /** @description The playbook's checks by id (`pc_...`): `true` for followed. The first time, the checks left out are saved as not followed. */
+            checks?: {
+                [key: string]: boolean;
+            };
+            /**
+             * @description The grade, or `null` for none.
+             * @enum {string|null}
+             */
+            grade?: "A" | "B" | "C" | "D" | null;
+            /** @description The trade's tags by id (`tg_...`): the whole list, replacing the ones it has. A mistake tag clears `no_mistakes`. */
+            tags?: string[];
+            /** @description `true` says the trade had no mistakes, and takes its mistake tags off. */
+            no_mistakes?: boolean;
+            /** @description The notes to change. Each is at most 10,000 characters, and `null` clears it. */
+            notes?: {
+                /** @description Why it was taken. */
+                thesis?: string | null;
+                /** @description How it was managed. */
+                management?: string | null;
+                /** @description What to do next time. */
+                takeaway?: string | null;
+            };
+            /** @description What the trade risked, in the account's currency, above 0. `null` goes back to `auto_risk`. */
+            risk?: number | null;
+            /** @description `true` marks a closed trade as reviewed, `false` puts it back in the queue. */
+            reviewed?: boolean;
+        };
+        /** @description The closed trades of one source or symbol. */
+        JournalBreakdown: {
+            /** @description Its filter value: a `source` such as `tradingview:hk_...`, or the symbol. */
+            key: string;
+            /** @description Its name. */
+            label: string;
+            /** @description Its closed trades. */
+            trades: number;
+            /** @description Its win rate as a fraction. */
+            win_rate: number | null;
+            /** @description Its profit factor, or `null` without losses. */
+            profit_factor: number | null;
+            /** @description Whether it has fewer than 10 trades, too few to conclude from. */
+            small_sample: boolean;
+            /** @description Its net. */
+            net: number | null;
+            /** @description Its total R, or `null` when none of its trades has a risk. */
+            r: number | null;
+        };
+        /** @description The net of the trades opened in one session. */
+        JournalSessionNet: {
+            /**
+             * @description The session, by the clock in New York.
+             * @enum {string}
+             */
+            name: "Asia" | "London" | "NY Open" | "NY Afternoon" | (string & {});
+            /** @description Its net. */
+            net: number | null;
+        };
+        /** @description The closed trades tagged with one mistake. */
+        JournalMistake: {
+            /** @description The tag's id (`tg_...`). */
+            id: string;
+            /** @description Its name. */
+            name: string;
+            /** @description The trades with it. */
+            trades: number;
+            /** @description Their net. */
+            net: number | null;
+        };
+        /** @description The closed trades by how long they were held. */
+        JournalHold: {
+            /**
+             * @description The time held.
+             * @enum {string}
+             */
+            label: "<15m" | "15m to 1h" | "1h to 4h" | "4h+" | (string & {});
+            /** @description Their net. */
+            net: number | null;
+            /** @description How many. */
+            trades: number;
+        };
+        /** @description Ratios of the net of each day traded. */
+        JournalRatios: {
+            /** @description The yearly Sharpe ratio, or `null` with fewer than 10 days traded. */
+            sharpe: number | null;
+            /** @description The yearly Sortino ratio, or `null` with fewer than 10 days traded or no losing day. */
+            sortino: number | null;
+            /** @description Net over the deepest drawdown, or `null` without a drawdown. */
+            recovery: number | null;
+        };
+        /** @description The statistics of the closed trades that pass the filters. */
+        JournalStats: {
+            /** @description The first date covered: the filter's, or that of the first trade. */
+            from: string;
+            /** @description The last date covered: the filter's, or today. */
+            to: string;
+            totals: components["schemas"]["JournalTotals"];
+            /** @description By what opened them, the most traded first. */
+            sources: components["schemas"]["JournalBreakdown"][];
+            /** @description By the session they were opened in, all four. */
+            sessions: components["schemas"]["JournalSessionNet"][];
+            /** @description By symbol, the most traded first. */
+            symbols: components["schemas"]["JournalBreakdown"][];
+            /** @description By mistake tag, the costliest first. */
+            mistakes: components["schemas"]["JournalMistake"][];
+            /** @description By how long they were held, shortest first. */
+            holds: components["schemas"]["JournalHold"][];
+            ratios: components["schemas"]["JournalRatios"];
+        };
+        /** @description One check of a playbook's checklist. */
+        JournalPlaybookCheck: {
+            /** @description The check's id (`pc_...`). */
+            id: string;
+            /** @description What it says. */
+            label: string;
+        };
+        /** @description A named setup with its checklist and the figures of the trades that used it. */
+        JournalPlaybook: {
+            /** @description The playbook's id (`pb_...`). */
+            id: string;
+            /** @description Its name. */
+            name: string;
+            /** @description What it is. */
+            description: string;
+            /** @description When to look for it. */
+            context: string;
+            /** @description How to enter. */
+            entry: string;
+            /** @description What proves it wrong. */
+            invalidation: string;
+            /** @description How to manage the trade. */
+            management: string;
+            /** @description Whether it was archived. Its trades keep it. */
+            archived: boolean;
+            /** @description Its current checklist, in order. */
+            checks: components["schemas"]["JournalPlaybookCheck"][];
+            /** @description All its closed trades. */
+            totals: components["schemas"]["JournalTotals"];
+            /** @description Those that followed every check. */
+            followed: components["schemas"]["JournalTotals"];
+            /** @description Those that didn't. */
+            broken: components["schemas"]["JournalTotals"];
+        };
+        /** @description The playbooks of a workspace. */
+        JournalPlaybookList: {
+            /** @description Every playbook, the archived ones last. */
+            playbooks: components["schemas"]["JournalPlaybook"][];
+        };
+        /** @description One item of the daily routine. */
+        JournalRoutineItem: {
+            /** @description The item's id (`dr_...`). */
+            id: string;
+            /** @description What it says. */
+            label: string;
+            /** @description Whether it was ticked on this date. */
+            done: boolean;
+            /** @description Whether it has left the routine since. It still shows on the dates it was ticked. */
+            archived: boolean;
+        };
+        /** @description The trader's notes on a date, empty strings when there are none. */
+        JournalDayNotes: {
+            /** @description The plan before trading. */
+            premarket: string;
+            /** @description End-of-day debrief. */
+            debrief: string;
+            /** @description When they were last changed, in RFC 3339, or `null`. */
+            saved_at: string | null;
+        };
+        /** @description Something a trading rule did on the date. */
+        JournalDayRule: {
+            /** @description When, in RFC 3339. */
+            at: string;
+            /** @description What it did, in a sentence. */
+            text: string;
+            /** @description The trade it did it to (`jt_...`), or `null`. */
+            trade: string | null;
+        };
+        /** @description One local date in the Journal. */
+        JournalDay: {
+            /** @description The date. */
+            date: string;
+            totals: components["schemas"]["JournalTotals"];
+            /** @description The trades that closed on it, in that order. */
+            trades: components["schemas"]["JournalTrade"][];
+            /** @description The daily routine, in order. */
+            routine: components["schemas"]["JournalRoutineItem"][];
+            notes: components["schemas"]["JournalDayNotes"];
+            /** @description What rules did, oldest first. */
+            rules: components["schemas"]["JournalDayRule"][];
+        };
+        /** @description One date. */
+        JournalDayShown: {
+            day: components["schemas"]["JournalDay"];
+        };
+        /** @description A change to a date's notes and routine. A field left out keeps its value. */
+        UpdateJournalDay: {
+            /** @description The plan before trading, at most 10,000 characters. `null` clears it. */
+            premarket?: string | null;
+            /** @description End-of-day debrief, at most 10,000 characters. `null` clears it. */
+            debrief?: string | null;
+            /** @description Routine items by id (`dr_...`): `true` for done. */
+            routine?: {
+                [key: string]: boolean;
+            };
+        };
+        /** @description A refusal from the hosted EA API. `errors` comes with `invalid` only: each field's messages. It is empty when the body as a whole isn't the call's shape, and `message` then says what is wrong. */
+        HostedEaRefusal: {
+            /**
+             * @description Why the call was refused.
+             * @enum {string}
+             */
+            error: "invalid" | "compiler_unavailable" | (string & {});
+            /** @description What went wrong, in a sentence. On `invalid`, the first field's message. */
+            message: string;
+            /** @description On `invalid` only: each field's messages, by the field. */
+            errors?: {
+                [key: string]: string[];
+            };
+        };
+        /** @description What you want to compile. */
+        CreateEaCompileUrl: {
+            /**
+             * @description `mt5` compiles `.mq5` source to `.ex5`, `mt4` compiles `.mq4` source to `.ex4`.
+             * @enum {string}
+             */
+            platform: "mt5" | "mt4";
+            /** @description The source file to compile, by its path among the files you send. It ends in `.mq5` for MT5 or `.mq4` for MT4. Needed only when you send several `.mq5` or `.mq4` files. */
+            entry_file?: string | null;
+        };
+        /** @description A grant to compile source with, until it expires. */
+        EaCompileUrl: {
+            /** @description Where to `POST` the source. */
+            compile_url: string;
+            /** @description Send it in `Authorization: Bearer <grant>`, as often as you like until it expires. A secret. */
+            grant: string;
+            /**
+             * @description The platform the grant compiles for.
+             * @enum {string}
+             */
+            platform: "mt5" | "mt4" | (string & {});
+            /** @description The file to compile, as you sent it, or null. */
+            entry_file: string | null;
+            /**
+             * Format: date-time
+             * @description When the grant stops working, 15 minutes after this call, in UTC.
+             */
+            expires_at: string;
         };
         /** @description A rule definition, version 1. Unknown fields are refused and all numbers are finite, with at most 2 decimals (`max_open_lots`: 3). A position rule or an account rule, by `scope.type`. */
         RuleDefinitionOpen: components["schemas"]["RuleDefinitionPositionOpen"] | components["schemas"]["RuleDefinitionAccountOpen"];
@@ -11550,6 +12360,905 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RuleRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    list_journal_trades: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this account: its id (`acc_...`), or the Journal's own id for its login (`ja_...`), which also finds a removed account. Another workspace's account is 404.
+                 * @example acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f
+                 */
+                account?: string;
+                /**
+                 * @description Only trades in this account currency.
+                 * @example USD
+                 */
+                currency?: string;
+                /**
+                 * @description Only this symbol, as the broker names it.
+                 * @example XAUUSD
+                 */
+                symbol?: string;
+                /**
+                 * @description Only this side.
+                 * @example long
+                 */
+                side?: "long" | "short";
+                /**
+                 * @description Only trades that ended this way, or are still open.
+                 * @example win
+                 */
+                outcome?: "win" | "loss" | "breakeven" | "open";
+                /**
+                 * @description Only trades with this playbook (`pb_...`), or `none` for trades without one. Another workspace's playbook is 404.
+                 * @example pb_01kc3m9qk1a2b3c4d5e6f7a8b9
+                 */
+                playbook?: string;
+                /**
+                 * @description Only trades with this tag (`tg_...`). Another workspace's tag is 404.
+                 * @example tg_01kc3m9qh2a2b3c4d5e6f7a8b9
+                 */
+                tag?: string;
+                /**
+                 * @description Only trades from this source: a `source.kind` (such as `manual`), `kind:id` for one hook, copier or app, or `kind:unnamed` (such as `copier:unnamed`) for `tradingview`, `copier`, `hosted_ea` or `ai` sources with no known name, usually deleted.
+                 * @example manual
+                 */
+                source?: string;
+                /**
+                 * @description Only reviewed or unreviewed trades.
+                 * @example reviewed
+                 */
+                review?: "reviewed" | "unreviewed";
+                /**
+                 * @description From this local date, by the day a trade closed (an open one: opened).
+                 * @example 2026-12-01
+                 */
+                from?: string;
+                /**
+                 * @description To this local date, included.
+                 * @example 2026-12-17
+                 */
+                to?: string;
+                /**
+                 * @description The IANA time zone dates are in, such as `Europe/London`. Default `UTC`.
+                 * @example Europe/London
+                 */
+                tz?: string;
+                /**
+                 * @description Text in the symbol, playbook, tags or notes.
+                 * @example sweep
+                 */
+                q?: string;
+                /**
+                 * @description The page, from 1. Default 1.
+                 * @example 1
+                 */
+                page?: number;
+                /**
+                 * @description Trades on a page, 1 to 100. Default 25.
+                 * @example 25
+                 */
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of trades. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalTradePage"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such account, playbook or tag: another workspace's look the same. `message` says which. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRefusal"];
+                };
+            };
+            /** @description - `invalid`: A filter is wrong: `errors` names each one, `page` and `per_page` included. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. Try again shortly.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    journal_trade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The trade's id (`jt_...`).
+                 * @example jt_01kc3m9qp1a2b3c4d5e6f7a8b9
+                 */
+                trade: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The trade. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalTradeShown"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such trade: another workspace's look the same. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. Try again shortly.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    update_journal_trade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The trade's id (`jt_...`).
+                 * @example jt_01kc3m9qp1a2b3c4d5e6f7a8b9
+                 */
+                trade: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "playbook": "pb_01kc3m9qk1a2b3c4d5e6f7a8b9",
+                 *       "checks": {
+                 *         "pc_01kc3m9qm1a2b3c4d5e6f7a8b9": true,
+                 *         "pc_01kc3m9qm2a2b3c4d5e6f7a8b9": true
+                 *       },
+                 *       "grade": "A",
+                 *       "tags": [
+                 *         "tg_01kc3m9qh2a2b3c4d5e6f7a8b9"
+                 *       ],
+                 *       "no_mistakes": true,
+                 *       "notes": {
+                 *         "takeaway": "Wait for the close next time too."
+                 *       },
+                 *       "reviewed": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateJournalTrade"];
+            };
+        };
+        responses: {
+            /** @description The trade as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalTradeShown"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such trade: another workspace's look the same. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: A field is wrong, such as a playbook, check or tag that isn't in this workspace, or `reviewed` on an open trade, or the body isn't the call's shape: `errors` names each one, or is empty and `message` says what is wrong.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. A change may still have been made: read the trade before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    journal_stats: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this account: its id (`acc_...`), or the Journal's own id for its login (`ja_...`), which also finds a removed account. Another workspace's account is 404.
+                 * @example acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f
+                 */
+                account?: string;
+                /**
+                 * @description Only trades in this account currency.
+                 * @example USD
+                 */
+                currency?: string;
+                /**
+                 * @description Only this symbol, as the broker names it.
+                 * @example XAUUSD
+                 */
+                symbol?: string;
+                /**
+                 * @description Only this side.
+                 * @example long
+                 */
+                side?: "long" | "short";
+                /**
+                 * @description Only trades that ended this way, or are still open.
+                 * @example win
+                 */
+                outcome?: "win" | "loss" | "breakeven" | "open";
+                /**
+                 * @description Only trades with this playbook (`pb_...`), or `none` for trades without one. Another workspace's playbook is 404.
+                 * @example pb_01kc3m9qk1a2b3c4d5e6f7a8b9
+                 */
+                playbook?: string;
+                /**
+                 * @description Only trades with this tag (`tg_...`). Another workspace's tag is 404.
+                 * @example tg_01kc3m9qh2a2b3c4d5e6f7a8b9
+                 */
+                tag?: string;
+                /**
+                 * @description Only trades from this source: a `source.kind` (such as `manual`), `kind:id` for one hook, copier or app, or `kind:unnamed` (such as `copier:unnamed`) for `tradingview`, `copier`, `hosted_ea` or `ai` sources with no known name, usually deleted.
+                 * @example manual
+                 */
+                source?: string;
+                /**
+                 * @description Only reviewed or unreviewed trades.
+                 * @example reviewed
+                 */
+                review?: "reviewed" | "unreviewed";
+                /**
+                 * @description From this local date, by the day a trade closed (an open one: opened).
+                 * @example 2026-12-01
+                 */
+                from?: string;
+                /**
+                 * @description To this local date, included.
+                 * @example 2026-12-17
+                 */
+                to?: string;
+                /**
+                 * @description The IANA time zone dates are in, such as `Europe/London`. Default `UTC`.
+                 * @example Europe/London
+                 */
+                tz?: string;
+                /**
+                 * @description Text in the symbol, playbook, tags or notes.
+                 * @example sweep
+                 */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The statistics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalStats"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such account, playbook or tag: another workspace's look the same. `message` says which. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRefusal"];
+                };
+            };
+            /** @description - `invalid`: A filter is wrong: `errors` names each one. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. Try again shortly.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    list_journal_playbooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The playbooks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalPlaybookList"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. Try again shortly.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    list_journal_tags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tags. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalTagList"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. Try again shortly.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    journal_day: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this account: its id (`acc_...`), or the Journal's own id for its login (`ja_...`), which also finds a removed account. Another workspace's account is 404.
+                 * @example acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f
+                 */
+                account?: string;
+                /**
+                 * @description The IANA time zone dates are in, such as `Europe/London`. Default `UTC`.
+                 * @example Europe/London
+                 */
+                tz?: string;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The local date, `YYYY-MM-DD`.
+                 * @example 2026-12-17
+                 */
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The day. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalDayShown"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such account: another workspace's look the same. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRefusal"];
+                };
+            };
+            /** @description - `invalid`: The date, or `tz`, is wrong: `errors` names each one. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRefusal"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. Try again shortly.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    update_journal_day: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this account: its id (`acc_...`), or the Journal's own id for its login (`ja_...`), which also finds a removed account. Another workspace's account is 404.
+                 * @example acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f
+                 */
+                account?: string;
+                /**
+                 * @description The IANA time zone dates are in, such as `Europe/London`. Default `UTC`.
+                 * @example Europe/London
+                 */
+                tz?: string;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The local date, `YYYY-MM-DD`.
+                 * @example 2026-12-17
+                 */
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "premarket": "CPI at 13:30. No trades five minutes either side.",
+                 *       "routine": {
+                 *         "dr_01kc3m9qn1a2b3c4d5e6f7a8b9": true
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateJournalDay"];
+            };
+        };
+        responses: {
+            /** @description The day as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalDayShown"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `not_found`: In this workspace, no such account: another workspace's look the same. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRefusal"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: The date, `tz` or a field is wrong, such as a routine item that isn't in this workspace, or the body isn't the call's shape: `errors` names each one, or is empty and `message` says what is wrong.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. A change may still have been made: read the day before you send it again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+        };
+    };
+    create_ea_compile_url: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "platform": "mt5",
+                 *       "entry_file": "Experts/TrendBot.mq5"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateEaCompileUrl"];
+            };
+        };
+        responses: {
+            /** @description The grant and where to use it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EaCompileUrl"];
+                };
+            };
+            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
+             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `invalid`: `platform` or `entry_file` is wrong, or the body isn't the call's shape: `errors` names each field, or is empty and `message` says what is wrong.
+             *     - `invalid_request`: The body is not valid JSON.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedEaRefusal"] | components["schemas"]["GatewayError"];
+                };
+            };
+            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before the next call. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayError"];
+                };
+            };
+            /**
+             * @description - `compiler_unavailable`: The compile service is not available. Try again later.
+             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
+             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. Call again: an unused grant does nothing.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedEaRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
         };

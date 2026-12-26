@@ -46,6 +46,7 @@ export type ErrorCode = keyof typeof ERROR_STATUS;
 
 /** Every error code the copier, webhook and rules calls document, from the gateway and from the services. */
 export const CONTROL_ERROR_CODES = [
+  "compiler_unavailable",
   "conflict",
   "control_unavailable",
   "endpoint_paused",
@@ -2634,6 +2635,283 @@ export const OPERATIONS = [
       "503": [
         "control_unavailable",
         "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "list_journal_trades",
+    "method": "GET",
+    "path": "/v1/journal/trades",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "422": [
+        "invalid"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "journal_trade",
+    "method": "GET",
+    "path": "/v1/journal/trades/{trade}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "update_journal_trade",
+    "method": "PATCH",
+    "path": "/v1/journal/trades/{trade}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "journal_stats",
+    "method": "GET",
+    "path": "/v1/journal/stats",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "422": [
+        "invalid"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "list_journal_playbooks",
+    "method": "GET",
+    "path": "/v1/journal/playbooks",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "list_journal_tags",
+    "method": "GET",
+    "path": "/v1/journal/tags",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "journal_day",
+    "method": "GET",
+    "path": "/v1/journal/days/{date}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "422": [
+        "invalid"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "update_journal_day",
+    "method": "PATCH",
+    "path": "/v1/journal/days/{date}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "create_ea_compile_url",
+    "method": "POST",
+    "path": "/v1/ea/compile-url",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "compiler_unavailable",
+        "control_unavailable",
         "not_ready"
       ]
     }
