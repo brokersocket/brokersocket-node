@@ -7,10 +7,21 @@ export interface SentAttempt {
   url: string;
   headers: Record<string, string>;
   body: string | undefined;
+  /** The body as fetch got it, for a file or a form. */
+  rawBody: RequestInit["body"];
 }
 
 export type ScriptedAnswer =
-  | { respond: { status: number; headers?: Record<string, string>; body?: unknown; text?: string; body_error?: true } }
+  | {
+      respond: {
+        status: number;
+        headers?: Record<string, string>;
+        body?: unknown;
+        text?: string;
+        base64?: string;
+        body_error?: true;
+      };
+    }
   | { fail: "connect" | "after_write" }
   | ((request: SentAttempt, signal: AbortSignal | undefined) => Response | Promise<Response>);
 
@@ -61,6 +72,10 @@ export function responseFor(respond: Extract<ScriptedAnswer, { respond: unknown 
   const headers = new Headers(respond.headers);
   if (respond.body_error) return new Response(bodyThatFails(), { status: respond.status, headers });
   if (respond.text !== undefined) return new Response(respond.text, { status: respond.status, headers });
+  if (respond.base64 !== undefined) {
+    if (!headers.has("content-type")) headers.set("content-type", "application/octet-stream");
+    return new Response(Buffer.from(respond.base64, "base64"), { status: respond.status, headers });
+  }
   if (!headers.has("content-type")) headers.set("content-type", "application/json");
   return new Response(JSON.stringify(respond.body), { status: respond.status, headers });
 }
@@ -87,6 +102,7 @@ export class ScriptedFetch {
       url: input,
       headers: Object.fromEntries(new Headers(init.headers).entries()),
       body: typeof init.body === "string" ? init.body : undefined,
+      rawBody: init.body,
     };
     const step = this.script[this.sent.length];
     this.sent.push(request);

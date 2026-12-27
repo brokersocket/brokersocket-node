@@ -29,6 +29,7 @@ export {
   NoPrice,
   NotFound,
   OutcomeUnknown,
+  PaymentRequired,
   RangeTooLarge,
   RateLimited,
   RuleBlocked,
@@ -38,6 +39,8 @@ export {
   Unavailable,
 } from "./errors.js";
 export { ERROR_STATUS, type ErrorCode, RETCODE_NAMES, type RequestState } from "./generated/tables.js";
+export { HostedEas } from "./hosted-eas.js";
+export { Journal } from "./journal.js";
 export {
   type ConnectedEvent,
   type ErrorEvent,

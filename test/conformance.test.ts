@@ -26,6 +26,7 @@ interface ConformanceCase {
             headers?: Record<string, string>;
             body?: unknown;
             text?: string;
+            base64?: string;
             body_error?: true;
           };
         }
@@ -37,7 +38,7 @@ interface ConformanceCase {
   expect: {
     attempts: number;
     sleeps?: Array<{ min?: number; max?: number }>;
-    return?: { trade_request?: Record<string, unknown>; json?: unknown; json_has?: string[] };
+    return?: { trade_request?: Record<string, unknown>; json?: unknown; json_has?: string[]; bytes?: string };
     raise?: Record<string, unknown> & { error: string };
   };
 }
@@ -130,6 +131,24 @@ const CALLS: Record<string, (client: Brokersocket, key: string | undefined) => P
   list_rules: (client) => client.rules.list(),
   lift_rule_lock: (client) => client.rules.liftLock(RULE, { confirm: true }),
   delete_rule: (client) => client.rules.delete(RULE),
+  list_journal_trades: (client) => client.journal.trades({ outcome: "win", per_page: 50 }),
+  update_journal_trade: (client) =>
+    client.journal.updateTrade("jt_01kc3m9qp1a2b3c4d5e6f7a8b9", { grade: "A", no_mistakes: true }),
+  list_hosted_eas: (client) => client.hostedEas.list(),
+  create_ea_compile_url: (client) => client.hostedEas.createCompileUrl({ platform: "mt5" }),
+  attach_hosted_ea: (client) =>
+    client.hostedEas.attach(ACCOUNT_ID, {
+      upload: "0195f1e2-a3b4-7c8d-9e0f-1a2b3c4d5e6f",
+      file: {
+        name: "Grid.ex5",
+        size: 4096,
+        sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      },
+      charts: [{ symbol: "EURUSD", timeframe: "H1", inputs: { Lots: "0.10" }, allow_trading: false }],
+    }),
+  control_hosted_ea: (client) => client.hostedEas.control(ACCOUNT_ID, { action: "restart" }),
+  delete_hosted_ea: (client) => client.hostedEas.delete(ACCOUNT_ID, "3f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f"),
+  read_hosted_ea_data_file: (client) => client.hostedEas.readDataFile(ACCOUNT_ID, "levels.csv"),
 };
 
 /** Replaces `{"use": name}` with the named body. */
@@ -217,6 +236,10 @@ async function run(file: CaseFile, c: ConformanceCase): Promise<void> {
     if (expected.trade_request) checkTradeRequest(returned, expected.trade_request, call.keyed ? key : undefined);
     if (expected.json !== undefined) expect(returned).toEqual(resolve(file, expected.json));
     if (expected.json_has) expect(Object.keys(returned as object)).toEqual(expect.arrayContaining(expected.json_has));
+    if (expected.bytes !== undefined) {
+      expect(returned).toBeInstanceOf(Uint8Array);
+      expect(Buffer.from(returned as Uint8Array).toString("base64")).toBe(expected.bytes);
+    }
   }
   if (c.expect.raise) {
     expect(threw, "the call should have raised").toBe(true);

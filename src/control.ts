@@ -1,4 +1,5 @@
-// The Trade copier, webhook and rules calls: workspace-wide, under /v1/copiers, /v1/webhooks and /v1/rules.
+// The Trade copier, webhook and rules calls: workspace-wide, under /v1/copiers, /v1/webhooks and
+// /v1/rules. The Journal's and Hosted EAs' are in journal.ts and hosted-eas.ts.
 
 import type { CallOptions, CallSpec } from "./client.js";
 import type {
@@ -53,14 +54,15 @@ import type {
 } from "./types.js";
 
 /**
- * Options the copier, webhook and rules changes take, as their last argument. A change is sent once:
- * it has no idempotency key, so the SDK never sends it again on its own, whatever `maxRetries` says.
+ * Options the copier, webhook, rules, journal and hosted EA changes take, as their last argument. A
+ * change is sent once: it has no idempotency key, so the SDK never sends it again on its own, whatever
+ * `maxRetries` says.
  */
 export type WriteOptions = Omit<CallOptions, "maxRetries">;
 
 type ControlSend = (spec: CallSpec, options?: CallOptions) => Promise<unknown>;
 
-/** The client's sender, and how long one copier or rules call may take unless the caller says otherwise. */
+/** The client's sender, and how long one copier, rules or hosted EA call may take unless the caller says otherwise. */
 export interface ControlContext {
   send: ControlSend;
   controlTimeoutMs: number;
@@ -71,7 +73,7 @@ export interface ControlContext {
  * escaping leaves them as they are, and a URL parser would then move the call to another path (a
  * Follower's DELETE onto its copier's).
  */
-function segment(name: string, value: unknown): string {
+export function segment(name: string, value: unknown): string {
   if (typeof value !== "string" || value === "") {
     throw new TypeError(`${name} must be a non-empty string`);
   }
@@ -82,7 +84,7 @@ function segment(name: string, value: unknown): string {
 }
 
 /** A query string from the fields that are set, in the order given; empty when none is. */
-function queryString(query: object | undefined): string {
+export function queryString(query: object | undefined): string {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) params.append(name, String(value));

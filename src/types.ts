@@ -97,12 +97,14 @@ export type Settlement = Schemas["Settlement"];
 export type Timeframe = Schemas["Timeframe"];
 export type TypeTime = Schemas["TypeTime"];
 
-// Copier, webhook and rules refusals.
-/** A refusal from the gateway, before the call reaches the copier, webhook or rules service. */
+// Refusals of the workspace's calls: copier, webhook, rules, journal and hosted EA.
+/** A refusal from the gateway, before the call reaches the service behind it. */
 export type GatewayError = Schemas["GatewayError"];
 export type CopierRefusal = Schemas["CopierRefusal"];
 export type WebhookRefusal = Schemas["WebhookRefusal"];
 export type RuleRefusal = Schemas["RuleRefusal"];
+export type JournalRefusal = Schemas["JournalRefusal"];
+export type HostedEaRefusal = Schemas["HostedEaRefusal"];
 
 // Trade copier answers.
 export type Copier = Schemas["Copier"];
@@ -257,3 +259,220 @@ export type RuleWhenSession = Schemas["RuleWhenSession"];
 export type RuleWindow = Schemas["RuleWindow"];
 export type UpdateRule = Schemas["UpdateRule"];
 export type RuleExecutionsQuery = Query<"list_rule_executions">;
+
+// Journal answers.
+export type JournalAccount = Schemas["JournalAccount"];
+export type JournalBreakdown = Schemas["JournalBreakdown"];
+export type JournalCheckCount = Schemas["JournalCheckCount"];
+export type JournalCheckedItem = Schemas["JournalCheckedItem"];
+export type JournalCopy = Schemas["JournalCopy"];
+export type JournalDay = Schemas["JournalDay"];
+export type JournalDayNotes = Schemas["JournalDayNotes"];
+export type JournalDayRule = Schemas["JournalDayRule"];
+export type JournalDayShown = Schemas["JournalDayShown"];
+export type JournalExcursion = Schemas["JournalExcursion"];
+export type JournalFill = Schemas["JournalFill"];
+export type JournalHold = Schemas["JournalHold"];
+export type JournalMistake = Schemas["JournalMistake"];
+export type JournalNotes = Schemas["JournalNotes"];
+export type JournalPlaybook = Schemas["JournalPlaybook"];
+export type JournalPlaybookCheck = Schemas["JournalPlaybookCheck"];
+export type JournalPlaybookList = Schemas["JournalPlaybookList"];
+export type JournalRatios = Schemas["JournalRatios"];
+export type JournalRoutineItem = Schemas["JournalRoutineItem"];
+export type JournalSessionNet = Schemas["JournalSessionNet"];
+export type JournalSource = Schemas["JournalSource"];
+export type JournalStats = Schemas["JournalStats"];
+export type JournalTag = Schemas["JournalTag"];
+export type JournalTagList = Schemas["JournalTagList"];
+export type JournalTotals = Schemas["JournalTotals"];
+export type JournalTrade = Schemas["JournalTrade"];
+export type JournalTradeDetail = Schemas["JournalTradeDetail"];
+export type JournalTradeEvent = Schemas["JournalTradeEvent"];
+export type JournalTradePage = Schemas["JournalTradePage"];
+export type JournalTradePlaybook = Schemas["JournalTradePlaybook"];
+export type JournalTradeShown = Schemas["JournalTradeShown"];
+
+// Journal requests: their enums are closed.
+export type UpdateJournalDay = Schemas["UpdateJournalDay"];
+export type UpdateJournalTrade = Schemas["UpdateJournalTrade"];
+export type JournalDayQuery = Query<"journal_day">;
+export type JournalStatsQuery = Query<"journal_stats">;
+export type JournalTradesQuery = Query<"list_journal_trades">;
+
+// Hosted EA answers.
+export type EaAccountList = Schemas["EaAccountList"];
+export type EaAccountSummary = Schemas["EaAccountSummary"];
+export type EaBuild = Schemas["EaBuild"];
+export type EaChange = Schemas["EaChange"];
+export type EaChart = Schemas["EaChart"];
+export type EaChartFailure = Schemas["EaChartFailure"];
+export type EaChartLastEvent = Schemas["EaChartLastEvent"];
+export type EaChartReport = Schemas["EaChartReport"];
+export type EaCompileUrl = Schemas["EaCompileUrl"];
+export type EaDataFile = Schemas["EaDataFile"];
+export type EaDataFiles = Schemas["EaDataFiles"];
+export type EaDetail = Schemas["EaDetail"];
+export type EaEligibleAccount = Schemas["EaEligibleAccount"];
+export type EaFile = Schemas["EaFile"];
+export type EaGrantFile = Schemas["EaGrantFile"];
+export type EaIndicator = Schemas["EaIndicator"];
+export type EaLogLine = Schemas["EaLogLine"];
+export type EaLogTail = Schemas["EaLogTail"];
+export type EaPaymentDue = Schemas["EaPaymentDue"];
+export type EaStartup = Schemas["EaStartup"];
+export type EaTrial = Schemas["EaTrial"];
+export type EaUploadGrants = Schemas["EaUploadGrants"];
+
+// Hosted EA requests: their enums are closed.
+export type AttachHostedEa = Schemas["AttachHostedEa"];
+export type CreateEaCompileUrl = Schemas["CreateEaCompileUrl"];
+export type CreateEaUploads = Schemas["CreateEaUploads"];
+export type EaAction = Schemas["EaAction"];
+export type EaAutoTrading = Schemas["EaAutoTrading"];
+export type EaChartEdit = Schemas["EaChartEdit"];
+export type EaChartInput = Schemas["EaChartInput"];
+export type EaDataFileCommit = Schemas["EaDataFileCommit"];
+export type EaDataFileRef = Schemas["EaDataFileRef"];
+export type EaFileRef = Schemas["EaFileRef"];
+export type EaReplace = Schemas["EaReplace"];
+export type EaRollback = Schemas["EaRollback"];
+export type EaUploadFile = Schemas["EaUploadFile"];
+export type EaUrls = Schemas["EaUrls"];
+export type HostedEaLogKind = operations["get_hosted_ea_logs"]["parameters"]["path"]["kind"];
+export type HostedEaLogsQuery = Query<"get_hosted_ea_logs">;
+
+// The compile and upload services' files and answers. They are not in the API document, so these
+// types are written by hand.
+
+/** A file for `hostedEas.uploadFiles`. */
+export interface EaFileToUpload {
+  /** The file's name with its extension, such as `TrendBot.ex5`. */
+  name: string;
+  kind: EaUploadFile["kind"];
+  content: Uint8Array;
+}
+
+/** The upload service's answer to a file it checked, scanned and kept. */
+export interface EaFileScan {
+  status: "clean" | (string & {});
+  sha256: string;
+}
+
+/** What `hostedEas.uploadFiles` uploaded. Both lists are in the order the files were given. */
+export interface EaUploaded {
+  /** The upload's id, for `attach`, `replace` or `commitDataFile`. */
+  upload: string;
+  /** When the upload's grants stop working. */
+  expires_at: string;
+  /** Each file as `attach` and `replace` take it. `commitDataFile` takes it with a `path` added. */
+  files: EaFileRef[];
+  scans: EaFileScan[];
+}
+
+/** A source file for `hostedEas.compile`. */
+export interface EaSourceFile {
+  /** Its relative path, such as `Experts/TrendBot.mq5`. */
+  name: string;
+  /** A `.mq5`, `.mq4` or `.mqh` file, a resource, or a `.zip` of them. */
+  content: Uint8Array;
+}
+
+interface EaCompileSources {
+  sources: EaSourceFile[];
+  /** The file to compile, by its name among the sources. Needed only when several could be. */
+  entry_file?: string;
+}
+
+/**
+ * What `hostedEas.compile` takes: the sources, and either the `platform`, to get a grant for this one
+ * compile, or a `grant` from `createCompileUrl`, to use one for every compile until it expires.
+ */
+export type EaCompileInput =
+  | (EaCompileSources & { platform: CreateEaCompileUrl["platform"]; grant?: never })
+  | (EaCompileSources & { grant: EaCompileUrl; platform?: never });
+
+/** A message of the compiler's. */
+export interface EaDiagnostic {
+  /** The path as you sent it, or `Include/...` for the standard library. */
+  file: string;
+  /** `line`, `column` and `code` are null when the compiler doesn't say. */
+  line: number | null;
+  column: number | null;
+  severity: "error" | "warning" | (string & {});
+  code: number | null;
+  message: string;
+}
+
+/** What the source asks for before it runs, read from the entry file and the headers it includes. */
+export interface EaSourceAnalysis {
+  inputs: EaSourceInput[];
+  /** The `https://host[:port]` origins it calls with `WebRequest`. */
+  web_requests: string[];
+  /** Whether it calls an address that can't be read from the source. */
+  has_dynamic_web_request: boolean;
+  /** The indicators it loads with `iCustom`. */
+  custom_indicators: string[];
+  has_magic_input: boolean;
+  preflight_warnings: EaPreflightWarning[];
+}
+
+export interface EaSourceInput {
+  name: string;
+  mql_type: string;
+  default: string;
+  label: string | null;
+  group: string | null;
+  /** The choices of an enum input. */
+  options: EaSourceInputOption[] | null;
+}
+
+export interface EaSourceInputOption {
+  value: string;
+  name: string;
+  label: string | null;
+}
+
+export interface EaPreflightWarning {
+  code:
+    | "web_request_detected"
+    | "dynamic_web_request"
+    | "non_https_web_request"
+    | "custom_indicator_detected"
+    | "indicator_in_subfolder"
+    | "missing_magic_input"
+    | (string & {});
+  message: string;
+}
+
+interface EaCompileReport {
+  /** The file it compiled, by the path you sent. */
+  entry_file: string;
+  /** The compiler's totals, which also count what `diagnostics` leaves out. */
+  errors: number;
+  warnings: number;
+  /** Errors first, at most 200. */
+  diagnostics: EaDiagnostic[];
+  compile_ms: number;
+  analysis?: EaSourceAnalysis;
+}
+
+export interface EaCompiled extends EaCompileReport {
+  status: "compiled";
+  /** The program's name, such as `TrendBot.ex5`. */
+  file: string;
+  /** Whether it imports a Windows DLL: it can be downloaded, but not hosted. */
+  dll_import: boolean;
+  size: number;
+  sha256: string;
+  /** A secret: whoever has it can download the program until `expires_at`. */
+  download_url: string;
+  expires_at: string;
+}
+
+export interface EaCompileFailed extends EaCompileReport {
+  status: "failed";
+}
+
+/** What compiling came to. Source with errors in it is an answer too: `status` is then `failed`. */
+export type EaCompileResult = EaCompiled | EaCompileFailed;

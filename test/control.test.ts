@@ -1,5 +1,5 @@
-// The Trade copier, webhook and rules calls against the committed document: every operation has a
-// method that sends its verb, path, query and body, returns the answer's envelope as it is, and
+// The Trade copier, webhook, rules, journal and hosted EA calls against the committed document: every
+// operation has a method that sends its verb, path, query and body, returns the answer's envelope as it is, and
 // raises the documented refusals as the right errors. Changes are sent once; reads are retried.
 
 import { readFileSync } from "node:fs";
@@ -14,6 +14,7 @@ import {
   Conflict,
   InvalidRequest,
   NotFound,
+  PaymentRequired,
   RateLimited,
   RuleBlocked,
   Unavailable,
@@ -51,14 +52,24 @@ function examplesOf(media: MediaType | undefined): unknown[] {
   return Object.values(media.examples ?? {}).map((e) => e.value);
 }
 
-/** The first success status and its example answer in the document. */
-function successAnswer(operationId: string): { status: number; example: unknown } {
+/** The first success status in the document, its example answer, and the same as the server sends it. */
+function successAnswer(operationId: string): { example: unknown; answer: Scripted } {
   const responses = docOperation(operationId).responses;
   for (const status of Object.keys(responses)
     .filter((s) => s.startsWith("2"))
     .sort()) {
-    const [example] = examplesOf(responses[status]?.content?.["application/json"]);
-    if (example !== undefined) return { status: Number(status), example };
+    const content = responses[status]?.content;
+    const [example] = examplesOf(content?.["application/json"]);
+    if (example !== undefined)
+      return { example, answer: { answer: { respond: { status: Number(status), body: example } } } };
+    const [file] = examplesOf(content?.["application/octet-stream"]);
+    if (typeof file === "string") {
+      const base64 = Buffer.from(file).toString("base64");
+      return {
+        example: new TextEncoder().encode(file),
+        answer: { answer: { respond: { status: Number(status), base64 } } },
+      };
+    }
   }
   throw new Error(`${operationId} has no 2xx example`);
 }
@@ -90,6 +101,11 @@ const DELIVERY = pathExample("webhook_delivery", "delivery");
 const RULE = pathExample("rule", "rule");
 const EXECUTION = pathExample("rule_execution", "execution");
 const PACK = pathExample("apply_rule_preset", "pack");
+const TRADE = pathExample("journal_trade", "trade");
+const DATE = pathExample("journal_day", "date");
+const ACCOUNT = pathExample("get_hosted_ea", "account");
+const FILE = pathExample("replace_hosted_ea", "file");
+const CHART = pathExample("update_hosted_ea_chart", "chart");
 
 interface Method {
   call: (client: Brokersocket) => Promise<unknown>;
@@ -106,6 +122,26 @@ const PREVIEW = {
   value: 1.5,
   max_lots: "6",
 } as const;
+
+const JOURNAL_FILTERS = {
+  account: ACCOUNT,
+  currency: "USD",
+  symbol: "XAUUSD",
+  side: "long",
+  outcome: "win",
+  playbook: "none",
+  tag: "tg_01kc3m9qh2a2b3c4d5e6f7a8b9",
+  source: "copier:unnamed",
+  review: "reviewed",
+  from: "2026-12-01",
+  to: "2026-12-17",
+  tz: "Europe/London",
+  q: "sweep",
+} as const;
+const JOURNAL_FILTERS_QUERY =
+  `?account=${ACCOUNT}&currency=USD&symbol=XAUUSD&side=long&outcome=win&playbook=none` +
+  "&tag=tg_01kc3m9qh2a2b3c4d5e6f7a8b9&source=copier%3Aunnamed&review=reviewed" +
+  "&from=2026-12-01&to=2026-12-17&tz=Europe%2FLondon&q=sweep";
 
 const METHODS: Record<string, Method> = {
   list_copiers: { call: (c) => c.copiers.list() },
@@ -196,6 +232,96 @@ const METHODS: Record<string, Method> = {
       "&cursor=1798036277204-ev_01kc3m9qf2v8s5t6x4b0c1d2e7&limit=50",
   },
   rule_execution: { call: (c) => c.rules.execution(EXECUTION) },
+  list_journal_trades: {
+    call: (c) => c.journal.trades({ ...JOURNAL_FILTERS, page: 2, per_page: 50 }),
+    query: `${JOURNAL_FILTERS_QUERY}&page=2&per_page=50`,
+  },
+  journal_trade: { call: (c) => c.journal.trade(TRADE) },
+  update_journal_trade: {
+    call: (c) => c.journal.updateTrade(TRADE, bodyExample("update_journal_trade") as never),
+    sendsBody: true,
+  },
+  journal_stats: { call: (c) => c.journal.stats(JOURNAL_FILTERS), query: JOURNAL_FILTERS_QUERY },
+  list_journal_playbooks: { call: (c) => c.journal.playbooks() },
+  list_journal_tags: { call: (c) => c.journal.tags() },
+  journal_day: {
+    call: (c) => c.journal.day(DATE, { account: ACCOUNT, tz: "Europe/London" }),
+    query: `?account=${ACCOUNT}&tz=Europe%2FLondon`,
+  },
+  update_journal_day: {
+    call: (c) =>
+      c.journal.updateDay(DATE, bodyExample("update_journal_day") as never, { account: ACCOUNT, tz: "Europe/London" }),
+    query: `?account=${ACCOUNT}&tz=Europe%2FLondon`,
+    sendsBody: true,
+  },
+  list_hosted_eas: { call: (c) => c.hostedEas.list() },
+  get_hosted_ea: { call: (c) => c.hostedEas.get(ACCOUNT) },
+  get_hosted_ea_logs: {
+    call: (c) =>
+      c.hostedEas.logs(ACCOUNT, "experts", {
+        since_ms: 1790000000000,
+        current_run: true,
+        chart: CHART,
+        problems_only: false,
+        limit: 50,
+      }),
+    query: `?since_ms=1790000000000&current_run=true&chart=${CHART}&problems_only=false&limit=50`,
+  },
+  create_ea_compile_url: {
+    call: (c) => c.hostedEas.createCompileUrl(bodyExample("create_ea_compile_url") as never),
+    sendsBody: true,
+  },
+  create_ea_upload_url: {
+    call: (c) => c.hostedEas.createUploadUrl(ACCOUNT, bodyExample("create_ea_upload_url") as never),
+    sendsBody: true,
+  },
+  attach_hosted_ea: {
+    call: (c) => c.hostedEas.attach(ACCOUNT, bodyExample("attach_hosted_ea") as never),
+    sendsBody: true,
+  },
+  replace_hosted_ea: {
+    call: (c) => c.hostedEas.replace(ACCOUNT, FILE, bodyExample("replace_hosted_ea") as never),
+    sendsBody: true,
+  },
+  rollback_hosted_ea: {
+    call: (c) => c.hostedEas.rollback(ACCOUNT, FILE, bodyExample("rollback_hosted_ea") as never),
+    sendsBody: true,
+  },
+  update_hosted_ea_urls: {
+    call: (c) => c.hostedEas.updateUrls(ACCOUNT, FILE, bodyExample("update_hosted_ea_urls") as never),
+    sendsBody: true,
+  },
+  delete_hosted_ea: { call: (c) => c.hostedEas.delete(ACCOUNT, FILE) },
+  attach_hosted_ea_chart: {
+    call: (c) => c.hostedEas.attachChart(ACCOUNT, FILE, bodyExample("attach_hosted_ea_chart") as never),
+    sendsBody: true,
+  },
+  update_hosted_ea_chart: {
+    call: (c) => c.hostedEas.updateChart(ACCOUNT, CHART, bodyExample("update_hosted_ea_chart") as never),
+    sendsBody: true,
+  },
+  delete_hosted_ea_chart: { call: (c) => c.hostedEas.deleteChart(ACCOUNT, CHART) },
+  update_hosted_ea_auto_trading: {
+    call: (c) => c.hostedEas.updateAutoTrading(ACCOUNT, bodyExample("update_hosted_ea_auto_trading") as never),
+    sendsBody: true,
+  },
+  control_hosted_ea: {
+    call: (c) => c.hostedEas.control(ACCOUNT, bodyExample("control_hosted_ea") as never),
+    sendsBody: true,
+  },
+  list_hosted_ea_data_files: { call: (c) => c.hostedEas.dataFiles(ACCOUNT) },
+  commit_hosted_ea_data_file: {
+    call: (c) => c.hostedEas.commitDataFile(ACCOUNT, bodyExample("commit_hosted_ea_data_file") as never),
+    sendsBody: true,
+  },
+  read_hosted_ea_data_file: {
+    call: (c) => c.hostedEas.readDataFile(ACCOUNT, "state/levels.csv"),
+    query: "?path=state%2Flevels.csv",
+  },
+  delete_hosted_ea_data_file: {
+    call: (c) => c.hostedEas.deleteDataFile(ACCOUNT, "state/levels.csv"),
+    query: "?path=state%2Flevels.csv",
+  },
 };
 
 const CONTROL_OPERATIONS = OPERATIONS.filter((op) => !op.path.startsWith("/v1/accounts/{account}"));
@@ -211,6 +337,12 @@ const IDS: Record<string, string> = {
   rule: RULE,
   execution: EXECUTION,
   pack: PACK,
+  trade: TRADE,
+  date: DATE,
+  account: ACCOUNT,
+  file: FILE,
+  chart: CHART,
+  kind: "experts",
 };
 
 function expectedUrl(path: string, query = ""): string {
@@ -233,7 +365,7 @@ function client(script: Scripted[], options: { maxRetries?: number } = {}) {
 const refusal = (status: number, error: string, headers?: Record<string, string>) =>
   ({ answer: { respond: { status, body: { error, message: "..." }, ...(headers ? { headers } : {}) } } }) as const;
 
-describe("every copier, webhook and rules operation has a client method", () => {
+describe("every operation outside an account has a client method", () => {
   test("no operation outside an account is missing from the method table", () => {
     expect(CONTROL_OPERATIONS.length).toBeGreaterThan(0);
     const missing = CONTROL_OPERATIONS.map((op) => op.operationId).filter((id) => !(id in METHODS));
@@ -249,9 +381,9 @@ describe("every copier, webhook and rules operation has a client method", () => 
   for (const op of CONTROL_OPERATIONS) {
     test(`${op.operationId}: ${op.method} ${op.path} returns the document's answer as it is`, async () => {
       const { call, query, sendsBody } = method(op.operationId);
-      const { status, example: answer } = successAnswer(op.operationId);
-      const { client: made, fake } = client([{ answer: { respond: { status, body: answer } } }]);
-      await expect(call(made)).resolves.toEqual(answer);
+      const { example, answer } = successAnswer(op.operationId);
+      const { client: made, fake } = client([answer]);
+      await expect(call(made)).resolves.toEqual(example);
       const sent = fake.sent[0];
       expect(fake.sent).toHaveLength(1);
       expect(sent?.method).toBe(op.method);
@@ -278,19 +410,21 @@ const ERROR_FOR_CODE: Record<string, new (...args: never[]) => APIError> = {
   invalid: InvalidRequest,
   invalid_request: InvalidRequest,
   payload_too_large: InvalidRequest,
+  payment_required: PaymentRequired,
   conflict: Conflict,
   too_many_webhooks: Conflict,
   endpoint_paused: Conflict,
   not_retrying: Conflict,
   not_replayable: Conflict,
   host_unavailable: Unavailable,
+  compiler_unavailable: Unavailable,
   not_ready: Unavailable,
   control_unavailable: Unavailable,
   rule_blocked: RuleBlocked,
 };
 
 describe("the document's refusals raise the right errors", () => {
-  test("every code the copier, webhook and rules calls answer has a policy", () => {
+  test("every code these calls answer has a policy", () => {
     const covered = (code: string) => Object.hasOwn(CODE_POLICIES, code) || Object.hasOwn(CONTROL_CODE_POLICIES, code);
     expect(CONTROL_ERROR_CODES.filter((code) => !covered(code))).toEqual([]);
     expect(CONTROL_ERROR_CODES.filter((code) => !(code in ERROR_FOR_CODE))).toEqual([]);
@@ -373,8 +507,7 @@ describe("a change is sent once, whatever retries allow", () => {
     for (const [label, answer, errorClass] of failures) {
       test(`${op.operationId}: ${label}`, async () => {
         // A second answer is scripted, so a retry would succeed if the client made one.
-        const { status, example } = successAnswer(op.operationId);
-        const ok = { answer: { respond: { status, body: example } } };
+        const { answer: ok } = successAnswer(op.operationId);
         const { client: made, fake, clock } = client([answer, ok], { maxRetries: 5 });
         await expect(method(op.operationId).call(made)).rejects.toThrow(errorClass);
         expect(fake.sent).toHaveLength(1);
@@ -396,6 +529,10 @@ describe("a change is sent once, whatever retries allow", () => {
     void made.webhooks.pause(WEBHOOK, { maxRetries: 3 }).catch(() => {});
     // @ts-expect-error a rules change is never retried, so it has no maxRetries to set
     void made.rules.delete(RULE, { maxRetries: 3 }).catch(() => {});
+    // @ts-expect-error a journal change is never retried, so it has no maxRetries to set
+    void made.journal.updateDay(DATE, {}, {}, { maxRetries: 3 }).catch(() => {});
+    // @ts-expect-error a hosted EA change is never retried, so it has no maxRetries to set
+    void made.hostedEas.delete(ACCOUNT, FILE, { maxRetries: 3 }).catch(() => {});
     void made.rules.preview(bodyExample("preview_rule") as never, { maxRetries: 3 }).catch(() => {});
   });
 });
@@ -403,12 +540,9 @@ describe("a change is sent once, whatever retries allow", () => {
 describe("a read is retried like any other read", () => {
   for (const op of READS) {
     test(`${op.operationId}: 503 control_unavailable, then the answer`, async () => {
-      const answer = successExample(op.operationId);
-      const { client: made, fake } = client([
-        refusal(503, "control_unavailable"),
-        { answer: { respond: { status: 200, body: answer } } },
-      ]);
-      await expect(method(op.operationId).call(made)).resolves.toEqual(answer);
+      const { example, answer } = successAnswer(op.operationId);
+      const { client: made, fake } = client([refusal(503, "control_unavailable"), answer]);
+      await expect(method(op.operationId).call(made)).resolves.toEqual(example);
       expect(fake.sent).toHaveLength(2);
       expect(fake.sent[1]?.url).toBe(fake.sent[0]?.url);
       expect(fake.sent[1]?.body).toBe(fake.sent[0]?.body);
@@ -459,16 +593,25 @@ describe("arguments", () => {
       { answer: { respond: { status: 200, body: {} } } },
       { answer: { respond: { status: 200, body: {} } } },
       { answer: { respond: { status: 200, body: {} } } },
+      { answer: { respond: { status: 200, body: {} } } },
+      { answer: { respond: { status: 200, body: {} } } },
+      { answer: { respond: { status: 200, body: {} } } },
     ]);
     await made.copiers.trace("cp 1", "a/b");
     await made.webhooks.delivery("wh?x", "wdl#1");
     await made.rules.get("rl 1");
     await made.rules.execution("ev/1");
+    await made.journal.day("17/12");
+    await made.hostedEas.replace("acc 1", "f/1", bodyExample("replace_hosted_ea") as never);
+    await made.hostedEas.deleteDataFile("acc_1", "a&b=c#1.csv");
     expect(fake.sent.map((s) => s.url)).toEqual([
       "https://api.brokersocket.com/v1/copiers/cp%201/traces/a%2Fb",
       "https://api.brokersocket.com/v1/webhooks/wh%3Fx/deliveries/wdl%231",
       "https://api.brokersocket.com/v1/rules/rl%201",
       "https://api.brokersocket.com/v1/rules/executions/ev%2F1",
+      "https://api.brokersocket.com/v1/journal/days/17%2F12",
+      "https://api.brokersocket.com/v1/ea/accounts/acc%201/files/f%2F1/replace",
+      "https://api.brokersocket.com/v1/ea/accounts/acc_1/data-files/content?path=a%26b%3Dc%231.csv",
     ]);
   });
 
@@ -483,6 +626,10 @@ describe("arguments", () => {
     await expect(made.rules.liftLock("", { confirm: true })).rejects.toThrow(TypeError);
     await expect(made.rules.execution("")).rejects.toThrow(TypeError);
     await expect(made.rules.applyPreset("", { accounts: [] })).rejects.toThrow(TypeError);
+    await expect(made.journal.updateTrade("", {})).rejects.toThrow(TypeError);
+    await expect(made.journal.updateDay("", {})).rejects.toThrow(TypeError);
+    await expect(made.hostedEas.delete(ACCOUNT, "")).rejects.toThrow(TypeError);
+    await expect(made.hostedEas.deleteDataFile("", "levels.csv")).rejects.toThrow(TypeError);
     expect(fake.sent).toHaveLength(0);
   });
 
@@ -498,6 +645,11 @@ describe("arguments", () => {
       await expect(made.rules.delete(dots)).rejects.toThrow(TypeError);
       await expect(made.rules.execution(dots)).rejects.toThrow(TypeError);
       await expect(made.rules.applyPreset(dots, { accounts: [] })).rejects.toThrow(TypeError);
+      await expect(made.journal.updateTrade(dots, {})).rejects.toThrow(TypeError);
+      await expect(made.journal.day(dots)).rejects.toThrow(TypeError);
+      await expect(made.hostedEas.delete(ACCOUNT, dots)).rejects.toThrow(TypeError);
+      await expect(made.hostedEas.deleteChart(ACCOUNT, dots)).rejects.toThrow(TypeError);
+      await expect(made.hostedEas.logs(ACCOUNT, dots as "journal")).rejects.toThrow(TypeError);
     }
     expect(fake.sent).toHaveLength(0);
   });
@@ -588,6 +740,16 @@ describe("how long a call may take", () => {
     const { error, at } = await timesOutAfter((made) => made.rules.preview(bodyExample("preview_rule") as never));
     expect(at).toBe(95_001);
     expect(error.message).toBe("No answer within 95 s");
+  });
+
+  test("a hosted EA call waits up to 95 s by default, as the gateway gives it up to 90 s", async () => {
+    const { at } = await timesOutAfter((made) => made.hostedEas.control(ACCOUNT, { action: "restart" }));
+    expect(at).toBe(95_001);
+  });
+
+  test("a journal call keeps the client's 40 s", async () => {
+    const { at } = await timesOutAfter((made) => made.journal.trades());
+    expect(at).toBe(40_001);
   });
 
   test("a webhook call keeps the client's 40 s", async () => {

@@ -8,7 +8,12 @@ export interface HttpRequest {
   method: string;
   url: string;
   headers: Record<string, string>;
-  body?: string;
+  /** fetch works out the Content-Length of each of these, and the Content-Type of a form. */
+  body?: string | Uint8Array | FormData;
+  /** Read a 2xx answer as its raw bytes, not as text. */
+  successBytes?: boolean;
+  /** The URL is a credential itself, so an error must not show it. */
+  secretUrl?: boolean;
 }
 
 export type AttemptResult =
@@ -16,7 +21,8 @@ export type AttemptResult =
   | { kind: "no_connection"; error: APIConnectionError }
   /** The request may have been written, then the connection failed or timed out. */
   | { kind: "lost"; error: APIConnectionError }
-  | { kind: "answer"; status: number; headers: Headers; text: string }
+  /** `bytes` is a 2xx answer to a request that asked for its raw bytes; `text` is then empty. */
+  | { kind: "answer"; status: number; headers: Headers; text: string; bytes?: Uint8Array }
   /** The status and headers arrived, then reading the body failed. `partial` is what did arrive. */
   | { kind: "unreadable"; status: number; headers: Headers; partial: string };
 
@@ -106,7 +112,7 @@ export async function attempt(
     signal: controller.signal,
     redirect: "manual",
   };
-  if (request.body !== undefined) init.body = request.body;
+  if (request.body !== undefined) init.body = request.body as NonNullable<RequestInit["body"]>;
   try {
     let response: Response;
     try {
@@ -114,7 +120,10 @@ export async function attempt(
     } catch (error) {
       if (signal?.aborted) throw signal.reason;
       if (timedOut) return { kind: "lost", error: timeoutError(timeoutMs) };
-      const wrapped = new APIConnectionError(`The connection failed: ${describe(error)}`, { cause: error });
+      // Some runtimes' fetch errors have the whole URL in them.
+      const wrapped = request.secretUrl
+        ? new APIConnectionError("The connection failed")
+        : new APIConnectionError(`The connection failed: ${describe(error)}`, { cause: error });
       const notSent =
         (typeof error === "object" && error !== null && markedNotSent.has(error)) ||
         (transport.runtimeFetch && neverConnected(error));
@@ -124,29 +133,39 @@ export async function attempt(
     const headers = response.headers instanceof Headers ? response.headers : new Headers();
     const body = await readBody(response);
     if (signal?.aborted) throw signal.reason;
-    if (body.complete) return { kind: "answer", status, headers, text: body.text };
-    return { kind: "unreadable", status, headers, partial: body.text };
+    if (body.complete && request.successBytes && status >= 200 && status < 300) {
+      return { kind: "answer", status, headers, text: "", bytes: body.bytes };
+    }
+    const text = new TextDecoder().decode(body.bytes);
+    if (body.complete) return { kind: "answer", status, headers, text };
+    return { kind: "unreadable", status, headers, partial: text };
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);
   }
 }
 
-/** The body as text, or as much of it as arrived before reading failed. */
-async function readBody(response: Response): Promise<{ complete: boolean; text: string }> {
-  const decoder = new TextDecoder();
-  let text = "";
+/** The body, or as much of it as arrived before reading failed. */
+async function readBody(response: Response): Promise<{ complete: boolean; bytes: Uint8Array }> {
+  const chunks: Uint8Array[] = [];
+  let complete = true;
   try {
-    if (!response.body) return { complete: true, text: "" };
-    const reader = response.body.getReader();
-    for (;;) {
+    const reader = response.body?.getReader();
+    while (reader) {
       const { done, value } = await reader.read();
-      if (done) return { complete: true, text: text + decoder.decode() };
-      text += decoder.decode(value, { stream: true });
+      if (done) break;
+      chunks.push(value);
     }
   } catch {
-    return { complete: false, text: text + decoder.decode() };
+    complete = false;
   }
+  const bytes = new Uint8Array(chunks.reduce((length, chunk) => length + chunk.length, 0));
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return { complete, bytes };
 }
 
 function timeoutError(timeoutMs: number): APITimeoutError {

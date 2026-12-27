@@ -24,12 +24,15 @@ const routes = Object.entries(document.paths).flatMap(([path, item]) =>
     })),
 );
 
-/** The first example of the operation's first success answer, by status. */
+/** The first example of the operation's first success answer, by status. A file's is its bytes. */
 function successExample(operation: Operation): { status: number; body: unknown } {
   const status = Object.keys(operation.responses)
     .filter((s) => s.startsWith("2"))
     .sort()[0];
-  const media = status ? operation.responses[status]?.content?.["application/json"] : undefined;
+  const content = status ? operation.responses[status]?.content : undefined;
+  const file = content?.["application/octet-stream"]?.example;
+  if (status && typeof file === "string") return { status: Number(status), body: new TextEncoder().encode(file) };
+  const media = content?.["application/json"];
   const body = media?.example ?? Object.values(media?.examples ?? {})[0]?.value;
   if (!status || body === undefined) throw new Error("The document has no success example for this operation");
   return { status: Number(status), body };
@@ -48,8 +51,42 @@ export function documentExample(path: string, method: string, status: number, na
   return example.value;
 }
 
+/** The compile and upload services' answers, which the document doesn't have: every file is good. */
+function serviceAnswer(method: string, url: URL): { status: number; body: unknown } | undefined {
+  switch (`${method} ${url.origin}${url.pathname}`) {
+    case "PUT https://uploads.brokersocket.com/v1/files":
+      return { status: 200, body: { status: "clean", sha256: "..." } };
+    case "POST https://compile.brokersocket.com/v1/compile":
+      return {
+        status: 200,
+        body: {
+          status: "compiled",
+          file: "TrendBot.ex5",
+          entry_file: "Experts/TrendBot.mq5",
+          errors: 0,
+          warnings: 0,
+          diagnostics: [],
+          compile_ms: 1240,
+          dll_import: false,
+          size: 4,
+          sha256: "...",
+          download_url: "https://compile.brokersocket.com/d/token",
+          expires_at: "2026-12-26T14:05:00Z",
+        },
+      };
+    case "GET https://compile.brokersocket.com/d/token":
+      return { status: 200, body: new Uint8Array([1, 2, 3, 4]) };
+  }
+  return undefined;
+}
+
+function respond({ status, body }: { status: number; body: unknown }): Response {
+  if (!(body instanceof Uint8Array)) return Response.json(body, { status });
+  return new Response(body, { status, headers: { "content-type": "application/octet-stream" } });
+}
+
 /**
- * A mock of the API. `answer` replaces the document's example for the calls it returns an answer for;
+ * A mock of the API and of the compile and upload services. `answer` replaces the document's example for the calls it returns an answer for;
  * it gets the call's JSON body, if it had one.
  */
 export function mockApi(
@@ -63,12 +100,13 @@ export function mockApi(
       const method = init?.method ?? "GET";
       const sent = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
       calls.push({ method, path: url.pathname + url.search, ...(sent === undefined ? {} : { body: sent }) });
+      const service = serviceAnswer(method, url);
+      if (service) return respond(service);
       const route = routes.find((r) => r.method === method && r.pattern.test(url.pathname));
       if (url.origin !== "https://api.brokersocket.com" || !route) {
         return Response.json({ error: "no_such_route", message: `${method} ${url.pathname}` }, { status: 404 });
       }
-      const { status, body } = answer?.(method, url.pathname, sent) ?? successExample(route.operation);
-      return Response.json(body, { status });
+      return respond(answer?.(method, url.pathname, sent) ?? successExample(route.operation));
     },
   };
 }
