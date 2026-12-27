@@ -2,7 +2,7 @@
 
 [Website](https://brokersocket.com) · [Try the API](https://brokersocket.com/metatrader-rest-api) · [Documentation](https://docs.brokersocket.com/sdks) · [Free sandbox](https://app.brokersocket.com/register)
 
-TypeScript client for the Brokersocket API: REST access to MetaTrader 5, MetaTrader 4 and cTrader accounts hosted by Brokersocket, the Trade copier between them, webhooks and Rules.
+TypeScript client for the Brokersocket API: REST access to MetaTrader 5, MetaTrader 4 and cTrader accounts hosted by Brokersocket, the Trade copier between them, webhooks, Rules, the Trade journal and Hosted EAs.
 
 > Versions are 0.x for now: until 1.0, a minor release may change this package's API. [CHANGELOG.md](CHANGELOG.md) says what each one changes.
 
@@ -17,10 +17,10 @@ Brokersocket runs each MT5 or MT4 terminal, or cTrader connection, for you and g
 | Needs     | An MT5 terminal running on the same machine                                                 | A Brokersocket account; the terminal or cTrader connection is hosted |
 
 - One install, no runtime dependencies (it uses the built-in `fetch` and `WebSocket`).
-- Every call in the API document: 21 account calls, 18 Trade copier calls, 13 webhook calls and 13 rules calls.
+- Every call in the API document: 21 account calls, 18 Trade copier calls, 13 webhook calls, 13 rules calls, 8 Journal calls and 19 Hosted EA calls (92 operations).
 - Live prices over a WebSocket that reconnects on its own and keeps the symbols you asked for.
 - Typed answers, generated from the API's own OpenAPI document.
-- Retries that are safe: the client knows which answers are worth another try, and never repeats a change to a copier, a webhook or a rule.
+- Retries that are safe: the client knows which answers are worth another try, and never repeats a change to a copier, a webhook, a rule, the Journal or a Hosted EA, nor a compile or upload.
 
 ## Install
 
@@ -132,7 +132,7 @@ See [MT4 accounts](https://docs.brokersocket.com/mt4) and [cTrader accounts](htt
 
 ## Every call
 
-The client covers all 65 operations of the [API document](https://docs.brokersocket.com/openapi.json): the account calls on a handle from `client.account(id)`, and the workspace's Trade copier, webhooks and Rules on `client.copiers`, `client.webhooks` and `client.rules`.
+The client covers all 92 operations of the [API document](https://docs.brokersocket.com/openapi.json): the account calls on a handle from `client.account(id)`, and the workspace's Trade copier, webhooks, Rules, Trade journal and Hosted EAs on `client.copiers`, `client.webhooks`, `client.rules`, `client.journal` and `client.hostedEas`.
 
 ### Accounts
 
@@ -184,7 +184,32 @@ A rule's id is `rl_...`; an execution's id is `ev_...`; a preset pack's id comes
 | [Clone rules](https://docs.brokersocket.com/api/rule-presets)                           | `client.rules.clone({ rules, accounts, monitor_only })`                                                                                                             |
 | [Execution log](https://docs.brokersocket.com/api/rule-executions)                      | `client.rules.executions({ account, rule, outcome, since, cursor, limit })`, `client.rules.execution(id)`                                                           |
 
-Answers are the API's JSON as it is, envelopes included: `copiers.list()` answers `{ copiers }`, `webhooks.list()` answers `{ webhooks }`, `rules.list()` answers `{ rules }`, and a page answers `next`, `null` on the last page: pass it as `cursor` to `copiers.traces` or `rules.executions`, or as `before` to `webhooks.deliveries`, for the page after.
+### Trade journal
+
+A trade's id is `jt_...`, a playbook's `pb_...`, a tag's `tg_...`, and a date is `YYYY-MM-DD`.
+
+| Call                                                                      | Method                                                                                                |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [Trades](https://docs.brokersocket.com/api/journal-trades)                | `client.journal.trades(query)`, `client.journal.trade(id)`, `client.journal.updateTrade(id, changes)` |
+| [Statistics](https://docs.brokersocket.com/api/journal-stats)             | `client.journal.stats(query)`                                                                         |
+| [Playbooks and tags](https://docs.brokersocket.com/api/journal-playbooks) | `client.journal.playbooks()`, `client.journal.tags()`                                                 |
+| [Days](https://docs.brokersocket.com/api/journal-days)                    | `client.journal.day(date, query)`, `client.journal.updateDay(date, changes, query)`                   |
+
+### Hosted EAs
+
+MT5 and MT4 accounts only. An EA's file id and a chart's id are UUIDs from `get(account)` or `attach`.
+
+| Call                                                                             | Method                                                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [List and inspect](https://docs.brokersocket.com/hosted-eas#endpoints)           | `client.hostedEas.list()`, `client.hostedEas.get(account)`, `client.hostedEas.logs(account, kind, query)`                                                                                                                                     |
+| [Compile and upload grants](https://docs.brokersocket.com/hosted-eas#endpoints)  | `client.hostedEas.createCompileUrl({ platform, entry_file })`, `client.hostedEas.createUploadUrl(account, { files })`                                                                                                                         |
+| [Compile, download and upload helpers](https://docs.brokersocket.com/hosted-eas) | `client.hostedEas.compile(input)`, `client.hostedEas.downloadCompiled(downloadUrl)`, `client.hostedEas.uploadFiles(account, files)`                                                                                                           |
+| [EA files](https://docs.brokersocket.com/hosted-eas#endpoints)                   | `client.hostedEas.attach(account, body)`, `client.hostedEas.replace(account, file, body)`, `client.hostedEas.rollback(account, file, body)`, `client.hostedEas.updateUrls(account, file, { urls })`, `client.hostedEas.delete(account, file)` |
+| [Charts](https://docs.brokersocket.com/hosted-eas#endpoints)                     | `client.hostedEas.attachChart(account, file, body)`, `client.hostedEas.updateChart(account, chart, body)`, `client.hostedEas.deleteChart(account, chart)`                                                                                     |
+| [AutoTrading and control](https://docs.brokersocket.com/hosted-eas#endpoints)    | `client.hostedEas.updateAutoTrading(account, { enabled })`, `client.hostedEas.control(account, { action })`                                                                                                                                   |
+| [Data files](https://docs.brokersocket.com/hosted-eas#endpoints)                 | `client.hostedEas.dataFiles(account)`, `client.hostedEas.commitDataFile(account, body)`, `client.hostedEas.readDataFile(account, path)`, `client.hostedEas.deleteDataFile(account, path)`                                                     |
+
+Answers are the API's JSON as it is, envelopes included: `copiers.list()` answers `{ copiers }`, `webhooks.list()` answers `{ webhooks }`, `rules.list()` answers `{ rules }`, `journal.trades()` answers `{ trades, total, totals, ... }`, `hostedEas.list()` answers `{ accounts, eligible }`, and `hostedEas.readDataFile` and `hostedEas.downloadCompiled` return raw bytes as a `Uint8Array`. A cursor page answers `next`, `null` on the last page: pass it as `cursor` to `copiers.traces` or `rules.executions`, or as `before` to `webhooks.deliveries`, for the page after.
 
 ### Positions, bars and history
 
@@ -250,7 +275,7 @@ const deals = await acct.history.deals({ from: server_time - 86_400, to: server_
 console.log(deals.length, "deals in the last day");
 ```
 
-Every call takes an options object last: `{ signal, timeoutMs, maxRetries }`, and the trade calls and `positions.closeAll` also `idempotencyKey`. The copier, webhook and rules calls take the same options, but their changes are never retried: see [Trade copier](#trade-copier) and [Rules](#rules). `rules.preview` is a read, though it is a POST, so it takes `maxRetries` and is retried.
+Every call takes an options object last: `{ signal, timeoutMs, maxRetries }`, and the trade calls and `positions.closeAll` also `idempotencyKey`. The copier, webhook, rules, journal and hosted EA calls take the same options, but their changes (and compiles and uploads) are never retried: see [Trade copier](#trade-copier), [Rules](#rules), [Trade journal](#trade-journal) and [Hosted EAs](#hosted-eas). `rules.preview` is a read, though it is a POST, so it takes `maxRetries` and is retried.
 
 ## Order outcomes
 
@@ -348,24 +373,25 @@ A key matches the first request made with it, whatever the body: never build key
 
 When a call can't give you its answer, it throws a `BrokersocketError`. Every `BrokersocketError` a trade call throws carries the `idempotencyKey` it sent. Two things a trade call can throw are not `BrokersocketError`s: a `TypeError` for a bad argument (a malformed key or ticket), raised before anything is sent, which has no key; and your own `AbortSignal`'s reason, passed through as it is, which isn't guaranteed to carry it (a string or a frozen object can't). A cancelled trade may still have been sent, so for a call you may cancel, make the key with `newKey()` and save it first.
 
-| Error                                                       | When                                                                                                                                                                                                                                                                                                            |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OutcomeUnknown`                                            | A trade may have been sent and no recorded request came back: see [retries and idempotency keys](#retries-and-idempotency-keys)                                                                                                                                                                                 |
-| `APIConnectionError`, `APITimeoutError`                     | The network failed, or an attempt took longer than `timeoutMs`. If an answer broke off part way, `status` and `raw` keep what arrived                                                                                                                                                                           |
-| `AuthenticationError`                                       | 401: the key is missing, wrong, or was rolled                                                                                                                                                                                                                                                                   |
-| `NotFound`                                                  | 404: no such account, order, position, request or symbol, or no such copier, Follower, trace, webhook, delivery, rule, execution or pack in the key's workspace                                                                                                                                                 |
-| `RateLimited`                                               | 429 `rate_limited`: over the gateway's request rate, or too many reads in progress on one account. Nothing was sent. `retryAfter` is the wait in seconds                                                                                                                                                        |
-| `InvalidRequest`, `RangeTooLarge`                           | 400, 413, 415 or 422: fix the call, such as `not_supported_on_mt4` or `not_supported_on_ctrader` for something that platform can't do, `filling_unavailable` to name `type_filling`, or a rule's `invalid` with `fieldErrors` by path such as `stages.0.when.value`. Nothing was sent                           |
-| `Conflict`                                                  | 409 from a copier, webhook or rules call: the change doesn't fit what is there now, such as `too_many_webhooks`, deleting a rule that holds a lock, or lifting a rule that holds none. Nothing was changed                                                                                                      |
-| `SymbolBusy`                                                | 409: an earlier request on the symbol has no outcome yet. `blocking` lists them; `retryAfter` is null when one is `unknown`. Nothing was sent                                                                                                                                                                   |
-| `KillSwitchEngaged`, `BillingHold`                          | 423: new exposure is refused: the kill switch is engaged (when a rule engaged it, the message names the rule and when it lifts), or the workspace has a billing hold. Nothing was sent                                                                                                                          |
-| `RuleBlocked`                                               | 423 `rule_blocked`: this order would cross a rule's limit on the account. The message names the rule and its limit; closing positions, cancelling orders and setting stops still work. Nothing was sent                                                                                                         |
-| `AccountUnavailable`                                        | 503: the account's terminal isn't connected, is restarting, or needs a restart. On engaging the kill switch, `killSwitch` shows it engaged all the same                                                                                                                                                         |
-| `Unavailable`                                               | 503 `engine_unavailable` or 504 `engine_timeout` on a call that is safe to repeat, after the retries; or a copier, webhook or rules call's 503; or, on engaging the kill switch, 503 `hosted_ea_not_stopped`: the account's Hosted EAs couldn't be stopped, so the switch is not engaged and nothing was closed |
-| `EngineBusy`, `TerminalTimeout`, `TerminalError`, `NoPrice` | The host or the terminal couldn't answer                                                                                                                                                                                                                                                                        |
-| `HistorySyncing`                                            | 503 `history_syncing`: the terminal is still loading the symbol's history. Ask again after `Retry-After`                                                                                                                                                                                                        |
-| `APIError`                                                  | Any other refusal: `status`, `code`, `body` and `raw` say what came back                                                                                                                                                                                                                                        |
-| `TradeNotAccepted`                                          | Only from `throwForState(request)`, for a request that was rejected, not sent or not executed                                                                                                                                                                                                                   |
+| Error                                                       | When                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OutcomeUnknown`                                            | A trade may have been sent and no recorded request came back: see [retries and idempotency keys](#retries-and-idempotency-keys)                                                                                                                                                                                                                                                                                                                                |
+| `APIConnectionError`, `APITimeoutError`                     | The network failed, or an attempt took longer than `timeoutMs`. If an answer broke off part way, `status` and `raw` keep what arrived                                                                                                                                                                                                                                                                                                                          |
+| `AuthenticationError`                                       | 401: the key is missing, wrong, or was rolled, or a compile or upload grant is invalid (`invalid_grant`) or expired (`expired_grant`)                                                                                                                                                                                                                                                                                                                          |
+| `PaymentRequired`                                           | 402 `payment_required`: a Hosted EA change on an account whose Hosted EAs are not paid for. Nothing was changed                                                                                                                                                                                                                                                                                                                                                |
+| `NotFound`                                                  | 404: no such account, order, position, request or symbol, or no such copier, Follower, trace, webhook, delivery, rule, execution, pack, Journal trade, hosted EA or data file in the key's workspace, or an expired compiled download (`not_found`)                                                                                                                                                                                                            |
+| `RateLimited`                                               | 429 `rate_limited`: over the gateway's request rate, or too many reads in progress on one account; or `busy` from the compile service (429) or upload service (429 or 503). Nothing was sent. `retryAfter` is the wait in seconds                                                                                                                                                                                                                              |
+| `InvalidRequest`, `RangeTooLarge`                           | 400, 411, 413, 415 or 422: fix the call, such as `not_supported_on_mt4` or `not_supported_on_ctrader`, `filling_unavailable` to name `type_filling`, or `invalid` with `fieldErrors` by path; also compile and upload refusals (`entry_required` and `entry_not_found` carry `body.entries`, `malware`, `dll_import`, `too_large`, `bad_source`, `compile_timeout`, `file_mismatch`, `bad_name`, `not_a_program`, `not_text`, `bad_request`). Nothing was sent |
+| `Conflict`                                                  | 409 from a copier, webhook, rules or hosted EA call: the change doesn't fit what is there now, such as `too_many_webhooks`, deleting a rule that holds a lock, or another change in progress on the account. Nothing was changed                                                                                                                                                                                                                               |
+| `SymbolBusy`                                                | 409: an earlier request on the symbol has no outcome yet. `blocking` lists them; `retryAfter` is null when one is `unknown`. Nothing was sent                                                                                                                                                                                                                                                                                                                  |
+| `KillSwitchEngaged`, `BillingHold`                          | 423: new exposure is refused: the kill switch is engaged (when a rule engaged it, the message names the rule and when it lifts), or the workspace has a billing hold. Nothing was sent                                                                                                                                                                                                                                                                         |
+| `RuleBlocked`                                               | 423 `rule_blocked`: this order would cross a rule's limit on the account. The message names the rule and its limit; closing positions, cancelling orders and setting stops still work. Nothing was sent                                                                                                                                                                                                                                                        |
+| `AccountUnavailable`                                        | 503: the account's terminal isn't connected, is restarting, or needs a restart. On engaging the kill switch, `killSwitch` shows it engaged all the same                                                                                                                                                                                                                                                                                                        |
+| `Unavailable`                                               | 503 `engine_unavailable` or 504 `engine_timeout` on a call that is safe to repeat, after the retries; or a copier, webhook, rules, journal or hosted EA call's 503 (`host_unavailable`, `control_unavailable`, `not_ready`); or `compiler_unavailable` or `scanner_unavailable`; or, on engaging the kill switch, 503 `hosted_ea_not_stopped`: the account's Hosted EAs couldn't be stopped, so the switch is not engaged and nothing was closed               |
+| `EngineBusy`, `TerminalTimeout`, `TerminalError`, `NoPrice` | The host or the terminal couldn't answer                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `HistorySyncing`                                            | 503 `history_syncing`: the terminal is still loading the symbol's history. Ask again after `Retry-After`                                                                                                                                                                                                                                                                                                                                                       |
+| `APIError`                                                  | Any other refusal: `status`, `code`, `body` and `raw` say what came back                                                                                                                                                                                                                                                                                                                                                                                       |
+| `TradeNotAccepted`                                          | Only from `throwForState(request)`, for a request that was rejected, not sent or not executed                                                                                                                                                                                                                                                                                                                                                                  |
 
 ```ts
 import { AccountUnavailable, Brokersocket } from "brokersocket";
@@ -380,17 +406,17 @@ try {
 }
 ```
 
-The client retries what is worth retrying, twice by default, and starts no new attempt 60 seconds after the first: a lost connection, `503 engine_unavailable`, `504 engine_timeout`, `503 engine_busy`, `503 hosted_ea_not_stopped`, `504 terminal_timeout`, and `409 symbol_busy`, `429 rate_limited` or `503 history_syncing` with a `Retry-After`, waiting 0.5 s and then 1 s (with jitter) between attempts, or what `Retry-After` says. A `429` with a `Retry-After` is retried on every account call (reads, order checks, the kill switch and trade calls) and on the copier, webhook and rules reads; without one it throws `RateLimited` at once. It never retries a refusal that won't change, such as a 401 or a 404, and never retries a recorded request: a `rejected` or `not_sent` one is returned. The copier, webhook and rules reads (their `GET` calls, and `rules.preview`, a POST that stores nothing) retry like the account reads; their changes are never retried, whatever `maxRetries` says. See [Errors and retcodes](https://docs.brokersocket.com/errors) for every code.
+The client retries what is worth retrying, twice by default, and starts no new attempt 60 seconds after the first: a lost connection, `503 engine_unavailable`, `504 engine_timeout`, `503 engine_busy`, `503 hosted_ea_not_stopped`, `504 terminal_timeout`, and `409 symbol_busy`, `429 rate_limited` or `503 history_syncing` with a `Retry-After`, waiting 0.5 s and then 1 s (with jitter) between attempts, or what `Retry-After` says. A `429` with a `Retry-After` is retried on every account call (reads, order checks, the kill switch and trade calls) and on the copier, webhook, rules, journal and hosted EA reads; without one it throws `RateLimited` at once. It never retries a refusal that won't change, such as a 401 or a 404, and never retries a recorded request: a `rejected` or `not_sent` one is returned. A `failed` compile is also an answer, not an error. The copier, webhook, rules, journal and hosted EA reads (their `GET` calls, `rules.preview`, and `hostedEas.downloadCompiled`) retry like the account reads; their changes, compiles and uploads are sent once and never retried, whatever `maxRetries` says. See [Errors and retcodes](https://docs.brokersocket.com/errors) for every code.
 
-| Option            | Default                                        |                                                                                                                                                                                                                 |
-| ----------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apiKey`          | `BROKERSOCKET_API_KEY`                         | Never logged and never in an error message                                                                                                                                                                      |
-| `timeoutMs`       | `40000`, or `95000` for copier and rules calls | Per attempt. The API itself waits up to 30 s for the account's host, and up to 90 s on a copier or rules call, which may wait on several hosts. A `timeoutMs` you set, on the client or the call, replaces both |
-| `maxRetries`      | `2`                                            | `0` turns retries off                                                                                                                                                                                           |
-| `retryDeadlineMs` | `60000`                                        | No new attempt starts this long after the first                                                                                                                                                                 |
-| `baseUrl`         | `https://api.brokersocket.com`                 | For a mock server in your own tests                                                                                                                                                                             |
-| `fetch`           | the runtime's `fetch`                          | A custom one must make one attempt per call and follow no redirects. Its failures count as possibly sent unless it marks them with `markNotSent(error)`                                                         |
-| `webSocket`       | the runtime's `WebSocket`                      | Opens a price stream's WebSocket: `(url, init) => new WebSocket(url, init)` with the `ws` package. It must send `init.headers` and follow no redirects                                                          |
+| Option            | Default                                                   |                                                                                                                                                                                                                                                                |
+| ----------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apiKey`          | `BROKERSOCKET_API_KEY`                                    | Never logged and never in an error message                                                                                                                                                                                                                     |
+| `timeoutMs`       | `40000`, or `95000` for copier, rules and hosted EA calls | Per request (per attempt). The API itself waits up to 30 s for an account, webhook or journal call, and up to 90 s on a copier, rules or hosted EA call, which may wait on the account's host. A `timeoutMs` you set, on the client or the call, replaces both |
+| `maxRetries`      | `2`                                                       | `0` turns retries off                                                                                                                                                                                                                                          |
+| `retryDeadlineMs` | `60000`                                                   | No new attempt starts this long after the first                                                                                                                                                                                                                |
+| `baseUrl`         | `https://api.brokersocket.com`                            | For a mock server in your own tests                                                                                                                                                                                                                            |
+| `fetch`           | the runtime's `fetch`                                     | A custom one must make one attempt per call and follow no redirects. Its failures count as possibly sent unless it marks them with `markNotSent(error)`                                                                                                        |
+| `webSocket`       | the runtime's `WebSocket`                                 | Opens a price stream's WebSocket: `(url, init) => new WebSocket(url, init)` with the `ws` package. It must send `init.headers` and follow no redirects                                                                                                         |
 
 Cancel a call with an `AbortSignal`: the call throws the signal's reason as it is, and sends nothing more. A trade that was already written may still execute, so for a call you may cancel, make and save the key first, as above.
 
@@ -513,6 +539,152 @@ for (const webhook of webhooks) {
 
 `test(id)` sends a `webhook.test` event with one attempt and answers it; `test(id, { resume: true })` also makes a paused webhook active again when your server answers `2xx`. `replayDelivery` sends a delivered or failed event again, as a new delivery with the same event id, and `retryDelivery` makes a waiting delivery's next attempt now. Like the copier's, these changes are never retried: read the delivery before you send one again. A refusal throws `NotFound`, `InvalidRequest` (`invalid_request`: a bad URL, name, events or accounts), or `Conflict`, with the webhook's own `code`: `too_many_webhooks`, `endpoint_paused`, `not_retrying` or `not_replayable`. Verify each delivery's signature on your server with a [Standard Webhooks](https://www.standardwebhooks.com) library: see [Verify the signature](https://docs.brokersocket.com/webhooks#verify-the-signature).
 
+## Trade journal
+
+The Trade journal turns synced deals from your connected MT5, MT4 and cTrader accounts into round-trip trades and keeps them permanently. Sandbox accounts are left out.
+
+- **Changes are never retried.** `updateTrade` and `updateDay` carry no idempotency key, so a lost answer or a 5xx may still have been saved; read the trade or day back before sending again. They only write reviews, notes and routines, never anything at the broker.
+- **Multiple currencies.** Money totals are `null` when the filtered trades span more than one account currency; filter by `account` or `currency`.
+- **Timeouts.** Journal calls default to 40 s per attempt, like webhooks.
+
+This lists unreviewed EURUSD trades, reads stats, reviews a trade and writes a day's debrief:
+
+```ts
+import { Brokersocket } from "brokersocket";
+
+const client = new Brokersocket();
+
+const page = await client.journal.trades({ symbol: "EURUSD", review: "unreviewed" });
+console.log(page.total, "unreviewed EURUSD trades");
+
+const stats = await client.journal.stats({ from: "2026-12-01", to: "2026-12-17" });
+console.log("net", stats.totals.net, stats.totals.currency, "win rate", stats.totals.win_rate);
+
+const first = page.trades[0];
+if (first) {
+  const { trade } = await client.journal.updateTrade(first.id, {
+    grade: "A",
+    no_mistakes: true,
+    reviewed: true,
+    notes: { takeaway: "Held to target." },
+  });
+  console.log("reviewed", trade.id, trade.grade);
+}
+
+const { day } = await client.journal.updateDay("2026-12-17", {
+  debrief: "Followed plan on London open.",
+});
+console.log("debrief saved for", day.date);
+```
+
+See the [Trade journal guide](https://docs.brokersocket.com/journal) for playbooks, checklists, MAE/MFE, exports and public track records.
+
+## Hosted EAs
+
+Hosted EAs runs your own MT5 and MT4 Expert Advisors on connected accounts around the clock. It is for MT5 and MT4 accounts only (not cTrader or the sandbox).
+
+- **Changes, compiles and uploads are sent once and never retried.** After `503 host_unavailable` or a lost answer on a change, read the account back with `get(account)` before trying again. Reads and `downloadCompiled` retry like other reads.
+- **`timeoutMs` is per request.** Hosted EA calls default to 95 s (the gateway waits up to 90 s), like copiers and rules. Multi-request helpers (`uploadFiles` and `compile`) apply `timeoutMs` to each request individually.
+- **Grants and download links are secrets.** Keep compile grants, upload grants and `download_url` out of logs. Your API key is never sent to the compile or upload service, and `downloadCompiled` sends no `Authorization` header.
+- **Observe mode by default.** A chart attached with `attach` or `attachChart` only observes unless you pass `allow_trading: true` (and terminal-wide `auto_trading` is on). Most changes restart the account's terminal for a moment; open positions stay open.
+- **Errors vs compile failures.** A `failed` compile is an answer (`status: "failed"` with `diagnostics`), not an error. Refusals from the compile and upload services throw `InvalidRequest` (`entry_required` and `entry_not_found` list candidates in `error.body.entries`; also `malware`, `dll_import`, `too_large`, `bad_source`, `compile_timeout`), `RateLimited` (`busy`), `AuthenticationError` (`expired_grant`, `invalid_grant`), `Unavailable` (`compiler_unavailable`, `scanner_unavailable`), or `NotFound` (`not_found` when a download link has expired). Unpaid accounts throw `PaymentRequired` (402 `payment_required`).
+
+This compiles a source file from disk, downloads the build, uploads it, attaches it to a chart in observe mode and reads the current run's logs:
+
+```ts
+import { readFile } from "node:fs/promises";
+import { Brokersocket } from "brokersocket";
+
+const client = new Brokersocket();
+const account = "acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f";
+
+// Set EA_SOURCE to a local .mq5 file (or replace with await readFile("./TrendBot.mq5")).
+const source = process.env.EA_SOURCE
+  ? await readFile(process.env.EA_SOURCE)
+  : new TextEncoder().encode("void OnTick() {}");
+
+const compiled = await client.hostedEas.compile({
+  platform: "mt5",
+  sources: [{ name: "Experts/TrendBot.mq5", content: source }],
+});
+if (compiled.status !== "compiled") {
+  for (const d of compiled.diagnostics) {
+    console.log(`${d.file}:${d.line ?? 0}:${d.column ?? 0} ${d.severity}: ${d.message}`);
+  }
+  throw new Error(`Compile failed with ${compiled.errors} errors`);
+}
+
+const program = await client.hostedEas.downloadCompiled(compiled.download_url);
+const uploaded = await client.hostedEas.uploadFiles(account, [
+  { name: compiled.file, kind: "expert", content: program },
+]);
+const [file] = uploaded.files;
+if (!file) throw new Error("No uploaded file");
+
+// A chart only observes unless allow_trading: true is set.
+const attached = await client.hostedEas.attach(account, {
+  upload: uploaded.upload,
+  file,
+  charts: [{ symbol: "EURUSD", timeframe: "H1", allow_trading: false }],
+});
+console.log("attached", attached.file_id);
+
+const tail = await client.hostedEas.logs(account, "experts", { current_run: true, limit: 50 });
+for (const line of tail.lines) console.log(line.raw);
+```
+
+To fix source in a loop, request one compile grant with `createCompileUrl` (valid for 15 minutes) and pass it to `compile`, then push the new build with `replace` (keeping charts, inputs and trading switches):
+
+```ts
+import { Brokersocket } from "brokersocket";
+
+const client = new Brokersocket();
+const account = "acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f";
+const fileId = "3f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
+
+const grant = await client.hostedEas.createCompileUrl({ platform: "mt5" });
+const compiled = await client.hostedEas.compile({
+  grant,
+  sources: [{ name: "Experts/TrendBot.mq5", content: new TextEncoder().encode("void OnTick() {}") }],
+});
+if (compiled.status !== "compiled") throw new Error(`Compile failed with ${compiled.errors} errors`);
+
+const program = await client.hostedEas.downloadCompiled(compiled.download_url);
+const uploaded = await client.hostedEas.uploadFiles(account, [
+  { name: compiled.file, kind: "expert", content: program },
+]);
+const [file] = uploaded.files;
+if (!file) throw new Error("No uploaded file");
+
+const replaced = await client.hostedEas.replace(account, fileId, { upload: uploaded.upload, file });
+console.log("replaced, launch started at", replaced.launch_started_ms);
+```
+
+To commit and read a file in the terminal's `Files` folder, upload it with kind `"data_file"`, pass the file ref with `path` added to `commitDataFile` (no terminal restart), and read it back as a `Uint8Array` with `readDataFile`:
+
+```ts
+import { Brokersocket } from "brokersocket";
+
+const client = new Brokersocket();
+const account = "acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f";
+
+const uploaded = await client.hostedEas.uploadFiles(account, [
+  { name: "levels.csv", kind: "data_file", content: new TextEncoder().encode("symbol,level\nEURUSD,1.0850\n") },
+]);
+const [file] = uploaded.files;
+if (!file) throw new Error("No uploaded file");
+
+await client.hostedEas.commitDataFile(account, {
+  upload: uploaded.upload,
+  file: { ...file, path: "state/levels.csv" },
+});
+
+const bytes = await client.hostedEas.readDataFile(account, "state/levels.csv");
+console.log(new TextDecoder().decode(bytes));
+```
+
+See the [Hosted EAs guide](https://docs.brokersocket.com/hosted-eas) for billing, limits, source analysis and logs.
+
 ## Runtimes
 
 | Runtime            | REST          | Price stream                          |
@@ -528,7 +700,7 @@ The client refuses to start in a browser: the API doesn't answer browsers' cross
 ## Links
 
 - [Quickstart](https://docs.brokersocket.com/quickstart), [API reference](https://docs.brokersocket.com), [Errors and retcodes](https://docs.brokersocket.com/errors), [Rate limits](https://docs.brokersocket.com/rate-limits)
-- [MT4 accounts](https://docs.brokersocket.com/mt4), [cTrader accounts](https://docs.brokersocket.com/ctrader), [Trade copier](https://docs.brokersocket.com/trade-copier), [Rules](https://docs.brokersocket.com/rules), [Webhooks](https://docs.brokersocket.com/webhooks)
+- [MT4 accounts](https://docs.brokersocket.com/mt4), [cTrader accounts](https://docs.brokersocket.com/ctrader), [Trade copier](https://docs.brokersocket.com/trade-copier), [Rules](https://docs.brokersocket.com/rules), [Webhooks](https://docs.brokersocket.com/webhooks), [Trade journal](https://docs.brokersocket.com/journal), [Hosted EAs](https://docs.brokersocket.com/hosted-eas)
 - [Examples](https://github.com/brokersocket/brokersocket-examples)
 - [The MCP server](https://github.com/brokersocket/brokersocket-mcp)
 

@@ -10,14 +10,16 @@ import { isRecordedRequest, type TradeRequest, tradeRequestFrom } from "./trade-
  *   2xx answer is the operation's own JSON.
  * - `lookup`: `requests.get`. Its answer is a recorded request; the call is safe to repeat.
  * - `read`: any other call that is safe to repeat. Its answer is the JSON as it is.
- * - `write`: a copier, webhook or rules change. It has no key, so it is sent once: its answer is the
- *   JSON as it is, and a failure is raised as it is, never retried, whatever it says.
+ * - `write`: a copier, webhook, rules, journal or hosted EA change, or a file sent to the compile or
+ *   upload service. It has no key, so it is sent once: its answer is the JSON as it is, and a failure
+ *   is raised as it is, never retried, whatever it says.
  */
 export type CallKind = "trade" | "lookup" | "read" | "write";
 
 export type Verdict =
   | { kind: "request"; request: TradeRequest }
   | { kind: "json"; value: unknown }
+  | { kind: "bytes"; bytes: Uint8Array }
   /** Try again if retries and time allow. `limit`: at most this many retries for `reason`. */
   | {
       kind: "retry";
@@ -109,7 +111,8 @@ function interpretAnswer(
     return { kind: "retry", error, maybeSent: trade, retryAfterMs: wait, reason: "malformed" };
   }
 
-  const { text } = result;
+  const { text, bytes } = result;
+  if (bytes) return { kind: "bytes", bytes };
   const parsed = parseJson(text);
   const body = parsed.ok ? parsed.value : undefined;
 

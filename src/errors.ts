@@ -68,10 +68,22 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** 401: the key is missing, wrong, or was rolled. */
+/**
+ * 401: the key is missing, wrong, or was rolled, or a compile or upload grant is not genuine
+ * (`invalid_grant`) or too old (`expired_grant`: ask for a new one).
+ */
 export class AuthenticationError extends APIError {}
 
-/** 404: no such account, order, position, request or symbol, or no such copier, webhook, rule or route (`not_found`). */
+/**
+ * 402 `payment_required`: a hosted EA change on an account whose Hosted EAs are not paid for. Nothing
+ * was changed.
+ */
+export class PaymentRequired extends APIError {}
+
+/**
+ * 404: no such account, order, position, request or symbol, or `not_found`: no such copier, webhook,
+ * rule, Journal trade, hosted EA, data file or route, or a compiled program's download has expired.
+ */
 export class NotFound extends APIError {}
 
 /**
@@ -79,12 +91,16 @@ export class NotFound extends APIError {}
  * `not_supported_on_mt4` or `not_supported_on_ctrader` (an MT4 or cTrader account and something its
  * platform can't do), or `filling_unavailable` (an MT5 order or close without `type_filling` whose symbol
  * can't decide one: name `type_filling`). Nothing was sent or changed.
+ *
+ * Also what the compile and upload services say about a file: `bad_request`, `too_large`, `bad_source`,
+ * `entry_required` or `entry_not_found` (`body.entries` lists the programs to choose from),
+ * `compile_timeout`, `file_mismatch`, `bad_name`, `not_a_program`, `dll_import`, `not_text` or `malware`.
  */
 export class InvalidRequest extends APIError {
   /**
-   * On a copier's or rule's 422 `invalid`: each field's messages, by the field's path in the request
-   * (such as `followers.0.settings.sizing.value` or `stages.0.when.value`). Empty when the refusal
-   * names no field.
+   * On a 422 `invalid` from a copier, rules, journal or hosted EA call: each field's messages,
+   * by the field's path in the request (such as `followers.0.settings.sizing.value` or
+   * `stages.0.when.value`). Empty when the refusal names no field.
    */
   readonly fieldErrors: Record<string, string[]>;
 
@@ -103,7 +119,10 @@ export class InvalidRequest extends APIError {
 /**
  * 429 `rate_limited`: too many calls for the key or the client's address, or too many reads in
  * progress on the account. Nothing was sent. Reads and keyed trade calls wait `retryAfter` seconds and
- * try again on their own, while retries and time allow; copier, webhook and rules changes never do.
+ * try again on their own, while retries and time allow; copier, webhook, rules, journal and hosted EA
+ * changes never do.
+ *
+ * Also `busy` from the compile service (429) or the upload service (429 or 503): too many files at once.
  */
 export class RateLimited extends APIError {
   /** Seconds to wait before sending again, from the Retry-After header; null when it had none. */
@@ -116,8 +135,8 @@ export class RateLimited extends APIError {
 }
 
 /**
- * 409 from the copier, webhook or rules API: the change doesn't fit what is there now (`conflict`,
- * such as deleting a rule that holds a lock or lifting one that holds none, `too_many_webhooks`,
+ * 409 from the copier, webhook, rules or hosted EA API: the change doesn't fit what is there now
+ * (`conflict`, such as deleting a rule that holds a lock or lifting one that holds none, `too_many_webhooks`,
  * `endpoint_paused`, `not_retrying`, `not_replayable`). Nothing was changed.
  */
 export class Conflict extends APIError {}
@@ -177,9 +196,13 @@ export class EngineBusy extends APIError {}
 
 /**
  * 503 `engine_unavailable` or 504 `engine_timeout` on a call that is safe to repeat, or 503
- * `host_unavailable`, `control_unavailable` or `not_ready` from the copier, webhook and rules API,
- * or 503 `hosted_ea_not_stopped` from engaging an account's kill switch: its Hosted EAs couldn't be
- * stopped, so the switch is not engaged and nothing was closed.
+ * `host_unavailable`, `control_unavailable` or `not_ready` from the copier, webhook, rules, journal and
+ * hosted EA API, or 503 `compiler_unavailable` or `scanner_unavailable` when source can't be compiled or
+ * files can't be scanned right now, or 503 `hosted_ea_not_stopped` from engaging an account's kill
+ * switch: its Hosted EAs couldn't be stopped, so the switch is not engaged and nothing was closed.
+ *
+ * A change that got `host_unavailable` or `control_unavailable` may still have been made: read it back
+ * before sending it again.
  */
 export class Unavailable extends APIError {}
 

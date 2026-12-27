@@ -44,8 +44,12 @@ export const ERROR_STATUS = {
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
 
-/** Every error code the copier, webhook and rules calls document, from the gateway and from the services. */
+/**
+ * Every error code the copier, webhook, rules, journal and hosted EA calls document, from the gateway
+ * and from the services.
+ */
 export const CONTROL_ERROR_CODES = [
+  "compiler_unavailable",
   "conflict",
   "control_unavailable",
   "endpoint_paused",
@@ -59,6 +63,7 @@ export const CONTROL_ERROR_CODES = [
   "not_replayable",
   "not_retrying",
   "payload_too_large",
+  "payment_required",
   "rate_limited",
   "too_many_webhooks"
 ] as const;
@@ -2627,6 +2632,979 @@ export const OPERATIONS = [
       "422": [
         "invalid",
         "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "list_journal_trades",
+    "method": "GET",
+    "path": "/v1/journal/trades",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "422": [
+        "invalid"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "journal_trade",
+    "method": "GET",
+    "path": "/v1/journal/trades/{trade}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "update_journal_trade",
+    "method": "PATCH",
+    "path": "/v1/journal/trades/{trade}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "journal_stats",
+    "method": "GET",
+    "path": "/v1/journal/stats",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "422": [
+        "invalid"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "list_journal_playbooks",
+    "method": "GET",
+    "path": "/v1/journal/playbooks",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "list_journal_tags",
+    "method": "GET",
+    "path": "/v1/journal/tags",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "journal_day",
+    "method": "GET",
+    "path": "/v1/journal/days/{date}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "422": [
+        "invalid"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "update_journal_day",
+    "method": "PATCH",
+    "path": "/v1/journal/days/{date}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "create_ea_compile_url",
+    "method": "POST",
+    "path": "/v1/ea/compile-url",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "compiler_unavailable",
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "list_hosted_eas",
+    "method": "GET",
+    "path": "/v1/ea/accounts",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "get_hosted_ea",
+    "method": "GET",
+    "path": "/v1/ea/accounts/{account}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "get_hosted_ea_logs",
+    "method": "GET",
+    "path": "/v1/ea/accounts/{account}/logs/{kind}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "422": [
+        "invalid"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "create_ea_upload_url",
+    "method": "POST",
+    "path": "/v1/ea/accounts/{account}/uploads",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "402": [
+        "payment_required"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "attach_hosted_ea",
+    "method": "POST",
+    "path": "/v1/ea/accounts/{account}/files",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "402": [
+        "payment_required"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "replace_hosted_ea",
+    "method": "POST",
+    "path": "/v1/ea/accounts/{account}/files/{file}/replace",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "402": [
+        "payment_required"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "rollback_hosted_ea",
+    "method": "POST",
+    "path": "/v1/ea/accounts/{account}/files/{file}/rollback",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "402": [
+        "payment_required"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "update_hosted_ea_urls",
+    "method": "PUT",
+    "path": "/v1/ea/accounts/{account}/files/{file}/urls",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "402": [
+        "payment_required"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "delete_hosted_ea",
+    "method": "DELETE",
+    "path": "/v1/ea/accounts/{account}/files/{file}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "422": [
+        "invalid"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "attach_hosted_ea_chart",
+    "method": "POST",
+    "path": "/v1/ea/accounts/{account}/files/{file}/charts",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "402": [
+        "payment_required"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "update_hosted_ea_chart",
+    "method": "PUT",
+    "path": "/v1/ea/accounts/{account}/charts/{chart}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "402": [
+        "payment_required"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "delete_hosted_ea_chart",
+    "method": "DELETE",
+    "path": "/v1/ea/accounts/{account}/charts/{chart}",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "422": [
+        "invalid"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "update_hosted_ea_auto_trading",
+    "method": "PUT",
+    "path": "/v1/ea/accounts/{account}/autotrading",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "402": [
+        "payment_required"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "control_hosted_ea",
+    "method": "POST",
+    "path": "/v1/ea/accounts/{account}/actions",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "402": [
+        "payment_required"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "list_hosted_ea_data_files",
+    "method": "GET",
+    "path": "/v1/ea/accounts/{account}/data-files",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "commit_hosted_ea_data_file",
+    "method": "POST",
+    "path": "/v1/ea/accounts/{account}/data-files",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "invalid_request",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "400": [
+        "invalid_request"
+      ],
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "402": [
+        "payment_required"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid",
+        "invalid_request"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "read_hosted_ea_data_file",
+    "method": "GET",
+    "path": "/v1/ea/accounts/{account}/data-files/content",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "413": [
+        "payload_too_large"
+      ],
+      "422": [
+        "invalid"
+      ],
+      "429": [
+        "rate_limited"
+      ],
+      "503": [
+        "control_unavailable",
+        "host_unavailable",
+        "not_ready"
+      ]
+    }
+  },
+  {
+    "operationId": "delete_hosted_ea_data_file",
+    "method": "DELETE",
+    "path": "/v1/ea/accounts/{account}/data-files/content",
+    "keyed": false,
+    "codes": [
+      "invalid_api_key",
+      "missing_api_key",
+      "rate_limited"
+    ],
+    "refusals": {
+      "401": [
+        "invalid_api_key",
+        "missing_api_key"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "422": [
+        "invalid"
       ],
       "429": [
         "rate_limited"

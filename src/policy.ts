@@ -14,6 +14,7 @@ import {
   KillSwitchEngaged,
   NoPrice,
   NotFound,
+  PaymentRequired,
   RangeTooLarge,
   RateLimited,
   RuleBlocked,
@@ -45,8 +46,8 @@ export interface CodePolicy {
   /** On keyed trade calls. */
   trade: Step;
   /**
-   * On reads, check and the kill switch. Copier, webhook and rules changes use it too, but never
-   * retry: a `retry` there raises the error instead (see core.ts).
+   * On reads, check and the kill switch. Copier, webhook, rules, journal and hosted EA changes use it
+   * too, but never retry: a `retry` there raises the error instead (see core.ts).
    */
   safe: Step;
 }
@@ -115,8 +116,9 @@ export const CODE_POLICIES: Record<ErrorCode, CodePolicy> = {
 };
 
 /**
- * The copier, webhook and rules API's own codes, and the gateway's in front of it. The codes it
- * shares with the account calls (a missing key, a rate limit, `invalid_request`) use the rows above.
+ * The copier, webhook, rules, journal and hosted EA API's own codes, and the gateway's in front of
+ * it. The codes it shares with the account calls (a missing key, a rate limit, `invalid_request`) use
+ * the rows above.
  */
 export const CONTROL_CODE_POLICIES: Record<Exclude<ControlErrorCode, ErrorCode>, CodePolicy> = {
   not_found: { error: NotFound, trade: "stop", safe: "stop" },
@@ -127,12 +129,40 @@ export const CONTROL_CODE_POLICIES: Record<Exclude<ControlErrorCode, ErrorCode>,
   endpoint_paused: { error: Conflict, trade: "stop", safe: "stop" },
   not_retrying: { error: Conflict, trade: "stop", safe: "stop" },
   not_replayable: { error: Conflict, trade: "stop", safe: "stop" },
-  // A copier's Master or Follower host, or a rule's account host, didn't answer.
+  // A hosted EA change on an account whose Hosted EAs are not paid for: refused before any change.
+  payment_required: { error: PaymentRequired, trade: "stop", safe: "stop" },
+  // From asking for a compile grant, and from the compile service itself.
+  compiler_unavailable: { error: Unavailable, trade: "stop", safe: "retry" },
+  // A copier's Master or Follower host, or a rule's or a hosted EA's account host, didn't answer.
   host_unavailable: { error: Unavailable, trade: "stop", safe: "retry" },
   // The gateway hasn't loaded its routing table: refused before anything was sent.
   not_ready: { error: Unavailable, trade: "retry", safe: "retry" },
   // The gateway lost the control plane's answer: the call may have reached it.
   control_unavailable: { error: Unavailable, tradeError: APIError, trade: "maybe_sent", safe: "retry" },
+};
+
+/**
+ * The compile and upload services' own codes. The API document doesn't list them; their
+ * `compiler_unavailable` and `not_found` use the rows above.
+ */
+const SERVICE_CODE_POLICIES: Readonly<Record<string, CodePolicy>> = {
+  invalid_grant: { error: AuthenticationError, trade: "stop", safe: "stop" },
+  expired_grant: { error: AuthenticationError, trade: "stop", safe: "stop" },
+  // 429 for too many at once; the upload service's 503 when it has no room.
+  busy: { error: RateLimited, trade: "stop", safe: "retry_after" },
+  scanner_unavailable: { error: Unavailable, trade: "stop", safe: "retry" },
+  bad_request: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  too_large: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  bad_source: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  entry_required: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  entry_not_found: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  compile_timeout: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  file_mismatch: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  bad_name: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  not_a_program: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  dll_import: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  not_text: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  malware: { error: InvalidRequest, trade: "stop", safe: "stop" },
 };
 
 /**
@@ -159,5 +189,6 @@ export function policyFor(code: string, status: number): CodePolicy {
   if (Object.hasOwn(CONTROL_CODE_POLICIES, code)) {
     return CONTROL_CODE_POLICIES[code as keyof typeof CONTROL_CODE_POLICIES];
   }
-  return unknownCodePolicy(status);
+  const service = Object.hasOwn(SERVICE_CODE_POLICIES, code) ? SERVICE_CODE_POLICIES[code] : undefined;
+  return service ?? unknownCodePolicy(status);
 }

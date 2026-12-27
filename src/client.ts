@@ -3,6 +3,8 @@ import { Copiers, Rules, Webhooks } from "./control.js";
 import { backoffMs, type CallKind, interpret } from "./core.js";
 import { APIError, APITimeoutError, BrokersocketError, OutcomeUnknown } from "./errors.js";
 import { OPERATIONS, type OperationId } from "./generated/tables.js";
+import { HostedEas } from "./hosted-eas.js";
+import { Journal } from "./journal.js";
 import { SYMBOL_READ_CODES } from "./policy.js";
 import { PriceStream, type PriceStreamOptions, type StreamContext, type WebSocketFactory } from "./prices.js";
 import { isFinal, isOutstanding, type TradeRequest } from "./trade-request.js";
@@ -50,7 +52,7 @@ export interface ClientOptions {
   baseUrl?: string;
   /**
    * How long one attempt may take. Defaults to 40000 (the API itself waits up to 30 s), and to 95000
-   * for copier and rules calls, which can wait on several accounts' hosts for up to 90 s.
+   * for copier, rules and hosted EA calls, which can wait on accounts' hosts for up to 90 s.
    */
   timeoutMs?: number;
   /** Retries after the first attempt. Defaults to 2; 0 turns retries off. */
@@ -155,11 +157,13 @@ function wholeNumber(name: string, value: unknown): number {
 
 type Send = (spec: CallSpec, options?: TradeCallOptions) => Promise<unknown>;
 
-/** What one call sends. `path` is from the base URL, such as `/v1/copiers`. */
+/** What one call sends. */
 export interface CallSpec {
   call: CallKind;
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /** From the base URL, such as `/v1/copiers`. For a `service` call, the whole URL. */
   path: string;
+  /** Sent as JSON. */
   body?: unknown;
   /** For a trade call: the operation, whose documented error codes decide how a refusal is read. */
   operation?: OperationId;
@@ -170,14 +174,22 @@ export interface CallSpec {
    * closing all positions, which answers with its outcome). Failures keep the trade call's path.
    */
   successJson?: boolean;
+  /** The 2xx answer is a file: the call returns its raw bytes. */
+  successBytes?: boolean;
+  /**
+   * A call to the compile or upload service instead of the API. The API key is never sent to them:
+   * `grant` is the call's only credential, and null when the URL is one itself. `body` is sent as it is.
+   */
+  service?: { grant: string | null; body?: Uint8Array | FormData };
 }
 
-/** How long a copier or rules call may take by default: the gateway gives one up to 90 s. */
+/** How long a copier, rules or hosted EA call may take by default: the gateway gives one up to 90 s. */
 const CONTROL_TIMEOUT_MS = 95_000;
 
 /**
  * The Brokersocket API client. An account's calls are on a handle from `account(id)`; the workspace's
- * Trade copiers, webhooks and automation rules are on `copiers`, `webhooks` and `rules`.
+ * Trade copiers, webhooks, automation rules, Journal and Hosted EAs are on `copiers`, `webhooks`,
+ * `rules`, `journal` and `hostedEas`.
  *
  * ```ts
  * const client = new Brokersocket() // reads BROKERSOCKET_API_KEY
@@ -197,6 +209,10 @@ export class Brokersocket {
   readonly webhooks: Webhooks;
   /** The workspace's automation rules. */
   readonly rules: Rules;
+  /** The workspace's Journal: its trades, statistics, playbooks, tags and days. */
+  readonly journal: Journal;
+  /** The Expert Advisors the workspace's accounts host. */
+  readonly hostedEas: HostedEas;
   // Private fields stay out of console.log and util.inspect, so the key is never printed.
   readonly #apiKey: string;
   readonly #transport: { fetch: FetchLike; runtimeFetch: boolean };
@@ -241,6 +257,8 @@ export class Brokersocket {
     this.copiers = new Copiers(control);
     this.webhooks = new Webhooks(control);
     this.rules = new Rules(control);
+    this.journal = new Journal(control);
+    this.hostedEas = new HostedEas(control);
   }
 
   /** A handle for one account, MT5, MT4 or cTrader, by its id (`acc_` and 32 hex characters). */
@@ -268,18 +286,26 @@ export class Brokersocket {
     const trade = spec.call === "trade";
     // One key per call: every attempt sends the same one. Checked before anything is sent.
     const key = trade ? checkKey(options.idempotencyKey) : undefined;
+    const { service, successBytes = false } = spec;
     const headers: Record<string, string> = {
-      Authorization: `Bearer ${this.#apiKey}`,
       "User-Agent": this.#userAgent,
-      Accept: "application/json",
+      Accept: successBytes ? "application/octet-stream, application/json" : "application/json",
     };
+    // The API key goes to the API only.
+    const credential = service ? service.grant : this.#apiKey;
+    if (credential !== null) headers.Authorization = `Bearer ${credential}`;
     if (key !== undefined) headers["Idempotency-Key"] = key;
     const request: HttpRequest = {
       method: spec.method,
-      url: `${this.baseUrl}${spec.path}`,
+      url: service ? spec.path : `${this.baseUrl}${spec.path}`,
       headers,
+      successBytes,
+      secretUrl: service?.grant === null,
     };
-    if (spec.body !== undefined) {
+    if (service?.body !== undefined) {
+      if (service.body instanceof Uint8Array) headers["Content-Type"] = "application/octet-stream";
+      request.body = service.body;
+    } else if (spec.body !== undefined) {
       headers["Content-Type"] = "application/json";
       request.body = JSON.stringify(spec.body);
     }
@@ -317,6 +343,7 @@ export class Brokersocket {
       const verdict = interpret(result, spec.call, key, documented, spec.successJson);
       if (verdict.kind === "request") return verdict.request;
       if (verdict.kind === "json") return verdict.value;
+      if (verdict.kind === "bytes") return verdict.bytes;
       if (verdict.maybeSent) maybeSent = true;
       if (verdict.kind === "stop") throw fail(verdict.error);
 

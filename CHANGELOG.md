@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0 (27 Dec 2026)
+
+Trade journal and Hosted EAs, with compile, upload and download helpers and `PaymentRequired`. Built from the current API document. No breaking changes.
+
+- Added: `client.journal`, covering all 8 operations under `/v1/journal`: `trades`, `trade`, `updateTrade`, `stats`, `playbooks`, `tags`, `day` and `updateDay`. Answers are the API's JSON as it is, envelopes included. Reads retry like other reads; changes (`updateTrade` and `updateDay`) are sent once, whatever `maxRetries` says.
+- Added: `client.hostedEas`, covering all 19 operations under `/v1/ea`: `list`, `get`, `logs`, `createCompileUrl`, `createUploadUrl`, `attach`, `replace`, `rollback`, `updateUrls`, `delete`, `attachChart`, `updateChart`, `deleteChart`, `updateAutoTrading`, `control`, `dataFiles`, `commitDataFile`, `readDataFile` and `deleteDataFile`. `readDataFile` returns a `Uint8Array` of the file's raw bytes. Reads retry like other reads; changes are sent once, whatever `maxRetries` says.
+- Added: three helpers on `client.hostedEas` for the compile and upload services: `compile` (compiles MQL5 or MQL4 source with a `platform` or a 15-minute `grant` from `createCompileUrl`; a `failed` compile is an answer with `diagnostics`, not an error), `downloadCompiled` (fetches a compiled program's bytes from `download_url` with no `Authorization` header, retried like a read) and `uploadFiles` (hashes files with Web Crypto, requests upload grants, uploads each file in order to be checked and scanned for malware, and returns `{ upload, expires_at, files, scans }` with `EaFileRef` entries ready for `attach`, `replace`, or with `path` added for `commitDataFile`). Grants, compiles and uploads are sent once and never retried; the API key is never sent to the compile or upload service.
+- Added: `PaymentRequired` for `402 payment_required`, thrown on a Hosted EA change for an account whose Hosted EAs are not paid for. Nothing was changed. Distinct from `BillingHold` (423).
+- Added: error mappings for the compile and upload services' codes: `AuthenticationError` (`invalid_grant`, `expired_grant`), `RateLimited` (`busy`), `Unavailable` (`compiler_unavailable`, `scanner_unavailable`), `NotFound` (`not_found` for an expired download) and `InvalidRequest` (`bad_request`, `too_large`, `bad_source`, `entry_required`, `entry_not_found`, `compile_timeout`, `file_mismatch`, `bad_name`, `not_a_program`, `dll_import`, `not_text`, `malware`).
+- Added: named types for the Journal and Hosted EA schemas, their query types (`JournalTradesQuery`, `JournalStatsQuery`, `JournalDayQuery`, `HostedEaLogKind`, `HostedEaLogsQuery`), and types for the compile and upload helpers (`EaFileToUpload`, `EaFileScan`, `EaUploaded`, `EaSourceFile`, `EaCompileInput`, `EaDiagnostic`, `EaSourceAnalysis`, `EaSourceInput`, `EaSourceInputOption`, `EaPreflightWarning`, `EaCompiled`, `EaCompileFailed`, `EaCompileResult`).
+- Changed: Hosted EA calls default to the 95 s attempt timeout used by copiers and rules (the gateway waits up to 90 s); Journal calls use the 40 s default (like webhooks). `timeoutMs` applies per request. `InvalidRequest.fieldErrors` also reads field errors from Journal and Hosted EA `422 invalid` refusals.
+- Spec: synced `openapi.json` with the published document (92 operations, up from 65: 8 Journal and 19 Hosted EA operations).
+
 ## 0.7.0 (23 Dec 2026)
 
 Rules, the `rule_blocked` error, rule webhook events, and the Trade copier's daily drawdown limit removed in favour of account rules. Built from the current API document.

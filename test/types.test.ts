@@ -14,10 +14,16 @@ import type {
   CopyTracesQuery,
   CreateCopier,
   CreateRule,
+  EaChartReport,
+  EaCompileInput,
+  EaCompileResult,
+  EaCompileUrl,
+  EaFileToUpload,
   ErrorBody,
   FollowerSettings,
   FollowerSettingsInput,
   HandSettlement,
+  JournalTradesQuery,
   KillSwitchLockView,
   KillSwitchView,
   ListRulesQuery,
@@ -182,6 +188,39 @@ describe("cTrader accounts", () => {
     expectTypeOf<TradeResult["ctrader_error_text"]>().toEqualTypeOf<string | null | undefined>();
     expectTypeOf<TradeResult["sl"]>().toEqualTypeOf<number | null | undefined>();
     expectTypeOf<TradeResult["tp"]>().toEqualTypeOf<number | null | undefined>();
+  });
+});
+
+describe("journal and hosted EA types", () => {
+  test("a journal filter is closed, and a hosted EA answer is open", () => {
+    expectTypeOf<"winn">().not.toExtend<JournalTradesQuery["outcome"]>();
+    expectTypeOf<"a_state_added_later">().toExtend<EaChartReport["state"]>();
+    expectTypeOf<"a_kind_i_made_up">().not.toExtend<EaFileToUpload["kind"]>();
+  });
+
+  test("compile takes a platform or a grant, never both or neither", () => {
+    const input = (value: EaCompileInput) => value;
+    const sources = [{ name: "A.mq5", content: new Uint8Array() }];
+    const grant = {} as EaCompileUrl;
+    input({ sources, platform: "mt5" });
+    input({ sources, entry_file: "A.mq5", grant });
+    // @ts-expect-error: neither.
+    input({ sources });
+    // @ts-expect-error: both.
+    input({ sources, platform: "mt5", grant });
+  });
+
+  test("only a compiled result has a program to download", () => {
+    const handle = (result: EaCompileResult) => {
+      if (result.status === "compiled") {
+        expectTypeOf(result.download_url).toEqualTypeOf<string>();
+        return result.file;
+      }
+      expectTypeOf(result.status).toEqualTypeOf<"failed">();
+      // @ts-expect-error: source that failed has no program.
+      return result.download_url;
+    };
+    expectTypeOf(handle).returns.not.toBeNever();
   });
 });
 

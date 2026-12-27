@@ -189,7 +189,7 @@ describe("tables", () => {
     await expect(generate(document)).rejects.toThrow(/make_thing documents account_not_connected as 503/);
   });
 
-  test("copier, webhook and rules codes are collected for their own table", async () => {
+  test("the workspace calls' codes are collected for their own table", async () => {
     const { tables } = await generate(documentWith(NESTED));
     expect(tables).toContain('CONTROL_ERROR_CODES = [\n  "endpoint_paused",\n  "not_found"\n] as const;');
   });
