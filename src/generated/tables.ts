@@ -22,6 +22,7 @@ export const ERROR_STATUS = {
   "not_executed": 409,
   "symbol_busy": 409,
   "range_too_large": 422,
+  "read_only": 403,
   "kill_switch_engaged": 423,
   "rule_blocked": 423,
   "billing_hold": 423,
@@ -219,6 +220,7 @@ export const OPERATIONS = [
       "not_supported_on_ctrader",
       "not_supported_on_mt4",
       "rate_limited",
+      "read_only",
       "rule_blocked",
       "symbol_busy",
       "terminal_error",
@@ -229,6 +231,9 @@ export const OPERATIONS = [
       "401": [
         "invalid_api_key",
         "missing_api_key"
+      ],
+      "403": [
+        "read_only"
       ],
       "404": [
         "no_such_account",
@@ -345,6 +350,7 @@ export const OPERATIONS = [
       "not_executed",
       "not_sent",
       "rate_limited",
+      "read_only",
       "symbol_busy",
       "terminal_timeout",
       "trade_rejected"
@@ -353,6 +359,9 @@ export const OPERATIONS = [
       "401": [
         "invalid_api_key",
         "missing_api_key"
+      ],
+      "403": [
+        "read_only"
       ],
       "404": [
         "no_such_account",
@@ -407,6 +416,7 @@ export const OPERATIONS = [
       "not_supported_on_ctrader",
       "not_supported_on_mt4",
       "rate_limited",
+      "read_only",
       "symbol_busy",
       "terminal_timeout",
       "trade_rejected"
@@ -415,6 +425,9 @@ export const OPERATIONS = [
       "401": [
         "invalid_api_key",
         "missing_api_key"
+      ],
+      "403": [
+        "read_only"
       ],
       "404": [
         "no_such_account",
@@ -506,6 +519,7 @@ export const OPERATIONS = [
       "no_such_account",
       "not_supported_on_ctrader",
       "rate_limited",
+      "read_only",
       "terminal_timeout",
       "unsupported_media_type"
     ],
@@ -513,6 +527,9 @@ export const OPERATIONS = [
       "401": [
         "invalid_api_key",
         "missing_api_key"
+      ],
+      "403": [
+        "read_only"
       ],
       "404": [
         "no_such_account"
@@ -559,6 +576,7 @@ export const OPERATIONS = [
       "not_executed",
       "not_sent",
       "rate_limited",
+      "read_only",
       "symbol_busy",
       "terminal_timeout",
       "trade_rejected"
@@ -567,6 +585,9 @@ export const OPERATIONS = [
       "401": [
         "invalid_api_key",
         "missing_api_key"
+      ],
+      "403": [
+        "read_only"
       ],
       "404": [
         "no_such_account",
@@ -621,6 +642,7 @@ export const OPERATIONS = [
       "not_sent",
       "not_supported_on_ctrader",
       "rate_limited",
+      "read_only",
       "symbol_busy",
       "terminal_error",
       "terminal_timeout",
@@ -630,6 +652,9 @@ export const OPERATIONS = [
       "401": [
         "invalid_api_key",
         "missing_api_key"
+      ],
+      "403": [
+        "read_only"
       ],
       "404": [
         "no_such_account",
@@ -686,6 +711,7 @@ export const OPERATIONS = [
       "not_sent",
       "not_supported_on_ctrader",
       "rate_limited",
+      "read_only",
       "symbol_busy",
       "terminal_timeout",
       "trade_rejected"
@@ -694,6 +720,9 @@ export const OPERATIONS = [
       "401": [
         "invalid_api_key",
         "missing_api_key"
+      ],
+      "403": [
+        "read_only"
       ],
       "404": [
         "no_such_account",
@@ -1090,12 +1119,16 @@ export const OPERATIONS = [
       "invalid_request",
       "missing_api_key",
       "no_such_account",
-      "rate_limited"
+      "rate_limited",
+      "read_only"
     ],
     "refusals": {
       "401": [
         "invalid_api_key",
         "missing_api_key"
+      ],
+      "403": [
+        "read_only"
       ],
       "404": [
         "no_such_account"
@@ -2721,6 +2754,9 @@ export const OPERATIONS = [
       ],
       "404": [
         "not_found"
+      ],
+      "409": [
+        "conflict"
       ],
       "413": [
         "payload_too_large"
