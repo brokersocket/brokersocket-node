@@ -15,6 +15,7 @@ import {
   NotFound,
   newKey,
   OutcomeUnknown,
+  ReadOnlyAccount,
   RuleBlocked,
   TradeNotAccepted,
   throwForState,
@@ -135,6 +136,15 @@ describe("the key on errors", () => {
     expect(unknown).toBeInstanceOf(OutcomeUnknown);
     expect(unknown.cause).toBeInstanceOf(RuleBlocked);
     expect(second.fake.sent).toHaveLength(2);
+  });
+
+  test("403 read_only is refused at once with the key, and nothing is retried", async () => {
+    const { fake, acct } = setUp([answer(403, { error: "read_only", message: "..." })]);
+    const error = await acct.orders.place(ORDER).catch((e) => e);
+    expect(error).toBeInstanceOf(ReadOnlyAccount);
+    expect(error).toMatchObject({ status: 403, code: "read_only" });
+    expect(error.idempotencyKey).toBe(fake.sent[0]?.headers["idempotency-key"]);
+    expect(fake.sent).toHaveLength(1);
   });
 
   test("a read-only 503 on a trade call is maybe sent, and ends as OutcomeUnknown", async () => {

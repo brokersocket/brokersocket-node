@@ -48,6 +48,8 @@ export type SymbolView = Schemas["SymbolView"];
 export type TickView = Schemas["TickView"];
 /** A trade call answered 409: `symbol_busy`, or a request that was `not_executed`. */
 export type TradeConflict = Schemas["TradeConflict"];
+/** A trade call answered 403 `read_only`: a refusal, or a request recorded as `not_sent`. */
+export type TradeReadOnly = Schemas["TradeReadOnly"];
 /** A trade call answered 422: a refusal, or a request recorded as `rejected`. */
 export type TradeRejected = Schemas["TradeRejected"];
 /** The trade server's answer, with MT4's or cTrader's own error on those accounts. */

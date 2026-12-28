@@ -432,7 +432,7 @@ export interface paths {
         put?: never;
         /**
          * Create a copier
-         * @description Makes a copier from a Master account to 1 to 20 Followers, all accounts of the key's workspace, and it starts at once. An account is the Master of at most one copier and a Follower in at most one, never both; a TradingView hook target can't be a Follower. The workspace's sandbox account can't be part of a copier, as Master or Follower: its prices are simulated. Broker demo accounts can be either. Each Follower's symbols are scanned as it is made: exact matches are confirmed, and the rest wait for you to confirm them with `PUT .../symbols`. Nothing copies on a symbol until its mapping is confirmed. The copier records the workspace's owner as its maker.
+         * @description Makes a copier from a Master account to 1 to 20 Followers, all accounts of the key's workspace, and it starts at once. An account is the Master of at most one copier and a Follower in at most one, never both; a TradingView hook target can't be a Follower. The workspace's sandbox account can't be part of a copier, as Master or Follower: its prices are simulated. Broker demo accounts can be either. Each Follower's symbols are scanned as it is made: exact matches are confirmed, and the rest wait for you to confirm them with `PUT .../symbols`. A new exact match is confirmed automatically when the Master first trades it. Nothing copies on a symbol until its mapping is confirmed. The copier records the workspace's owner as its maker.
          */
         post: operations["create_copier"];
         delete?: never;
@@ -566,7 +566,7 @@ export interface paths {
         };
         /**
          * Get a Follower's symbols
-         * @description Reads both accounts' symbols from their hosts and answers each mapping as a scan would leave it, storing nothing: a fresh match shows unconfirmed. When a host doesn't answer, the mappings are the stored ones and its `..._specs_read` is `false`.
+         * @description Reads both accounts' symbols from their hosts and answers each mapping as a scan would leave it, storing nothing. An exact match of a symbol with no stored mapping shows confirmed, because it is confirmed automatically when the Master first trades it; any other fresh match shows unconfirmed and waits for you. When `master_specs_read` or `follower_specs_read` is `false`, the answer is incomplete: only stored mappings are returned, new symbols may be missing and `counts` is partial. Read one Follower at a time, and read again.
          */
         get: operations["follower_symbols"];
         /**
@@ -592,7 +592,7 @@ export interface paths {
         put?: never;
         /**
          * Rescan a Follower's symbols
-         * @description Scans both accounts' symbols again and stores what changed: new Master symbols get a match, exact matches are confirmed, and the mappings you confirmed or chose stay as they are. Rescan after a broker renames or adds symbols, then confirm what it found. When a host doesn't answer, nothing changes. It takes no body.
+         * @description Scans both accounts' symbols again and stores what changed: new Master symbols get a match, exact matches are confirmed, and the mappings you confirmed, chose or unmapped stay as they are. Rescan after a broker renames or adds symbols, then confirm what it found. When a host doesn't answer, nothing changes. It takes no body.
          */
         post: operations["rescan_follower_symbols"];
         delete?: never;
@@ -1116,7 +1116,7 @@ export interface paths {
         };
         /**
          * List Journal trades
-         * @description The trades of the key's workspace that pass the filters, newest first, with the totals of all of them. Copies are listed on their own: `copy` says a trade's role and group. The sandbox account's trades are never kept, so filtering by it answers no trades.
+         * @description Trades from the accounts Journal is or was on for, newest first, with the totals of every trade that passes the filters. Copies are listed on their own: `copy` says a trade's role and group. Sandbox accounts, and accounts Journal was never on for, have no trades here.
          */
         get: operations["list_journal_trades"];
         put?: never;
@@ -1618,6 +1618,11 @@ export interface components {
              *     it. False for an investor (read-only) login.
              */
             trade_allowed?: boolean | null;
+            /**
+             * @description Whether the account is logged in with an investor (read-only) password: it can be read, and
+             *     every trade answers 403 `read_only`. Null until its login is known.
+             */
+            read_only?: boolean | null;
             /** @description The broker. */
             company?: string | null;
             /** @description The account's currency. */
@@ -2672,6 +2677,11 @@ export interface components {
          */
         TradeConflict: components["schemas"]["SymbolBusy"] | components["schemas"]["RequestView"];
         /**
+         * @description A trade call answered 403 `read_only`: either a refusal (nothing was recorded), or a stored request
+         *     the terminal did not send, for one made just as the terminal logged in.
+         */
+        TradeReadOnly: components["schemas"]["ErrorBody"] | components["schemas"]["RequestView"];
+        /**
          * @description A trade call answered 422: either a refusal (nothing was sent or recorded), or a stored request the
          *     trade server or the terminal rejected (`trade_rejected`).
          */
@@ -3667,7 +3677,7 @@ export interface components {
             master_spec: components["schemas"]["CopierSymbolSpec"] | null;
             /** @description The Follower symbol's specification now, or `null` (unmapped, or its host didn't answer). */
             follower_spec: components["schemas"]["CopierSymbolSpec"] | null;
-            /** @description `null` while unmapped. */
+            /** @description The Master symbol's contract when it was mapped, or when you unmapped it. `null` when no match was found. */
             master_fingerprint: components["schemas"]["CopierSymbolFingerprint"] | null;
             /** @description `null` while unmapped. */
             follower_fingerprint: components["schemas"]["CopierSymbolFingerprint"] | null;
@@ -3695,16 +3705,16 @@ export interface components {
             counts: components["schemas"]["CopierSymbolCounts"];
             /** @description Every symbol the Follower's broker lists, to map one by hand; empty when its host didn't answer. */
             follower_symbols: string[];
-            /** @description `false` when the Master's host didn't answer: the mappings are then the stored ones. */
+            /** @description `false` when the Master's symbols couldn't be read: only stored mappings are returned, new symbols may be missing and `counts` is partial. Read again. */
             master_specs_read: boolean;
-            /** @description `false` when the Follower's host didn't answer. */
+            /** @description `false` when the Follower's symbols couldn't be read: only stored mappings are returned, new symbols may be missing and `counts` is partial. Read again. */
             follower_specs_read: boolean;
         };
         /** @description Your choice for one Master symbol. */
         CopierSymbolChoice: {
             /** @description The Master's symbol. */
             master: string;
-            /** @description The Follower's symbol, or `null` (or left out) to unmap it. One other than the suggested match is a manual mapping. */
+            /** @description The Follower's symbol, or `null` (or left out) to unmap it, which stays until you map it again. One other than the suggested match is a manual mapping. */
             follower?: string | null;
             /** @description Whether copies use it. An unmapped symbol can't be confirmed. */
             confirmed: boolean;
@@ -5439,7 +5449,7 @@ export interface components {
              * @description Why the call was refused.
              * @enum {string}
              */
-            error: "not_found" | "invalid" | (string & {});
+            error: "not_found" | "invalid" | "conflict" | (string & {});
             /** @description What went wrong, in a sentence. On `invalid`, the first field's message. */
             message: string;
             /** @description On `invalid` only: each field's messages, by the field. */
@@ -5447,7 +5457,7 @@ export interface components {
                 [key: string]: string[];
             };
         };
-        /** @description The broker login a trade was made on. The Journal keeps it after the account is removed. */
+        /** @description The broker login of an account Journal was turned on for. The Journal keeps it after the account is removed. */
         JournalAccount: {
             /** @description The Journal's own id for the login (`ja_...`). It stays the same when the account is removed and connected again. */
             id: string;
@@ -5494,7 +5504,7 @@ export interface components {
         /** @description What opened a trade. */
         JournalSource: {
             /**
-             * @description What opened it. `before_connection` is a trade from the broker's history, opened before the account was connected.
+             * @description What opened it. `before_connection` is a trade opened while Journal was off for the account.
              * @enum {string}
              */
             kind: "manual" | "tradingview" | "copier" | "hosted_ea" | "ea" | "api" | "ai" | "dashboard" | "before_connection" | (string & {});
@@ -5580,7 +5590,7 @@ export interface components {
             risk_source: "auto" | "edited" | null | (string & {});
             /** @description `net` divided by `risk`, or `null` when there is no risk. */
             r: number | null;
-            /** @description Whether it was opened while the account was connected to Brokersocket. */
+            /** @description Whether it was opened while Journal was on for the account. */
             verified: boolean;
             /**
              * @description How well its prices were seen while it was open, for `mae` and `mfe`: `live` all the time, `partial` with a gap, `estimated` from bars, `none` not at all.
@@ -5780,7 +5790,7 @@ export interface components {
             risk_source: "auto" | "edited" | null | (string & {});
             /** @description `net` divided by `risk`, or `null` when there is no risk. */
             r: number | null;
-            /** @description Whether it was opened while the account was connected to Brokersocket. */
+            /** @description Whether it was opened while Journal was on for the account. */
             verified: boolean;
             /**
              * @description How well its prices were seen while it was open, for `mae` and `mfe`: `live` all the time, `partial` with a gap, `estimated` from bars, `none` not at all.
@@ -6703,6 +6713,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeReadOnly"];
+                };
+            };
             /**
              * @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same.
              *     - `no_such_symbol`: The broker has no symbol by that name.
@@ -6977,6 +6996,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeReadOnly"];
+                };
+            };
             /**
              * @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same.
              *     - `no_such_order`: The account has no pending order with that ticket (read fresh from the terminal).
@@ -7128,6 +7156,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeReadOnly"];
                 };
             };
             /**
@@ -7357,6 +7394,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /** @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same. */
             404: {
                 headers: {
@@ -7496,6 +7542,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeReadOnly"];
                 };
             };
             /**
@@ -7646,6 +7701,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeReadOnly"];
                 };
             };
             /**
@@ -7801,6 +7865,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeReadOnly"];
                 };
             };
             /**
@@ -8688,6 +8761,15 @@ export interface operations {
              *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
              */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13420,6 +13502,15 @@ export interface operations {
             };
             /** @description - `not_found`: In this workspace, no such trade: another workspace's look the same. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRefusal"];
+                };
+            };
+            /** @description - `conflict`: Journal is off for the trade's account, so its trades are read-only. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

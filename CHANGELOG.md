@@ -2,12 +2,16 @@
 
 ## 0.9.0 (28 Dec 2026)
 
-Partner API client (`BrokersocketPartners`) for connecting and managing MT5 and MT4 accounts, looking up broker servers, reading capacity and managing partner webhooks. No breaking changes.
+Partner API client (`BrokersocketPartners`) for connecting and managing MT5 and MT4 accounts, looking up broker servers, reading capacity and managing partner webhooks, and the `ReadOnlyAccount` error. Built from the current API document. No breaking changes.
 
 - Added: `BrokersocketPartners` for `https://partners.brokersocket.com`, reading `apiKey` or `BROKERSOCKET_PARTNER_KEY` (never `BROKERSOCKET_API_KEY`). Takes the same options as `Brokersocket`, except `webSocket`.
 - Added: `accounts` (`create`, `list`, `get`, `update`, `updateCredentials`, `start`, `stop`, `restart`, `delete`), `brokers` (`servers`, `checkServer` for `"mt5"` and `"mt4"`), `capacity()`, and `webhooks` (`list`, `create`, `get`, `update`, `delete`, `rotate`, `pause`, `resume`, `test`, `deliveries`, `delivery`, `replay`).
 - Added: partner retry rules and error mappings to the existing error classes. Reads and `checkServer` retry like other reads; `accounts.create` retries with the same `Idempotency-Key` (a generated UUID when omitted) and ends as `OutcomeUnknown` if an attempt may have reached the server. Every other change is sent once, and `login_throttled`, `replay_limit` and `environment_full` are never retried.
 - Added: `Partner...` types for accounts, broker servers, capacity, webhooks, deliveries and the typed `PartnerEvent` envelope.
+- Added: `ReadOnlyAccount` for `403 read_only`, thrown by trade calls, `closeAll` and engaging the kill switch when the account is logged in with its investor (read-only) password. Nothing was sent, and it is never retried: change the account's password to its trading (master) password to trade. If an earlier attempt may have been sent, the call ends as `OutcomeUnknown` with `ReadOnlyAccount` as its cause. A request already recorded when the login turned out to be read-only is returned as a `not_sent` request, as before.
+- Added: `read_only` on `AccountView`: whether the account is logged in with an investor password, or `null` until its login is known.
+- Changed: editing a Journal trade while Journal is off for its account answers `409 conflict`, which throws `Conflict`.
+- Spec: synced `openapi.json` with the published document (still 92 operations).
 
 ## 0.8.0 (27 Dec 2026)
 

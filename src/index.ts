@@ -32,6 +32,7 @@ export {
   PaymentRequired,
   RangeTooLarge,
   RateLimited,
+  ReadOnlyAccount,
   RuleBlocked,
   SymbolBusy,
   TerminalError,
