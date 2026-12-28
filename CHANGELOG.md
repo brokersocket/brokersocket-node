@@ -2,7 +2,7 @@
 
 ## 0.9.0 (28 Dec 2026)
 
-Partner API client (`BrokersocketPartners`) for connecting and managing MT5 and MT4 accounts, looking up broker servers, reading capacity and managing partner webhooks, and the `ReadOnlyAccount` error. Built from the current API document. No breaking changes.
+Partner API client (`BrokersocketPartners`) for connecting and managing MT5 and MT4 accounts, looking up broker servers, reading capacity and managing partner webhooks, plus the `ReadOnlyAccount` error. Built from the current API document. No breaking changes.
 
 - Added: `BrokersocketPartners` for `https://partners.brokersocket.com`, reading `apiKey` or `BROKERSOCKET_PARTNER_KEY` (never `BROKERSOCKET_API_KEY`). Takes the same options as `Brokersocket`, except `webSocket`.
 - Added: `accounts` (`create`, `list`, `get`, `update`, `updateCredentials`, `start`, `stop`, `restart`, `delete`), `brokers` (`servers`, `checkServer` for `"mt5"` and `"mt4"`), `capacity()`, and `webhooks` (`list`, `create`, `get`, `update`, `delete`, `rotate`, `pause`, `resume`, `test`, `deliveries`, `delivery`, `replay`).
