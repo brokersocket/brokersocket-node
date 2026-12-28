@@ -221,14 +221,17 @@ export class HistorySyncing extends APIError {}
 export interface OutcomeUnknownFields {
   idempotencyKey: string;
   cause: BrokersocketError;
+  /** The message, when the keyed call is not a trade. */
+  message?: string;
 }
 
 /**
- * A trade call may have reached the account's host, and no recorded request came back.
+ * A keyed call may have reached the host, and no answer settled whether it was applied.
  *
- * The trade may or may not have been sent. Call again with the same `idempotencyKey` (it returns the
- * recorded request, or sends the trade if it never arrived), or read positions and history first.
- * `cause` is the last error the call saw.
+ * A trade may or may not have been sent, or an account request may or may not have been kept. Call
+ * again with the same `idempotencyKey` (a trade returns the recorded request, or sends the trade if it
+ * never arrived; connecting an account returns the account or connects it), or read positions and
+ * history, or list accounts, first. `cause` is the last error the call saw.
  */
 export class OutcomeUnknown extends BrokersocketError {
   declare idempotencyKey: string;
@@ -238,9 +241,10 @@ export class OutcomeUnknown extends BrokersocketError {
   /** The body of the last answer, as text, or null when the last attempt got none. */
   readonly raw: string | null;
 
-  constructor({ idempotencyKey, cause }: OutcomeUnknownFields) {
+  constructor({ idempotencyKey, cause, message }: OutcomeUnknownFields) {
     super(
-      `The trade may have been sent: retry with the same idempotency key, or check positions and history (${cause.message})`,
+      message ??
+        `The trade may have been sent: retry with the same idempotency key, or check positions and history (${cause.message})`,
       { cause },
     );
     this.idempotencyKey = idempotencyKey;

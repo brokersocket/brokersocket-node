@@ -82,6 +82,7 @@ examples.forEach((code, index) => {
   test(`README example ${index + 1} runs`, async () => {
     const api = mockApi(flattenAnswer);
     vi.stubEnv("BROKERSOCKET_API_KEY", "bsk_example");
+    vi.stubEnv("BROKERSOCKET_PARTNER_KEY", "bsp_example");
     vi.stubGlobal("fetch", api.fetch);
     ExampleSocket.opened = [];
     vi.stubGlobal("WebSocket", ExampleSocket);

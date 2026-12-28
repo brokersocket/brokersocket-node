@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 (unreleased)
+
+Partner API client (`BrokersocketPartners`) for connecting and managing MT5 and MT4 accounts, looking up broker servers, reading capacity and managing partner webhooks.
+
+- Added: `BrokersocketPartners` for `https://partners.brokersocket.com`, reading `apiKey` or `BROKERSOCKET_PARTNER_KEY` (never `BROKERSOCKET_API_KEY`). Takes the same options as `Brokersocket`, except `webSocket`.
+- Added: `accounts` (`create`, `list`, `get`, `update`, `updateCredentials`, `start`, `stop`, `restart`, `delete`), `brokers` (`servers`, `checkServer` for `"mt5"` and `"mt4"`), `capacity()`, and `webhooks` (`list`, `create`, `get`, `update`, `delete`, `rotate`, `pause`, `resume`, `test`, `deliveries`, `delivery`, `replay`).
+- Added: partner retry rules and error mappings to the existing error classes. Reads and `checkServer` retry like other reads; `accounts.create` retries with the same `Idempotency-Key` (a generated UUID when omitted) and ends as `OutcomeUnknown` if an attempt may have reached the server. Every other change is sent once, and `login_throttled`, `replay_limit` and `environment_full` are never retried.
+- Added: `Partner...` types for accounts, broker servers, capacity, webhooks, deliveries and the typed `PartnerEvent` envelope.
+
 ## 0.8.0 (27 Dec 2026)
 
 Trade journal and Hosted EAs, with compile, upload and download helpers and `PaymentRequired`. Built from the current API document. No breaking changes.

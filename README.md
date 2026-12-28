@@ -685,6 +685,38 @@ console.log(new TextDecoder().decode(bytes));
 
 See the [Hosted EAs guide](https://docs.brokersocket.com/hosted-eas) for billing, limits, source analysis and logs.
 
+## Partner API
+
+`BrokersocketPartners` calls the Partner API at `https://partners.brokersocket.com` with a partner provisioning key (`bsp_...`), read from `apiKey` or `BROKERSOCKET_PARTNER_KEY` (never `BROKERSOCKET_API_KEY`). Use `accounts` to connect and manage MT5 and MT4 accounts, `brokers` (`servers`, `checkServer`) to look up broker servers, `webhooks` to manage partner endpoints and deliveries, and `capacity()` to read slot use.
+
+```ts
+import { BrokersocketPartners } from "brokersocket";
+
+const partners = new BrokersocketPartners(); // reads BROKERSOCKET_PARTNER_KEY
+
+const account = await partners.accounts.create(
+  {
+    platform: "mt5",
+    external_user_id: "usr_9481a",
+    external_account_id: "acct_4421",
+    label: "Primary Live",
+    credentials: {
+      type: "mt_password",
+      server: "Broker-Live",
+      login: "510293",
+      password: "the password your user gave you",
+    },
+  },
+  { idempotencyKey: "connect-usr_9481a-acct_4421" },
+);
+console.log("connecting", account.account_id, account.status);
+
+const { accounts } = await partners.accounts.list({ external_user_id: "usr_9481a" });
+console.log(accounts.length, "accounts");
+```
+
+Reads and `brokers.checkServer` retry like other reads. `accounts.create` retries with the same `Idempotency-Key` (a generated UUID when omitted) and ends as `OutcomeUnknown` if an attempt may have reached the server; every other change is sent once and never retried. See the [Partner API docs](https://docs.brokersocket.com/partners) for endpoints and webhook events.
+
 ## Runtimes
 
 | Runtime            | REST          | Price stream                          |
