@@ -28,6 +28,17 @@ import type {
   KillSwitchView,
   ListRulesQuery,
   NewWebhook,
+  PartnerAccount,
+  PartnerAccountReason,
+  PartnerAccountStatus,
+  PartnerCreateAccount,
+  PartnerEvent,
+  PartnerEventAccount,
+  PartnerNewWebhook,
+  PartnerPlatform,
+  PartnerUpdateAccount,
+  PartnerWebhook,
+  PartnerWebhookWithSecret,
   PlaceOrderBody,
   Platform,
   PositionView,
@@ -309,5 +320,69 @@ describe("TradeRequest", () => {
 
   test("state stays the wire's plain string", () => {
     expectTypeOf<TradeRequest["state"]>().toEqualTypeOf<string>();
+  });
+});
+
+describe("Partner API types", () => {
+  test("platforms are mt5 or mt4 in requests and arguments, and answers stay open", () => {
+    expectTypeOf<"mt5">().toExtend<PartnerPlatform>();
+    expectTypeOf<"mt4">().toExtend<PartnerPlatform>();
+    expectTypeOf<"ctrader">().not.toExtend<PartnerPlatform>();
+    expectTypeOf<"mt4">().toExtend<PartnerAccount["platform"]>();
+    expectTypeOf<"a_platform_added_later">().toExtend<PartnerAccount["platform"]>();
+  });
+
+  test("account status and reason are named unions, and answers stay open", () => {
+    expectTypeOf<"connected">().toExtend<PartnerAccountStatus>();
+    expectTypeOf<"auth_failed">().toExtend<PartnerAccountStatus>();
+    expectTypeOf<"credentials_required">().toExtend<PartnerAccountReason>();
+    expectTypeOf<"broker_refused">().toExtend<PartnerAccountReason>();
+    expectTypeOf<"a_status_added_later">().toExtend<PartnerAccount["status"]>();
+    expectTypeOf<"a_reason_added_later">().toExtend<NonNullable<PartnerAccount["status_reason"]>>();
+  });
+
+  test("update clears label and external_account_id with null, but never external_user_id", () => {
+    const update = (body: PartnerUpdateAccount) => body;
+    update({});
+    update({ label: null, external_account_id: null });
+    update({ external_user_id: "usr_2" });
+    // @ts-expect-error external_user_id can't be cleared.
+    update({ external_user_id: null });
+    expectTypeOf<"mt4">().toExtend<PartnerCreateAccount["platform"]>();
+    expectTypeOf<"ctrader">().not.toExtend<PartnerCreateAccount["platform"]>();
+  });
+
+  test("webhook event names are closed, include the new events, and a create answer carries the secret", () => {
+    expectTypeOf<"account.deleted">().toExtend<PartnerNewWebhook["events"][number]>();
+    expectTypeOf<"request.settled">().toExtend<PartnerNewWebhook["events"][number]>();
+    expectTypeOf<"kill_switch.engaged">().toExtend<PartnerNewWebhook["events"][number]>();
+    expectTypeOf<"kill_switch.lifted">().toExtend<PartnerNewWebhook["events"][number]>();
+    expectTypeOf<"partner.slots_low">().toExtend<PartnerNewWebhook["events"][number]>();
+    expectTypeOf<"*">().toExtend<PartnerNewWebhook["events"][number]>();
+    expectTypeOf<"deal.creatd">().not.toExtend<PartnerNewWebhook["events"][number]>();
+    expectTypeOf<PartnerWebhookWithSecret["secret"]>().toEqualTypeOf<string>();
+    expectTypeOf<PartnerWebhook["events"][number]>().not.toEqualTypeOf<never>();
+  });
+
+  test("a PartnerEvent narrows its account and data by type", () => {
+    const handle = (event: PartnerEvent) => {
+      expectTypeOf(event.account).toEqualTypeOf<PartnerEventAccount | null>();
+      switch (event.type) {
+        case "account.deleted":
+          expectTypeOf(event.data.status).toEqualTypeOf<"deleted">();
+          return event.account?.platform;
+        case "request.settled":
+          expectTypeOf(event.data.deals).toEqualTypeOf<number[]>();
+          return event.data.deals;
+        case "kill_switch.engaged":
+        case "kill_switch.lifted":
+          return event.data.engaged_at;
+        case "deal.created":
+          return event.data.symbol;
+        default:
+          return null;
+      }
+    };
+    expectTypeOf(handle).returns.not.toBeNever();
   });
 });

@@ -685,6 +685,38 @@ console.log(new TextDecoder().decode(bytes));
 
 See the [Hosted EAs guide](https://docs.brokersocket.com/hosted-eas) for billing, limits, source analysis and logs.
 
+## Partner API
+
+Companies building on Brokersocket connect their own users' accounts, look up broker servers and manage webhooks with a partner provisioning key (`bsp_...`). Use `BrokersocketPartners` with that key and the Partner API's own host; it is separate from `Brokersocket`, which uses a workspace key at `api.brokersocket.com`.
+
+```ts
+import { BrokersocketPartners } from "brokersocket";
+
+const partners = new BrokersocketPartners(); // reads BROKERSOCKET_PARTNER_KEY
+
+const account = await partners.accounts.create(
+  {
+    platform: "mt5",
+    external_user_id: "usr_9481a",
+    external_account_id: "acct_4421",
+    label: "Primary Live",
+    credentials: {
+      type: "mt_password",
+      server: "Broker-Live",
+      login: "510293",
+      password: "the password your user gave you",
+    },
+  },
+  { idempotencyKey: "connect-usr_9481a-acct_4421" },
+);
+console.log("connected", account.account_id, account.status);
+
+const { accounts } = await partners.accounts.list({ external_user_id: "usr_9481a" });
+console.log(accounts.length, "accounts");
+```
+
+`accounts` covers `create`, `list`, `get`, `update`, `updateCredentials`, `start`, `stop`, `restart` and `delete`; `brokers.servers(platform, { q, limit })` and `brokers.checkServer(platform, server)` take `"mt5"` or `"mt4"`; `capacity()` reads slot use; and `webhooks` covers `list`, `create`, `get`, `update`, `delete`, `rotate`, `pause`, `resume`, `test`, `deliveries`, `delivery` and `replay`. Answers are the API's JSON as it is, envelopes included. Reads and `checkServer` retry like other reads. `accounts.create` retries with the same `Idempotency-Key` (a UUID when none is given) and ends as `OutcomeUnknown` when an attempt may have reached the server; every other change is sent once and never retried.
+
 ## Runtimes
 
 | Runtime            | REST          | Price stream                          |

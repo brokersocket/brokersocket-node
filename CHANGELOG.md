@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 (unreleased)
+
+Partner API client (`BrokersocketPartners`) for connecting and managing a partner's own MT5 and MT4 accounts, looking up broker servers, reading capacity and managing partner webhooks.
+
+- Added: `BrokersocketPartners`, a separate client for the Partner API at `https://partners.brokersocket.com`. Its key comes from the `apiKey` option or `BROKERSOCKET_PARTNER_KEY` (never `BROKERSOCKET_API_KEY`). It takes the same options as `Brokersocket`, except `webSocket`.
+- Added: `partners.accounts`, covering `create` (with an `Idempotency-Key`, made as a UUID when none is given), `list`, `get`, `update` (PATCH), `updateCredentials` (PUT), `start`, `stop`, `restart` and `delete`. `partners.brokers.servers(platform, { q, limit })` and `partners.brokers.checkServer(platform, server)` take `"mt5"` or `"mt4"`, and `partners.capacity()` reads slot use. `partners.webhooks` covers `list`, `create`, `get`, `update`, `delete`, `rotate`, `pause`, `resume`, `test`, `deliveries`, `delivery` and `replay`. Answers are the API's JSON as it is, envelopes included.
+- Added: partner retry rules. Reads and `checkServer` retry like other reads. `accounts.create` retries with the same key on no answer, an unknown 5xx, `environment_unavailable` and `server_check_unavailable`, and ends as `OutcomeUnknown` with the key when an attempt may have reached the server. Every other change is sent once and never retried. `login_throttled`, `replay_limit` and `environment_full` are never retried.
+- Added: partner error mappings for every Partner API code: `AuthenticationError` (`invalid_api_key`), `PaymentRequired` (`slots_exhausted`, `payment_required`), `NotFound` (`account_not_found`, `webhook_not_found`, `delivery_not_found`, `not_found`), `Conflict` (account, webhook and endpoint conflicts), `InvalidRequest` (`idempotency_key_required`, `payload_too_large`, `invalid_request`, `unknown_field`, `unsupported_platform`, `unsupported_credentials`, `server_not_found`, `account_rejected`), `RateLimited` (`rate_limited`, `login_throttled`, `replay_limit`, with `Retry-After`), `Unavailable` (`environment_full`, `environment_unavailable`, `server_check_unavailable`, `outcome_unknown`) and `APIError` (`organization_suspended`, `internal_error`, `method_not_allowed`).
+- Added: `Partner...` types for accounts, account statuses and reasons, create and update bodies, broker servers and checks, capacity, webhook endpoints with secrets on create and rotate, deliveries with attempts, partner event names and the typed `PartnerEvent` envelope. The event account includes `platform`, and the event catalog includes `account.deleted`, `request.settled`, `kill_switch.engaged` and `kill_switch.lifted`.
+
 ## 0.8.0 (27 Dec 2026)
 
 Trade journal and Hosted EAs, with compile, upload and download helpers and `PaymentRequired`. Built from the current API document. No breaking changes.

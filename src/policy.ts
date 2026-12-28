@@ -142,6 +142,92 @@ export const CONTROL_CODE_POLICIES: Record<Exclude<ControlErrorCode, ErrorCode>,
 };
 
 /**
+ * Every error code the Partner API answers with. The codes it shares with the account and workspace
+ * calls (a key, a rate limit, `invalid_request`, `not_found` and the like) use the rows above, so
+ * their behaviour there is unchanged.
+ */
+export type PartnerErrorCode =
+  | "invalid_api_key"
+  | "organization_suspended"
+  | "slots_exhausted"
+  | "payment_required"
+  | "account_not_found"
+  | "webhook_not_found"
+  | "delivery_not_found"
+  | "not_found"
+  | "method_not_allowed"
+  | "idempotency_conflict"
+  | "account_exists"
+  | "account_conflict"
+  | "external_account_id_taken"
+  | "no_active_environment"
+  | "account_deleting"
+  | "account_not_running"
+  | "account_busy"
+  | "credentials_required"
+  | "endpoint_limit"
+  | "endpoint_paused"
+  | "not_replayable"
+  | "idempotency_key_required"
+  | "payload_too_large"
+  | "invalid_request"
+  | "unknown_field"
+  | "unsupported_platform"
+  | "unsupported_credentials"
+  | "server_not_found"
+  | "account_rejected"
+  | "rate_limited"
+  | "login_throttled"
+  | "replay_limit"
+  | "environment_full"
+  | "environment_unavailable"
+  | "server_check_unavailable"
+  | "outcome_unknown"
+  | "internal_error";
+
+/**
+ * The Partner API's own codes. On `accounts.create` (a keyed call) `environment_unavailable` and
+ * `server_check_unavailable` kept nothing, so the same key is sent again; `internal_error` may have
+ * kept the account, so an exhausted call ends as OutcomeUnknown. Every other partner change is a
+ * `write`, which never retries. `login_throttled`, `replay_limit` and `environment_full` are never
+ * retried.
+ */
+export const PARTNER_CODE_POLICIES: Record<Exclude<PartnerErrorCode, ErrorCode | ControlErrorCode>, CodePolicy> = {
+  organization_suspended: { error: APIError, trade: "stop", safe: "stop" },
+  slots_exhausted: { error: PaymentRequired, trade: "stop", safe: "stop" },
+  account_not_found: { error: NotFound, trade: "stop", safe: "stop" },
+  webhook_not_found: { error: NotFound, trade: "stop", safe: "stop" },
+  delivery_not_found: { error: NotFound, trade: "stop", safe: "stop" },
+  method_not_allowed: { error: APIError, trade: "stop", safe: "stop" },
+  idempotency_conflict: { error: Conflict, trade: "stop", safe: "stop" },
+  account_exists: { error: Conflict, trade: "stop", safe: "stop" },
+  account_conflict: { error: Conflict, trade: "stop", safe: "stop" },
+  external_account_id_taken: { error: Conflict, trade: "stop", safe: "stop" },
+  no_active_environment: { error: Conflict, trade: "stop", safe: "stop" },
+  account_deleting: { error: Conflict, trade: "stop", safe: "stop" },
+  account_not_running: { error: Conflict, trade: "stop", safe: "stop" },
+  account_busy: { error: Conflict, trade: "stop", safe: "stop" },
+  credentials_required: { error: Conflict, trade: "stop", safe: "stop" },
+  endpoint_limit: { error: Conflict, trade: "stop", safe: "stop" },
+  idempotency_key_required: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  unknown_field: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  unsupported_platform: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  unsupported_credentials: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  server_not_found: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  account_rejected: { error: InvalidRequest, trade: "stop", safe: "stop" },
+  login_throttled: { error: RateLimited, trade: "stop", safe: "stop" },
+  replay_limit: { error: RateLimited, trade: "stop", safe: "stop" },
+  // Every environment is at capacity: nothing was saved, and sending again won't help.
+  environment_full: { error: Unavailable, trade: "stop", safe: "stop" },
+  // The server did not take the change and kept nothing, so the same key is sent again.
+  environment_unavailable: { error: Unavailable, trade: "retry", safe: "retry" },
+  server_check_unavailable: { error: Unavailable, trade: "retry", safe: "retry" },
+  outcome_unknown: { error: Unavailable, trade: "stop", safe: "stop" },
+  // The call may have kept the account before the answer was lost.
+  internal_error: { error: APIError, trade: "maybe_sent", safe: "retry" },
+};
+
+/**
  * The compile and upload services' own codes. The API document doesn't list them; their
  * `compiler_unavailable` and `not_found` use the rows above.
  */
@@ -188,6 +274,9 @@ export function policyFor(code: string, status: number): CodePolicy {
   if (Object.hasOwn(CODE_POLICIES, code)) return CODE_POLICIES[code as ErrorCode];
   if (Object.hasOwn(CONTROL_CODE_POLICIES, code)) {
     return CONTROL_CODE_POLICIES[code as keyof typeof CONTROL_CODE_POLICIES];
+  }
+  if (Object.hasOwn(PARTNER_CODE_POLICIES, code)) {
+    return PARTNER_CODE_POLICIES[code as keyof typeof PARTNER_CODE_POLICIES];
   }
   const service = Object.hasOwn(SERVICE_CODE_POLICIES, code) ? SERVICE_CODE_POLICIES[code] : undefined;
   return service ?? unknownCodePolicy(status);

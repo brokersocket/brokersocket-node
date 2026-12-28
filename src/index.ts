@@ -41,6 +41,14 @@ export {
 export { ERROR_STATUS, type ErrorCode, RETCODE_NAMES, type RequestState } from "./generated/tables.js";
 export { HostedEas } from "./hosted-eas.js";
 export { Journal } from "./journal.js";
+export type * from "./partner-types.js";
+export {
+  BrokersocketPartners,
+  PartnerAccounts,
+  PartnerBrokers,
+  type PartnerClientOptions,
+  PartnerWebhooks,
+} from "./partners.js";
 export {
   type ConnectedEvent,
   type ErrorEvent,

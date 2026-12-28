@@ -25,10 +25,11 @@ try {
 
   writeFileSync(
     join(project, "check.mjs"),
-    `import { Brokersocket, OutcomeUnknown, VERSION, isFinal } from "brokersocket";
+    `import { Brokersocket, BrokersocketPartners, OutcomeUnknown, VERSION, isFinal } from "brokersocket";
 const client = new Brokersocket({ apiKey: "bsk_example" });
 const acct = client.account("acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f");
-if (typeof acct.get !== "function" || typeof acct.positions.closeAll !== "function" || typeof isFinal !== "function" || !(new OutcomeUnknown({ idempotencyKey: "k", cause: new Error("x") }) instanceof Error)) {
+const partners = new BrokersocketPartners({ apiKey: "bsp_example" });
+if (typeof acct.get !== "function" || typeof acct.positions.closeAll !== "function" || typeof isFinal !== "function" || !(new OutcomeUnknown({ idempotencyKey: "k", cause: new Error("x") }) instanceof Error) || typeof partners.accounts.create !== "function" || typeof partners.accounts.update !== "function" || typeof partners.brokers.servers !== "function" || typeof partners.webhooks.replay !== "function" || typeof partners.capacity !== "function") {
   throw new Error("The package's exports are incomplete");
 }
 console.log("Imported brokersocket", VERSION, "on Node", process.versions.node);
@@ -38,10 +39,12 @@ console.log("Imported brokersocket", VERSION, "on Node", process.versions.node);
 
   writeFileSync(
     join(project, "check.ts"),
-    `import { Brokersocket, type AccountView, type TradeRequest } from "brokersocket";
+    `import { Brokersocket, BrokersocketPartners, type AccountView, type PartnerAccount, type TradeRequest } from "brokersocket";
 const acct = new Brokersocket({ apiKey: "bsk_example" }).account("acc_0195f1e2a3b47c8d9e0f1a2b3c4d5e6f");
+const partners = new BrokersocketPartners({ apiKey: "bsp_example" });
 export const read: () => Promise<AccountView> = () => acct.get();
 export const kind = (r: TradeRequest) => r.kind;
+export const account: () => Promise<PartnerAccount> = () => partners.accounts.get("acc_1");
 `,
   );
   writeFileSync(
