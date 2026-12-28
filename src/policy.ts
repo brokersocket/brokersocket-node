@@ -17,6 +17,7 @@ import {
   PaymentRequired,
   RangeTooLarge,
   RateLimited,
+  ReadOnlyAccount,
   RuleBlocked,
   SymbolBusy,
   TerminalError,
@@ -84,6 +85,7 @@ export const CODE_POLICIES: Record<ErrorCode, CodePolicy> = {
   symbol_busy: { error: SymbolBusy, trade: "retry_after", safe: "stop" },
   kill_switch_engaged: { error: KillSwitchEngaged, trade: "stop", safe: "stop" },
   rule_blocked: { error: RuleBlocked, trade: "stop", safe: "stop" },
+  read_only: { error: ReadOnlyAccount, trade: "stop", safe: "stop" },
   billing_hold: { error: BillingHold, trade: "stop", safe: "stop" },
   // Refused before anything reached the account (the gateway's rate, or the account's reads in
   // progress), so the same key is safe to send again once Retry-After has passed.

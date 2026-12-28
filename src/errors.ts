@@ -135,9 +135,10 @@ export class RateLimited extends APIError {
 }
 
 /**
- * 409 from the copier, webhook, rules or hosted EA API: the change doesn't fit what is there now
- * (`conflict`, such as deleting a rule that holds a lock or lifting one that holds none, `too_many_webhooks`,
- * `endpoint_paused`, `not_retrying`, `not_replayable`). Nothing was changed.
+ * 409 from the copier, webhook, rules, journal or hosted EA API: the change doesn't fit what is there
+ * now (`conflict`, such as deleting a rule that holds a lock or lifting one that holds none, editing a
+ * Journal trade while Journal is off for its account, `too_many_webhooks`, `endpoint_paused`,
+ * `not_retrying`, `not_replayable`). Nothing was changed.
  */
 export class Conflict extends APIError {}
 
@@ -172,6 +173,14 @@ export class KillSwitchEngaged extends APIError {}
  * orders and setting stops still work. Nothing was sent.
  */
 export class RuleBlocked extends APIError {}
+
+/**
+ * 403 `read_only`: the account is logged in with its investor (read-only) password, so it can't
+ * trade. From trade calls, close-all and engaging the kill switch. Nothing was sent, and the call
+ * is never retried. Change the account's password to its trading (master) password to trade. Reads
+ * still work.
+ */
+export class ReadOnlyAccount extends APIError {}
 
 /** 423 `billing_hold`: the account is close-only until the workspace's payment goes through. */
 export class BillingHold extends APIError {}
