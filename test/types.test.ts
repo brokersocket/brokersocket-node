@@ -33,6 +33,7 @@ import type {
   PartnerAccountStatus,
   PartnerAccountStatusReason,
   PartnerAccountUpdate,
+  PartnerDeliveriesQuery,
   PartnerEvent,
   PartnerEventAccount,
   PartnerPlatform,
@@ -369,6 +370,8 @@ describe("Partner API types", () => {
     expectTypeOf<"deal.creatd">().not.toExtend<PartnerWebhookCreate["events"][number]>();
     expectTypeOf<PartnerWebhookWithSecret["secret"]>().toEqualTypeOf<string>();
     expectTypeOf<PartnerWebhook["events"][number]>().not.toEqualTypeOf<never>();
+    expectTypeOf<"webhook.test">().toExtend<NonNullable<PartnerDeliveriesQuery["event_type"]>>();
+    expectTypeOf<"a_type_added_later">().toExtend<NonNullable<PartnerDeliveriesQuery["event_type"]>>();
   });
 
   test("a PartnerEvent narrows its account and data by type", () => {

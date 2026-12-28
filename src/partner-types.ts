@@ -257,7 +257,7 @@ export interface PartnerDeliveryPage {
 /** The filters of `webhooks.deliveries`. */
 export interface PartnerDeliveriesQuery {
   state?: PartnerDeliveryState;
-  event_type?: PartnerEventType;
+  event_type?: PartnerEventType | "webhook.test" | (string & {});
   account_id?: string;
   /** 1 to 100 deliveries a page; 50 by default. */
   limit?: number;

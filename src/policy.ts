@@ -187,10 +187,10 @@ export type PartnerErrorCode =
 
 /**
  * The Partner API's own codes. On `accounts.create` (a keyed call) `environment_unavailable` and
- * `server_check_unavailable` kept nothing, so the same key is sent again; `internal_error` may have
- * kept the account, so an exhausted call ends as OutcomeUnknown. Every other partner change is a
- * `write`, which never retries. `login_throttled`, `replay_limit` and `environment_full` are never
- * retried.
+ * `server_check_unavailable` kept nothing, so the same key is sent again; `internal_error` and
+ * `outcome_unknown` may have kept the account, so an exhausted call ends as OutcomeUnknown. Every
+ * other partner change is a `write`, which never retries. `login_throttled`, `replay_limit` and
+ * `environment_full` are never retried.
  */
 export const PARTNER_CODE_POLICIES: Record<Exclude<PartnerErrorCode, ErrorCode | ControlErrorCode>, CodePolicy> = {
   organization_suspended: { error: APIError, trade: "stop", safe: "stop" },
@@ -222,7 +222,8 @@ export const PARTNER_CODE_POLICIES: Record<Exclude<PartnerErrorCode, ErrorCode |
   // The server did not take the change and kept nothing, so the same key is sent again.
   environment_unavailable: { error: Unavailable, trade: "retry", safe: "retry" },
   server_check_unavailable: { error: Unavailable, trade: "retry", safe: "retry" },
-  outcome_unknown: { error: Unavailable, trade: "stop", safe: "stop" },
+  // The server did not say whether it made the change: it may have been applied.
+  outcome_unknown: { error: Unavailable, trade: "maybe_sent", safe: "retry" },
   // The call may have kept the account before the answer was lost.
   internal_error: { error: APIError, trade: "maybe_sent", safe: "retry" },
 };

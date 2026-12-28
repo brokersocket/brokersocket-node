@@ -399,6 +399,7 @@ describe("accounts.create retries with the same key", () => {
     ["an unknown 5xx", refusal(503, "a_code_added_later")],
     ["503 environment_unavailable", refusal(503, "environment_unavailable")],
     ["503 server_check_unavailable", refusal(503, "server_check_unavailable")],
+    ["503 outcome_unknown", refusal(503, "outcome_unknown")],
     ["429 rate_limited", refusal(429, "rate_limited", { "retry-after": "2" })],
   ];
 
@@ -718,6 +719,26 @@ describe("every Partner API refusal raises the right error", () => {
       Object.hasOwn(CONTROL_CODE_POLICIES, code) ||
       Object.hasOwn(PARTNER_CODE_POLICIES, code);
     expect(PARTNER_ERRORS.filter(([code]) => !covered(code)).map(([code]) => code)).toEqual([]);
+    expect(PARTNER_CODE_POLICIES.outcome_unknown).toEqual({ error: Unavailable, trade: "maybe_sent", safe: "retry" });
+  });
+
+  test("outcome_unknown retries reads and create, but a change is still sent once", async () => {
+    const failure = refusal(503, "outcome_unknown");
+    const read = make([failure, ok({ ok: true })]);
+    await expect(read.client.accounts.list()).resolves.toEqual({ ok: true });
+    expect(read.fake.sent).toHaveLength(2);
+
+    const write = make([failure, ok({})], { maxRetries: 5 });
+    await expect(write.client.accounts.stop(ACCOUNT_ID)).rejects.toThrow(Unavailable);
+    expect(write.fake.sent).toHaveLength(1);
+    expect(write.clock.sleeps).toEqual([]);
+
+    const create = make([failure, failure, failure]);
+    const error = await create.client.accounts.create(CREATE_BODY, { idempotencyKey: "connect-1" }).catch((e) => e);
+    expect(error).toBeInstanceOf(OutcomeUnknown);
+    expect(error.idempotencyKey).toBe("connect-1");
+    expect(error.cause).toBeInstanceOf(Unavailable);
+    expect(create.fake.sent).toHaveLength(3);
   });
 
   for (const [code, status, errorClass, rateLimited] of PARTNER_ERRORS) {
