@@ -29,15 +29,16 @@ import type {
   ListRulesQuery,
   NewWebhook,
   PartnerAccount,
-  PartnerAccountReason,
+  PartnerAccountCreate,
   PartnerAccountStatus,
-  PartnerCreateAccount,
+  PartnerAccountStatusReason,
+  PartnerAccountUpdate,
   PartnerEvent,
   PartnerEventAccount,
-  PartnerNewWebhook,
   PartnerPlatform,
-  PartnerUpdateAccount,
   PartnerWebhook,
+  PartnerWebhookCreate,
+  PartnerWebhookUpdate,
   PartnerWebhookWithSecret,
   PlaceOrderBody,
   Platform,
@@ -335,31 +336,37 @@ describe("Partner API types", () => {
   test("account status and reason are named unions, and answers stay open", () => {
     expectTypeOf<"connected">().toExtend<PartnerAccountStatus>();
     expectTypeOf<"auth_failed">().toExtend<PartnerAccountStatus>();
-    expectTypeOf<"credentials_required">().toExtend<PartnerAccountReason>();
-    expectTypeOf<"broker_refused">().toExtend<PartnerAccountReason>();
+    expectTypeOf<"credentials_required">().toExtend<PartnerAccountStatusReason>();
+    expectTypeOf<"broker_refused">().toExtend<PartnerAccountStatusReason>();
     expectTypeOf<"a_status_added_later">().toExtend<PartnerAccount["status"]>();
     expectTypeOf<"a_reason_added_later">().toExtend<NonNullable<PartnerAccount["status_reason"]>>();
   });
 
   test("update clears label and external_account_id with null, but never external_user_id", () => {
-    const update = (body: PartnerUpdateAccount) => body;
+    const update = (body: PartnerAccountUpdate) => body;
     update({});
     update({ label: null, external_account_id: null });
     update({ external_user_id: "usr_2" });
     // @ts-expect-error external_user_id can't be cleared.
     update({ external_user_id: null });
-    expectTypeOf<"mt4">().toExtend<PartnerCreateAccount["platform"]>();
-    expectTypeOf<"ctrader">().not.toExtend<PartnerCreateAccount["platform"]>();
+    expectTypeOf<"mt4">().toExtend<PartnerAccountCreate["platform"]>();
+    expectTypeOf<"ctrader">().not.toExtend<PartnerAccountCreate["platform"]>();
+    expectTypeOf<PartnerAccountCreate["external_account_id"]>().toEqualTypeOf<string | null | undefined>();
+    expectTypeOf<PartnerAccountCreate["label"]>().toEqualTypeOf<string | null | undefined>();
+    const change = (body: PartnerWebhookUpdate) => body;
+    change({ name: "Renamed", url: "https://example.com/hook", events: ["deal.created"] });
+    // @ts-expect-error null means nothing there.
+    change({ name: null });
   });
 
   test("webhook event names are closed, include the new events, and a create answer carries the secret", () => {
-    expectTypeOf<"account.deleted">().toExtend<PartnerNewWebhook["events"][number]>();
-    expectTypeOf<"request.settled">().toExtend<PartnerNewWebhook["events"][number]>();
-    expectTypeOf<"kill_switch.engaged">().toExtend<PartnerNewWebhook["events"][number]>();
-    expectTypeOf<"kill_switch.lifted">().toExtend<PartnerNewWebhook["events"][number]>();
-    expectTypeOf<"partner.slots_low">().toExtend<PartnerNewWebhook["events"][number]>();
-    expectTypeOf<"*">().toExtend<PartnerNewWebhook["events"][number]>();
-    expectTypeOf<"deal.creatd">().not.toExtend<PartnerNewWebhook["events"][number]>();
+    expectTypeOf<"account.deleted">().toExtend<PartnerWebhookCreate["events"][number]>();
+    expectTypeOf<"request.settled">().toExtend<PartnerWebhookCreate["events"][number]>();
+    expectTypeOf<"kill_switch.engaged">().toExtend<PartnerWebhookCreate["events"][number]>();
+    expectTypeOf<"kill_switch.lifted">().toExtend<PartnerWebhookCreate["events"][number]>();
+    expectTypeOf<"partner.slots_low">().toExtend<PartnerWebhookCreate["events"][number]>();
+    expectTypeOf<"*">().toExtend<PartnerWebhookCreate["events"][number]>();
+    expectTypeOf<"deal.creatd">().not.toExtend<PartnerWebhookCreate["events"][number]>();
     expectTypeOf<PartnerWebhookWithSecret["secret"]>().toEqualTypeOf<string>();
     expectTypeOf<PartnerWebhook["events"][number]>().not.toEqualTypeOf<never>();
   });

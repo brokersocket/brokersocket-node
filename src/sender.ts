@@ -134,13 +134,14 @@ export function checkTradeKey(key: string | undefined): string {
   return key;
 }
 
-// 1 to 255 printable ASCII characters. The Partner API accepts any such key, spaces included.
-const PARTNER_KEY_PATTERN = /^[\x20-\x7e]{1,255}$/;
+// 1 to 255 printable ASCII characters. Spaces are allowed inside a key but not at its ends, where
+// HTTP would strip them and change the key.
+const PARTNER_KEY_PATTERN = /^[\x21-\x7e](?:[\x20-\x7e]{0,253}[\x21-\x7e])?$/;
 
 export function checkPartnerKey(key: string | undefined): string {
   if (key === undefined) return newKey();
   if (typeof key !== "string" || !PARTNER_KEY_PATTERN.test(key)) {
-    throw new TypeError("idempotencyKey must be 1 to 255 printable ASCII characters");
+    throw new TypeError("idempotencyKey must be 1 to 255 printable ASCII characters, with no space at either end");
   }
   return key;
 }

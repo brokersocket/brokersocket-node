@@ -709,7 +709,7 @@ const account = await partners.accounts.create(
   },
   { idempotencyKey: "connect-usr_9481a-acct_4421" },
 );
-console.log("connected", account.account_id, account.status);
+console.log("connecting", account.account_id, account.status);
 
 const { accounts } = await partners.accounts.list({ external_user_id: "usr_9481a" });
 console.log(accounts.length, "accounts");

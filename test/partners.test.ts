@@ -15,9 +15,9 @@ import {
   NotFound,
   OutcomeUnknown,
   type PartnerAccount,
+  type PartnerAccountCreate,
   type PartnerClientOptions,
-  type PartnerCreateAccount,
-  type PartnerNewWebhook,
+  type PartnerWebhookCreate,
   PaymentRequired,
   RateLimited,
   Unavailable,
@@ -51,7 +51,7 @@ const ACCOUNT: PartnerAccount = {
   updated_at: "2026-12-27T21:50:09.870Z",
 };
 
-const CREATE_BODY: PartnerCreateAccount = {
+const CREATE_BODY: PartnerAccountCreate = {
   platform: "mt5",
   external_user_id: "usr_9481a",
   external_account_id: "acct_4421",
@@ -59,7 +59,7 @@ const CREATE_BODY: PartnerCreateAccount = {
   credentials: { type: "mt_password", server: "Broker-Live", login: "510293", password: PASSWORD },
 };
 
-const NEW_WEBHOOK: PartnerNewWebhook = {
+const NEW_WEBHOOK: PartnerWebhookCreate = {
   name: "Production",
   url: "https://example.com/hooks/brokersocket",
   events: ["account.connected", "deal.created"],
@@ -382,10 +382,10 @@ describe("PATCH keeps omitted fields out and sends null as null", () => {
     expect(JSON.parse(fake.sent[2]?.body ?? "null")).toEqual({});
   });
 
-  test("a webhook's field null is sent as null", async () => {
+  test("a webhook update sends only the fields given", async () => {
     const { client, fake } = make([ok({})]);
-    await client.webhooks.update(WEBHOOK_ID, { name: null });
-    expect(JSON.parse(fake.sent[0]?.body ?? "null")).toEqual({ name: null });
+    await client.webhooks.update(WEBHOOK_ID, { url: "https://example.com/new" });
+    expect(JSON.parse(fake.sent[0]?.body ?? "null")).toEqual({ url: "https://example.com/new" });
   });
 });
 
@@ -427,12 +427,13 @@ describe("accounts.create retries with the same key", () => {
     expect(keys[1]).toBe(keys[0]);
   });
 
-  test("accepts 1 to 255 printable ASCII keys, including an hk: prefix", async () => {
+  test("accepts 1 to 255 printable ASCII keys, including an hk: prefix and spaces inside", async () => {
     const longKey = "a".repeat(255);
-    const { client, fake } = make([ok(CREATED, 202), ok(CREATED, 202)]);
+    const { client, fake } = make([ok(CREATED, 202), ok(CREATED, 202), ok(CREATED, 202)]);
     await client.accounts.create(CREATE_BODY, { idempotencyKey: longKey });
     await client.accounts.create(CREATE_BODY, { idempotencyKey: "hk:partner-key" });
-    expect(fake.sent.map((sent) => sent.headers["idempotency-key"])).toEqual([longKey, "hk:partner-key"]);
+    await client.accounts.create(CREATE_BODY, { idempotencyKey: "connect 1" });
+    expect(fake.sent.map((sent) => sent.headers["idempotency-key"])).toEqual([longKey, "hk:partner-key", "connect 1"]);
   });
 
   test.each([
@@ -441,9 +442,15 @@ describe("accounts.create retries with the same key", () => {
     ["a line break", "connect\n1"],
     ["a tab", "connect\t1"],
     ["non-ASCII", "connect-é"],
+    ["starts with a space", " connect-1"],
+    ["ends with a space", "connect-1 "],
   ])("refuses a key that is %s before sending", async (_label, key) => {
     const { client, fake } = make([ok(CREATED, 202)]);
-    await expect(client.accounts.create(CREATE_BODY, { idempotencyKey: key })).rejects.toThrow(TypeError);
+    const error = await client.accounts.create(CREATE_BODY, { idempotencyKey: key }).catch((e) => e);
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error.message).toBe(
+      "idempotencyKey must be 1 to 255 printable ASCII characters, with no space at either end",
+    );
     expect(fake.sent).toHaveLength(0);
   });
 });

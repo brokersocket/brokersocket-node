@@ -18,7 +18,7 @@ export type PartnerAccountStatus =
   | "deleting";
 
 /** Why a partner account in `error` needs attention. */
-export type PartnerAccountReason =
+export type PartnerAccountStatusReason =
   | "credentials_required"
   | "server_not_found"
   | "login_unknown"
@@ -41,7 +41,7 @@ export interface PartnerAccount {
   external_account_id: string | null;
   label: string | null;
   status: PartnerAccountStatus | (string & {});
-  status_reason: PartnerAccountReason | (string & {}) | null;
+  status_reason: PartnerAccountStatusReason | (string & {}) | null;
   status_detail: string | null;
   read_only: boolean | null;
   trade_allowed: boolean | null;
@@ -73,11 +73,11 @@ export interface PartnerCredentials {
 }
 
 /** The body of `accounts.create`. */
-export interface PartnerCreateAccount {
+export interface PartnerAccountCreate {
   platform: PartnerPlatform;
   external_user_id: string;
-  external_account_id?: string;
-  label?: string;
+  external_account_id?: string | null;
+  label?: string | null;
   credentials: PartnerCredentials;
 }
 
@@ -85,7 +85,7 @@ export interface PartnerCreateAccount {
  * The body of `accounts.update`: a field left out keeps its value, and null clears `label` and
  * `external_account_id`. `external_user_id` can't be cleared.
  */
-export interface PartnerUpdateAccount {
+export interface PartnerAccountUpdate {
   label?: string | null;
   external_account_id?: string | null;
   external_user_id?: string;
@@ -197,17 +197,17 @@ export interface PartnerWebhookDeleted {
 }
 
 /** The body of `webhooks.create`. */
-export interface PartnerNewWebhook {
+export interface PartnerWebhookCreate {
   name: string;
   url: string;
   events: PartnerWebhookEvent[];
 }
 
 /** The body of `webhooks.update`: a field left out keeps its value. */
-export interface PartnerUpdateWebhook {
-  name?: string | null;
-  url?: string | null;
-  events?: PartnerWebhookEvent[] | null;
+export interface PartnerWebhookUpdate {
+  name?: string;
+  url?: string;
+  events?: PartnerWebhookEvent[];
 }
 
 /** A delivery's state. */
@@ -284,7 +284,7 @@ export interface PartnerAccountConnectedData {
 
 export interface PartnerAccountStatusData {
   status: PartnerAccountStatus | (string & {});
-  reason: PartnerAccountReason | (string & {}) | null;
+  reason: PartnerAccountStatusReason | (string & {}) | null;
   detail: string | null;
   read_only: boolean | null;
   trade_allowed: boolean | null;

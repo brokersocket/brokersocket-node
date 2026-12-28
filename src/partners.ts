@@ -6,24 +6,24 @@ import { queryString, segment, type WriteOptions } from "./control.js";
 import { BrokersocketError } from "./errors.js";
 import type {
   PartnerAccount,
+  PartnerAccountCreate,
   PartnerAccountDeleted,
   PartnerAccountList,
   PartnerAccountsQuery,
+  PartnerAccountUpdate,
   PartnerCapacity,
-  PartnerCreateAccount,
   PartnerDeliveriesQuery,
   PartnerDeliveryDetail,
   PartnerDeliveryPage,
-  PartnerNewWebhook,
   PartnerPlatform,
   PartnerServerCheck,
   PartnerServerList,
   PartnerServersQuery,
-  PartnerUpdateAccount,
-  PartnerUpdateWebhook,
   PartnerWebhook,
+  PartnerWebhookCreate,
   PartnerWebhookDeleted,
   PartnerWebhookList,
+  PartnerWebhookUpdate,
   PartnerWebhookWithSecret,
 } from "./partner-types.js";
 import {
@@ -185,7 +185,7 @@ export class PartnerAccounts {
    * Connects an account. Needs an `Idempotency-Key` (a UUID is made when none is given), and the
    * same key is sent on every retry. The answer is the account, usually `starting`.
    */
-  async create(body: PartnerCreateAccount, options?: TradeCallOptions): Promise<PartnerAccount> {
+  async create(body: PartnerAccountCreate, options?: TradeCallOptions): Promise<PartnerAccount> {
     return this.#send(
       { call: "trade", method: "POST", path: "/v1/accounts", body, successJson: true },
       options,
@@ -206,7 +206,7 @@ export class PartnerAccounts {
    * Changes an account's label, external account id or external user id. A field left out keeps its
    * value; null clears `label` or `external_account_id`.
    */
-  async update(id: string, body: PartnerUpdateAccount, options?: WriteOptions): Promise<PartnerAccount> {
+  async update(id: string, body: PartnerAccountUpdate, options?: WriteOptions): Promise<PartnerAccount> {
     return this.#write("PATCH", this.#path(id), body, options);
   }
 
@@ -310,7 +310,7 @@ export class PartnerWebhooks {
   }
 
   /** Makes an endpoint. Its signing secret is in the answer, and is never answered again. */
-  async create(body: PartnerNewWebhook, options?: WriteOptions): Promise<PartnerWebhookWithSecret> {
+  async create(body: PartnerWebhookCreate, options?: WriteOptions): Promise<PartnerWebhookWithSecret> {
     return this.#write("POST", "/v1/webhooks", body, options);
   }
 
@@ -320,7 +320,7 @@ export class PartnerWebhooks {
   }
 
   /** Changes an endpoint's name, URL or events. A field left out keeps its value. */
-  async update(id: string, body: PartnerUpdateWebhook, options?: WriteOptions): Promise<PartnerWebhook> {
+  async update(id: string, body: PartnerWebhookUpdate, options?: WriteOptions): Promise<PartnerWebhook> {
     return this.#write("PATCH", this.#path(id), body, options);
   }
 
