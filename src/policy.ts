@@ -94,7 +94,8 @@ export const CODE_POLICIES: Record<ErrorCode, CodePolicy> = {
   bridge_outdated: { error: AccountUnavailable, trade: "stop", safe: "stop" },
   account_restarting: { error: AccountUnavailable, trade: "stop", safe: "stop" },
   // Only from engaging the kill switch: the account's Hosted EAs couldn't be stopped, so the switch is
-  // not engaged and nothing was closed. Not AccountUnavailable, which there means engaged all the same.
+  // engaged and blocks new orders, but they may still trade and nothing was canceled or closed. Not
+  // AccountUnavailable: the view is in the error's body.
   hosted_ea_not_stopped: { error: Unavailable, trade: "maybe_sent", safe: "retry" },
   // The terminal's refusals, which the document lists for reads and for the symbol read an MT5 order
   // or close without type_filling makes (a trade the terminal refuses comes back as a not_sent
@@ -146,7 +147,7 @@ export const CONTROL_CODE_POLICIES: Record<Exclude<ControlErrorCode, ErrorCode>,
 /**
  * Every error code the Partner API answers with. The codes it shares with the account and workspace
  * calls (a key, a rate limit, `invalid_request`, `not_found` and the like) use the rows above, so
- * their behaviour there is unchanged.
+ * their behavior there is unchanged.
  */
 export type PartnerErrorCode =
   | "invalid_api_key"

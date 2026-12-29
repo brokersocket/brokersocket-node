@@ -252,7 +252,7 @@ export class PartnerBrokers {
     return platform;
   }
 
-  /** The catalogued broker servers whose name or company holds `q`. */
+  /** The cataloged broker servers whose name or company holds `q`. */
   async servers(
     platform: PartnerPlatform,
     query?: PartnerServersQuery,

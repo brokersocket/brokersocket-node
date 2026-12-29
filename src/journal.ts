@@ -78,7 +78,7 @@ export class Journal {
   }
 
   /**
-   * Writes a date's premarket and debrief notes and ticks its routine. A field left out keeps its
+   * Writes a date's premarket and debrief notes and checks off its routine. A field left out keeps its
    * value. The notes and routine are the workspace's: `query` only chooses what the answer shows.
    */
   async updateDay(

@@ -1,4 +1,4 @@
-// What closes realised, close-all with cancel_pending, and MT5 trades that leave type_filling out,
+// What closes realized, close-all with cancel_pending, and MT5 trades that leave type_filling out,
 // replayed from the API document's own examples through the real client.
 
 import { describe, expect, expectTypeOf, test } from "vitest";
@@ -44,7 +44,7 @@ const closed = example("post", "/positions/{position}/close", 200, "done");
 const closePending = example("post", "/positions/{position}/close", 202, "pending");
 const closeUnknown = example("post", "/positions/{position}/close", 202, "unknown");
 
-describe("what a close realised", () => {
+describe("what a close realized", () => {
   test("known: the closing deals' totals, typed once kind narrows", async () => {
     const { acct } = setUp([answer(200, closed)]);
     const request = await acct.positions.close(881402311, CLOSE);
@@ -80,7 +80,7 @@ describe("what a close realised", () => {
     expect(request.realised).toMatchObject({ kind: "known", deals: [771203499, 771203500] });
   });
 
-  test("on a netting account a market order that reduced the position carries what it realised", async () => {
+  test("on a netting account a market order that reduced the position carries what it realized", async () => {
     const netting = {
       ...example("post", "/orders", 200, "done"),
       realised: { status: "known", profit: -3.2, commission: -0.1, swap: 0, fee: 0, currency: "EUR", deals: [9] },
@@ -90,21 +90,21 @@ describe("what a close realised", () => {
     expect(request.realised).toMatchObject({ kind: "known", profit: -3.2, currency: "EUR", deals: [9] });
   });
 
-  test("a request known to have closed nothing has no realised", async () => {
+  test("a request known to have closed nothing has no `realised`", async () => {
     const { acct } = setUp([answer(200, example("post", "/orders", 200, "done"))]);
     const request = await acct.orders.place({ symbol: "EURUSD", type: "buy", volume: 0.1 });
     expect(request.realised).toBeUndefined();
     expect("realised" in request).toBe(false);
   });
 
-  test("a status added later is unrecognised, its fields kept in raw", async () => {
+  test("a status added later is `unrecognised`, its fields kept in raw", async () => {
     const realised = { status: "estimated", deals: [5], profit: 1 };
     const { acct } = setUp([answer(200, { ...closed, realised })]);
     const request = await acct.positions.close(881402311, CLOSE);
     expect(request.realised).toEqual({ kind: "unrecognised", status: "estimated", deals: [5], raw: realised });
   });
 
-  test("a lost answer is retried with the same key, and the replay's realised comes back", async () => {
+  test("a lost answer is retried with the same key, and the replay's `realised` comes back", async () => {
     const { fake, acct } = setUp([lost, answer(202, closePending)]);
     const request = await acct.positions.close(881402311, CLOSE);
     expect(request.realised?.kind).toBe("pending");
@@ -112,7 +112,7 @@ describe("what a close realised", () => {
   });
 });
 
-describe("looking a request up for its realised", () => {
+describe("looking a request up for its `realised`", () => {
   const lookupPath = "/requests/{request}";
 
   test("deals not yet reported, then known: each lookup returns the request as it stands", async () => {
@@ -246,7 +246,7 @@ describe("close-all and the kill switch", () => {
     expect(fake.sent).toHaveLength(1);
   });
 
-  test("the kill switch's closes carry what they realised, typed through toTradeRequest", async () => {
+  test("the kill switch's closes carry what they realized, typed through toTradeRequest", async () => {
     const outcome = example("post", "/kill-switch", 200, "flat") as unknown as KillSwitchOutcome;
     const { acct } = setUp([answer(200, outcome)]);
     const result = await acct.killSwitch.engage();

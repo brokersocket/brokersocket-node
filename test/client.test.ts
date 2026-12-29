@@ -193,7 +193,7 @@ describe("per-call options", () => {
   });
 });
 
-describe("cancelling a call with an AbortSignal", () => {
+describe("canceling a call with an AbortSignal", () => {
   const reasons: Array<[string, () => unknown]> = [
     ["an error", () => new Error("caller stopped")],
     ["a string", () => "caller stopped"],

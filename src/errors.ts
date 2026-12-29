@@ -87,7 +87,8 @@ export class PaymentRequired extends APIError {}
 export class NotFound extends APIError {}
 
 /**
- * 400 with no body, 413 `payload_too_large`, or 422 `invalid_request`, `invalid`, `magic_reserved`,
+ * 400 (with no body, or `invalid_request` when a ticket in the path isn't a whole number), 413
+ * `payload_too_large`, or 422 `invalid_request`, `invalid`, `magic_reserved`,
  * `not_supported_on_mt4` or `not_supported_on_ctrader` (an MT4 or cTrader account and something its
  * platform can't do), or `filling_unavailable` (an MT5 order or close without `type_filling` whose symbol
  * can't decide one: name `type_filling`). Nothing was sent or changed.
@@ -169,16 +170,17 @@ export class KillSwitchEngaged extends APIError {}
 
 /**
  * 423 `rule_blocked`: an automation rule on the account limits how much it may take on and this
- * order would go past it. The message names the rule and its limit. Closing positions, cancelling
+ * order would go past it. The message names the rule and its limit. Closing positions, canceling
  * orders and setting stops still work. Nothing was sent.
  */
 export class RuleBlocked extends APIError {}
 
 /**
- * 403 `read_only`: the account is logged in with its investor (read-only) password, so it can't
- * trade. From trade calls, close-all and engaging the kill switch. Nothing was sent, and the call
- * is never retried. Change the account's password to its trading (master) password to trade. Reads
- * still work.
+ * 403 `read_only`: the account is logged in with its investor (read-only) password, or is a cTrader
+ * account connected with read-only access, so it can't trade. From trade calls, close-all and
+ * engaging the kill switch. Nothing was sent, and the call is never retried. Change the account's
+ * password to its trading (master) password, or connect its cTrader ID again with trading access,
+ * to trade. Reads still work.
  */
 export class ReadOnlyAccount extends APIError {}
 
@@ -208,7 +210,9 @@ export class EngineBusy extends APIError {}
  * `host_unavailable`, `control_unavailable` or `not_ready` from the copier, webhook, rules, journal and
  * hosted EA API, or 503 `compiler_unavailable` or `scanner_unavailable` when source can't be compiled or
  * files can't be scanned right now, or 503 `hosted_ea_not_stopped` from engaging an account's kill
- * switch: its Hosted EAs couldn't be stopped, so the switch is not engaged and nothing was closed.
+ * switch: the switch is engaged and blocks new orders, but the Hosted EAs couldn't be stopped, so
+ * they may still trade and nothing was canceled or closed. The switch's view is in `body.kill_switch`;
+ * engage it again shortly to stop them and close what is open.
  *
  * A change that got `host_unavailable` or `control_unavailable` may still have been made: read it back
  * before sending it again.

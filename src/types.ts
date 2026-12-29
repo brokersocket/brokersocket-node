@@ -85,7 +85,7 @@ export type FlattenAccountBody = Omit<CloseAllPositions, "symbol" | "side" | "ma
  */
 export type FlattenOutcome = CloseAllOutcome &
   Required<Pick<CloseAllOutcome, "cancellations" | "cancel_failed">> & {
-    /** Pending orders a fresh read found afterwards, all of the account's; null when that read was skipped or failed. */
+    /** Pending orders a fresh read found afterward, all of the account's; null when that read was skipped or failed. */
     orders_remaining: number | null;
   };
 

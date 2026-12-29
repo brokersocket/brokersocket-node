@@ -189,6 +189,26 @@ describe("tables", () => {
     await expect(generate(document)).rejects.toThrow(/make_thing documents account_not_connected as 503/);
   });
 
+  test("an account operation may document invalid_request under 400 as well as 422", async () => {
+    const document = documentWith(NESTED);
+    const responses = (
+      document.paths["/v1/accounts/{account}/things"] as {
+        post: { responses: Record<string, unknown> };
+      }
+    ).post.responses;
+    responses["400"] = {
+      description: "- `invalid_request`: The ticket in the path is not a whole number.",
+      content: { "application/json": { schema: ref("Refusal"), examples: { invalid_request: {} } } },
+    };
+    const [account] = operationsIn((await generate(document)).tables);
+    expect(account?.refusals).toEqual({
+      "400": ["invalid_request"],
+      "422": ["invalid_request", "not_supported_on_mt4"],
+      "503": ["account_not_connected"],
+    });
+    expect(account?.codes).toEqual(["account_not_connected", "invalid_request", "not_supported_on_mt4"]);
+  });
+
   test("the workspace calls' codes are collected for their own table", async () => {
     const { tables } = await generate(documentWith(NESTED));
     expect(tables).toContain('CONTROL_ERROR_CODES = [\n  "endpoint_paused",\n  "not_found"\n] as const;');
