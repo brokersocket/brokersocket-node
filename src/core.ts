@@ -103,7 +103,7 @@ function interpretAnswer(
   });
 
   if (result.kind === "unreadable") {
-    // The connection failed part way through the answer: what arrived is kept, with the status.
+    // The connection failed partway through the answer: what arrived is kept, with the status.
     const error = new APIConnectionError(`${status}: the answer's body could not be read to the end`, {
       status,
       raw: result.partial,

@@ -17,7 +17,7 @@ No test talks to Brokersocket. They use a scripted `fetch`, a fake clock and a m
 
 - `openapi.json`: a snapshot of the published API document. It changes only through the daily job (`.github/workflows/spec.yml`), which opens a pull request, or by hand with `node scripts/spec.mjs update <file>`.
 - `src/generated/`: types and tables generated from the snapshot by `pnpm generate`. Never edit them by hand; CI fails when they are stale.
-- Everything else in `src/` is handwritten. It imports the generated code, never the other way round.
+- Everything else in `src/` is handwritten. It imports the generated code, never the other way around.
   - `attempt.ts`: one HTTP attempt, and whether it reached the server.
   - `core.ts` and `policy.ts`: what each answer means, and whether to try again. No I/O.
   - `client.ts`: the client, the account handle and the retry loop.

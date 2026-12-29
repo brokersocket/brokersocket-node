@@ -12,7 +12,7 @@ export class BrokersocketError extends Error {
 }
 
 /**
- * The network failed: no usable answer came back. When it failed part way through an answer,
+ * The network failed: no usable answer came back. When it failed partway through an answer,
  * `status` is that answer's HTTP status and `raw` the part of its body that arrived; otherwise null.
  */
 export class APIConnectionError extends BrokersocketError {

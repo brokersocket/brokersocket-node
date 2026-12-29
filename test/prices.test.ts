@@ -96,7 +96,7 @@ let server: Server | undefined;
 const serverSockets = new Set<ServerSocket>();
 const streams: PriceStream[] = [];
 
-// A test that fails part way leaves nothing running: with the fake clock, an open stream would
+// A test that fails partway leaves nothing running: with the fake clock, an open stream would
 // reconnect without waiting.
 afterEach(async () => {
   for (const stream of streams.splice(0)) stream.close();

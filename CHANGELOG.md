@@ -6,7 +6,7 @@ No call, type name or field changed.
 
 - Changed: engaging an account's kill switch now blocks new orders first, then stops its Hosted EAs, then cancels pending orders and closes positions. `503 hosted_ea_not_stopped` now means the switch is engaged and blocks new orders, but the Hosted EAs couldn't be stopped: they may still trade, and nothing was canceled or closed. It is still retried, then thrown as `Unavailable`, with the switch's view in `error.body.kill_switch`. Engage it again shortly.
 - Changed: `403 read_only` now also covers a cTrader account connected with read-only access; connect its cTrader ID again with trading access.
-- Changed: `feed` on the copier's live Master (`CopierMasterLive`) is marked deprecated in the document, so in the types.
+- Changed: `feed` on the copier's live Master (`CopierMasterLive`) is marked deprecated in the document and in the types.
 - Changed: a ticket in the path that isn't a whole number now answers 400 `invalid_request` with a JSON body, thrown as `InvalidRequest`; an empty 400 body is still handled the same way.
 - Changed: the documentation and TSDoc are in US English.
 - Spec: synced `openapi.json` with the published document (still 92 operations).
