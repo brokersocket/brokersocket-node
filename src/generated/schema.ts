@@ -12,7 +12,7 @@ export interface paths {
         };
         /**
          * Get the account
-         * @description The account's login, status and connection, and the balance, equity and margin from its terminal's latest report: about every second, or up to every ten seconds while a sandbox or cTrader account has no position or pending order. Read from the engine, not the terminal, so it answers while the terminal is away, and a report can trail a trade's answer. For a decision that needs the latest state, read positions and pending orders, which are read fresh.
+         * @description The account's login, status and connection, and the balance, equity and margin from its latest report: about every second, or up to every ten seconds while a sandbox or cTrader account has no position or pending order. It is the latest report rather than a fresh read, so it answers while the account is not connected, and it can trail a trade's answer. For a decision that needs the latest state, read positions and pending orders, which are read fresh.
          */
         get: operations["account"];
         put?: never;
@@ -35,13 +35,13 @@ export interface paths {
         };
         /**
          * List pending orders
-         * @description The account's pending orders, read fresh from its terminal.
+         * @description The account's pending orders, read fresh.
          */
         get: operations["pending_orders"];
         put?: never;
         /**
          * Place an order
-         * @description Sends one trade request (MT5's `TRADE_ACTION_DEAL` for `buy` and `sell`, `TRADE_ACTION_PENDING` for the rest) to the account's broker, with the stop loss and take profit in the same request, and waits up to 5 seconds for the trade server's answer. The request goes as you send it: nothing is split, retried, rounded or adjusted. On MT5, an order without `type_filling` takes the symbol's filling mode (see `type_filling`), and `sent.type_filling` shows the mode sent. On a netting account an order can reduce, close or reverse the symbol's position. Its answer then carries what it realised (`realised`). For a pending order, look the request up once it fills.
+         * @description Sends one trade request (MT5's `TRADE_ACTION_DEAL` for `buy` and `sell`, `TRADE_ACTION_PENDING` for the rest) to the account's broker, with the stop loss and take profit in the same request, and waits up to 5 seconds for the trade server's answer. The request goes as you send it: nothing is split, retried, rounded or adjusted. On MT5, an order without `type_filling` takes the symbol's filling mode (see `type_filling`), and `sent.type_filling` shows the mode sent. On a netting account an order can reduce, close or reverse the symbol's position. Its answer then carries what it realized (`realised`). For a pending order, look the request up once it fills.
          */
         post: operations["place_order"];
         delete?: never;
@@ -95,7 +95,7 @@ export interface paths {
         head?: never;
         /**
          * Modify a pending order
-         * @description Changes a pending order's price, stops and expiry (`TRADE_ACTION_MODIFY`). Every level is given: the terminal replaces them all.
+         * @description Changes a pending order's price, stops and expiry (`TRADE_ACTION_MODIFY`). Every level is given: they are all replaced.
          */
         patch: operations["modify_order"];
         trace?: never;
@@ -112,7 +112,7 @@ export interface paths {
         };
         /**
          * List open positions
-         * @description The account's open positions, read fresh from its terminal, each with its current price, floating profit and swap (null from terminals on bridges older than protocol v4).
+         * @description The account's open positions, read fresh, each with its current price, floating profit and swap (null when the account does not report them).
          */
         get: operations["positions"];
         put?: never;
@@ -141,7 +141,7 @@ export interface paths {
          *
          *     Unlike the kill switch, it does not block new orders, during the call or after it. Pending orders are left alone unless `cancel_pending` is true. It is false if left out.
          *
-         *     `closed` lists each close sent, with its request and what it realised so far. A close there may still be rejected, or have no answer yet. `failed` lists the positions nothing was sent for, and why.
+         *     `closed` lists each close sent, with its request and what it realized so far. A close there may still be rejected, or have no answer yet. `failed` lists the positions nothing was sent for, and why.
          *
          *     With an `Idempotency-Key`, the first call records the positions (and orders) it read. A repeat with the same key reports the first call's requests. It sends only what never reached the broker, and never touches anything opened since. A rejected close or cancellation is not sent again with the same key, so use a new key to retry it. The repeat's body must match the first call's, else 422 `idempotency_key_reused`.
          *
@@ -237,7 +237,7 @@ export interface paths {
         };
         /**
          * Look up a request
-         * @description A trade request as it stands now: the request as recorded for the terminal, its state, and the terminal's answer. A request that may have closed volume carries `realised`, from the broker's deals known so far. While `realised.status` is `pending` or `unknown` it has no amounts, so look the request up again later. A request is kept for 7 days after its outcome is known; one whose outcome is not known (`pending`, `unknown`) is kept until it is.
+         * @description A trade request as it stands now: the request as recorded, its state, and the answer to it. A request that may have closed volume carries `realised`, from the broker's deals known so far. While `realised.status` is `pending` or `unknown` it has no amounts, so look the request up again later. A request is kept for 7 days after its outcome is known; one whose outcome is not known (`pending`, `unknown`) is kept until it is.
          */
         get: operations["request"];
         put?: never;
@@ -260,7 +260,7 @@ export interface paths {
         };
         /**
          * List symbols
-         * @description Every symbol the broker offers the account, in Market Watch or not, read from the terminal. Large brokers list thousands; read a symbol for its full specification. The whole list is read within 12 seconds: a terminal that has not listed every symbol by then answers 504 `terminal_timeout`.
+         * @description Every symbol the broker offers the account, in Market Watch or not. Large brokers list thousands; read a symbol for its full specification. The whole list is read within 12 seconds: an account that has not listed every symbol by then answers 504 `terminal_timeout`.
          */
         get: operations["symbols"];
         put?: never;
@@ -283,7 +283,7 @@ export interface paths {
         };
         /**
          * Get a symbol
-         * @description A symbol's specification from the terminal: digits, contract size, volume limits, stops and freeze levels, and the filling modes, execution, order types and expirations it allows.
+         * @description A symbol's specification: digits, contract size, volume limits, stops and freeze levels, and the filling modes, execution, order types and expirations it allows.
          */
         get: operations["symbol"];
         put?: never;
@@ -306,7 +306,7 @@ export interface paths {
         };
         /**
          * Get a symbol's price
-         * @description The symbol's latest tick (MT5's `MqlTick`) from the terminal. A symbol the terminal has just added to Market Watch can take up to 2 seconds to have a price.
+         * @description The symbol's latest tick (MT5's `MqlTick`). A symbol only just added to the account's Market Watch can take up to 2 seconds to have a price.
          */
         get: operations["tick"];
         put?: never;
@@ -329,7 +329,7 @@ export interface paths {
         };
         /**
          * Get a symbol's bars
-         * @description Price bars (candles) of the symbol from the terminal's history (MT5's `CopyRates`), oldest first. `from` and `to` are broker server time, seconds since 1970, up to MetaTrader's latest datetime (32535215999, 31 December 3000 23:59:59); a later one is 422 `invalid_request`. A symbol or bar size the terminal has not loaded yet answers 503 `history_syncing` while it downloads from the broker: ask again after `Retry-After`. A symbol the terminal cannot add to Market Watch answers 503 `symbol_unavailable`, and a range starting before the oldest bar the terminal keeps answers 422 `history_limit` with what it keeps in the message.
+         * @description Price bars (candles) of the symbol from the account's price history (MT5's `CopyRates`), oldest first. `from` and `to` are broker server time, seconds since 1970, up to MetaTrader's latest datetime (32535215999, December 31, 3000 23:59:59); a later one is 422 `invalid_request`. A symbol or bar size the account has not loaded yet answers 503 `history_syncing` while it downloads from the broker: ask again after `Retry-After`. A symbol that cannot be added to the account's Market Watch answers 503 `symbol_unavailable`, and a range starting before the oldest bar available answers 422 `history_limit`: ask for a later range.
          */
         get: operations["bars"];
         put?: never;
@@ -352,7 +352,7 @@ export interface paths {
         };
         /**
          * List deals
-         * @description The account's deals in a time range (MT5's `HistorySelect`), read fresh from its terminal. On MT4 accounts, a closing (`out` or `out_by`) deal's `ticket` and `order` are MT4's ticket + 4294967296; an opening (`in`) deal keeps MT4's own ticket, and `position` is the root ticket of the position's chain.
+         * @description The account's deals in a time range (MT5's `HistorySelect`), read fresh. On MT4 accounts, a closing (`out` or `out_by`) deal's `ticket` and `order` are MT4's ticket + 4294967296; an opening (`in`) deal keeps MT4's own ticket, and `position` is the root ticket of the position's chain.
          */
         get: operations["history_deals"];
         put?: never;
@@ -375,7 +375,7 @@ export interface paths {
         };
         /**
          * List past orders
-         * @description The account's orders no longer pending in a time range (MT5's `HistorySelect`), with their final state, read fresh from its terminal. On MT4 accounts, each order is an MT4 ticket as MT4 keeps it: a closing deal's `order` (its ticket + 4294967296) has no order here.
+         * @description The account's orders no longer pending in a time range (MT5's `HistorySelect`), with their final state, read fresh. On MT4 accounts, each order is an MT4 ticket as MT4 keeps it: a closing deal's `order` (its ticket + 4294967296) has no order here.
          */
         get: operations["history_orders"];
         put?: never;
@@ -404,7 +404,7 @@ export interface paths {
         put?: never;
         /**
          * Engage the kill switch
-         * @description Blocks new exposure first (new orders and changes to pending orders are refused with 423 until it is lifted; the block survives restarts), then deletes every pending order and closes every position, each as one request sent once. On MT5 each close takes its symbol's filling mode as a single close without `type_filling` does, but is never held back for it: when the symbol's details can't be read or allow no mode, it goes with `return`. It first waits up to 6 seconds for trades still being sent. Engaging it again retries whatever is left. While it is engaged, a position opened or added to on the account by any means, by hand in the broker's own app included, is closed by another sweep. Closing, close by, cancelling and setting stops still work while it is engaged. On an account with Hosted EAs, the EAs are stopped before anything is engaged. When they can't be stopped, it answers 503 `hosted_ea_not_stopped` and the switch is not engaged, so nothing is blocked or closed.
+         * @description Blocks new exposure first (new orders and changes to pending orders are refused with 423 until it is lifted; the block stays on when the account restarts), then deletes every pending order and closes every position, each as one request sent once. On MT5 each close takes its symbol's filling mode as a single close without `type_filling` does, but is never held back for it: when the symbol's details can't be read or allow no mode, it goes with `return`. It first waits up to 6 seconds for trades still being sent. Engaging it again retries whatever is left. While it is engaged, a position opened or added to on the account by any means, by hand in the broker's own app included, is closed too. Closing, close by, canceling and setting stops still work while it is engaged. On an account with Hosted EAs, new exposure is blocked first and nothing is closed until the EAs are stopped, which can take up to 50 seconds. When they can't be stopped, it answers 503 `hosted_ea_not_stopped`: the switch keeps blocking new orders, but the EAs may still trade and nothing was closed. Engage it again shortly to stop them and close what is open. Once started, engaging runs to its end even when the caller disconnects.
          */
         post: operations["engage_kill_switch"];
         /**
@@ -450,7 +450,7 @@ export interface paths {
         };
         /**
          * Preview a Follower's lots
-         * @description What a 1.00 lot Master trade would be on a Follower with a sizing, before you add it or change its settings. It lists the Master symbols worth mapping (those traded in the last 90 days, and the FX majors) that have a match on the Follower, reading both accounts' symbols and balances from their hosts. It stores nothing. The sandbox account can't be the Master or the Follower: its prices are simulated.
+         * @description What a 1.00 lot Master trade would be on a Follower with a sizing, before you add it or change its settings. It lists the Master symbols worth mapping (those traded in the last 90 days, and the FX majors) that have a match on the Follower, reading both accounts' live symbols and balances. It stores nothing. The sandbox account can't be the Master or the Follower: its prices are simulated.
          */
         get: operations["preview_copier"];
         put?: never;
@@ -470,14 +470,14 @@ export interface paths {
         };
         /**
          * Get a copier
-         * @description One copier of the key's workspace, with its Followers, their settings and symbol counts, and whether every host has taken its current revision.
+         * @description One copier of the key's workspace, with its Followers, their settings and symbol counts, and whether the current revision has been applied everywhere.
          */
         get: operations["copier"];
         put?: never;
         post?: never;
         /**
          * Delete a copier
-         * @description Deletes a copier, and every host is told to drop it. Copied positions stay open on the Followers and nothing closes them any more: to keep closes flowing, pause the copier instead.
+         * @description Deletes a copier and stops copying. Copied positions stay open on the Followers and nothing closes them any more: to keep closes flowing, pause the copier instead.
          */
         delete: operations["delete_copier"];
         options?: never;
@@ -500,7 +500,7 @@ export interface paths {
         put?: never;
         /**
          * Engage a copier's kill switch
-         * @description Engages the copier's kill switch: every copied position on every Follower is closed, and new copies are skipped `kill_switch` until it is lifted. The Master is not touched. Engaging it when it is engaged already changes nothing. The answer has `kill_switch: true` as soon as it is stored; the hosts carry it out, and `applied` turns `true` once every one has it. It takes no body. An account's own kill switch is a different call.
+         * @description Engages the copier's kill switch: every copied position on every Follower is closed, and new copies are skipped `kill_switch` until it is lifted. The Master is not touched. Engaging it when it is engaged already changes nothing. The answer has `kill_switch: true` as soon as it is stored; Brokersocket carries it out on each account, and `applied` turns `true` once every account has it. It takes no body. An account's own kill switch is a different call.
          */
         post: operations["engage_copier_kill_switch"];
         /**
@@ -566,12 +566,12 @@ export interface paths {
         };
         /**
          * Get a Follower's symbols
-         * @description Reads both accounts' symbols from their hosts and answers each mapping as a scan would leave it, storing nothing. An exact match of a symbol with no stored mapping shows confirmed, because it is confirmed automatically when the Master first trades it; any other fresh match shows unconfirmed and waits for you. When `master_specs_read` or `follower_specs_read` is `false`, the answer is incomplete: only stored mappings are returned, new symbols may be missing and `counts` is partial. Read one Follower at a time, and read again.
+         * @description Reads both accounts' symbols and answers each mapping as a scan would leave it, storing nothing. An exact match of a symbol with no stored mapping shows confirmed, because it is confirmed automatically when the Master first trades it; any other fresh match shows unconfirmed and waits for you. When `master_specs_read` or `follower_specs_read` is `false`, the answer is incomplete: only stored mappings are returned, new symbols may be missing and `counts` is partial. Read one Follower at a time, and read again.
          */
         get: operations["follower_symbols"];
         /**
          * Save a Follower's symbols
-         * @description Saves your choices for Master symbols, 1 to 500 at a time; those you leave out stay as they are. A confirmation stores both specifications' fingerprints as they are now, a Follower symbol other than the suggested one is a manual mapping, and `follower: null` unmaps. Both hosts must answer, and nothing is saved unless every choice is valid. The hosts get the new list.
+         * @description Saves your choices for Master symbols, 1 to 500 at a time; those you leave out stay as they are. A confirmation stores both specifications' fingerprints as they are now, a Follower symbol other than the suggested one is a manual mapping, and `follower: null` unmaps. Both accounts must answer, and nothing is saved unless every choice is valid. The new list is applied automatically.
          */
         put: operations["put_follower_symbols"];
         post?: never;
@@ -592,7 +592,7 @@ export interface paths {
         put?: never;
         /**
          * Rescan a Follower's symbols
-         * @description Scans both accounts' symbols again and stores what changed: new Master symbols get a match, exact matches are confirmed, and the mappings you confirmed, chose or unmapped stay as they are. Rescan after a broker renames or adds symbols, then confirm what it found. When a host doesn't answer, nothing changes. It takes no body.
+         * @description Scans both accounts' symbols again and stores what changed: new Master symbols get a match, exact matches are confirmed, and the mappings you confirmed, chose or unmapped stay as they are. Rescan after a broker renames or adds symbols, then confirm what it found. When either account doesn't answer, nothing changes. It takes no body.
          */
         post: operations["rescan_follower_symbols"];
         delete?: never;
@@ -610,7 +610,7 @@ export interface paths {
         };
         /**
          * Get a copier's live status
-         * @description Asks every host the copier involves, at once, for what it holds now: the Master's and each Follower's connection, money and positions, and each Follower's copy status. A host has 3 seconds; one that doesn't answer is listed in `unanswered_hosts`, and its Followers show `disconnected`.
+         * @description Reads the live state of the Master and every Follower at once: connection, money, positions and each Follower's copy status. Accounts that don't answer within 3 seconds show `disconnected`, with their region listed in `unanswered_hosts`.
          */
         get: operations["copier_status"];
         put?: never;
@@ -630,7 +630,7 @@ export interface paths {
         };
         /**
          * List copy traces
-         * @description The copier's Copy trace, newest Master fill first: each copy of a Master trade to a Follower, its outcome and its timings. The first page also shows copies the Followers' hosts have made that haven't reached the trace store yet, so a copy shows at once. Traces are kept for 90 days.
+         * @description The copier's Copy trace, newest Master fill first: each copy of a Master trade to a Follower, its outcome and its timings. The first page also includes recent copies that are still being indexed, so a copy shows at once. Traces are kept for 90 days.
          */
         get: operations["copy_traces"];
         put?: never;
@@ -910,7 +910,7 @@ export interface paths {
         put?: never;
         /**
          * Create a rule
-         * @description Makes a rule on one account of the key's workspace. The definition is checked for its template and against the account's other rules; two live rules with overlapping position scopes cannot both take `partial_close` or both set levels. An account holds at most 30 rules. A new rule starts at once (or as a dry run with `monitor_only`) and is pushed to the account's host. The rule records the workspace's owner as its maker.
+         * @description Makes a rule on one account of the key's workspace. The definition is checked for its template and against the account's other rules; two live rules with overlapping position scopes cannot both take `partial_close` or both set levels. An account holds at most 30 rules. A new rule starts at once (or as a dry run with `monitor_only`) and is applied to the account. The rule records the workspace's owner as its maker.
          */
         post: operations["create_rule"];
         delete?: never;
@@ -970,7 +970,7 @@ export interface paths {
         put?: never;
         /**
          * Apply a preset pack
-         * @description Makes the pack's rules on every account named, all or none. Fill the pack's `inputs`; every value must be above 0. The account holds at most 30 rules, and the same overlap checks as saving a rule apply. Each rule starts live (or as a dry run with `monitor_only`) and is pushed to its host.
+         * @description Makes the pack's rules on every account named, all or none. Fill the pack's `inputs`; every value must be above 0. The account holds at most 30 rules, and the same overlap checks as saving a rule apply. Each rule starts live (or as a dry run with `monitor_only`) and is applied to its account.
          */
         post: operations["apply_rule_preset"];
         delete?: never;
@@ -1048,7 +1048,7 @@ export interface paths {
         };
         /**
          * Get rule status
-         * @description How the workspace's rules stand now: for each account that has rules (or only the one `account` names), its engine's live answer with connection, currency, balance, equity, kill switch, each rule's state, meters and lock. An account whose host does not answer is shown as stored, with `answered: false` and empty figures. This reads the engines, so it can wait a few seconds.
+         * @description How the workspace's rules stand now: for each account that has rules (or only the one `account` names), its live connection, currency, balance, equity, kill switch, each rule's state, meters and lock. An account that does not answer is shown as stored, with `answered: false` and empty figures. This reads live account state, so it can wait a few seconds.
          */
         get: operations["rule_status"];
         put?: never;
@@ -1082,7 +1082,7 @@ export interface paths {
         head?: never;
         /**
          * Update a rule
-         * @description Renames a rule, edits its definition, turns it on or off, or switches its dry run. Its template stays. A saved rule can't switch between positions and the whole account. An edited definition raises `version`; pausing only raises the account's rules revision. A change is pushed to the account's host and the rule is answered with any warnings. Sending the same values changes nothing.
+         * @description Renames a rule, edits its definition, turns it on or off, or switches its dry run. Its template stays. A saved rule can't switch between positions and the whole account. An edited definition raises `version`; pausing only raises the account's rules revision. A change is applied to the account and the rule is answered with any warnings. Sending the same values changes nothing.
          */
         patch: operations["update_rule"];
         trace?: never;
@@ -1098,7 +1098,7 @@ export interface paths {
         put?: never;
         /**
          * Lift a rule's lock
-         * @description Lifts the lock this rule holds on its account, on the account's engine first. Trading opens again at once if no other lock is held; the rule is suspended until its next reset (for a session rule, until the closed window ends), and a `max_drawdown` rule restarts from the current equity. Send `confirm: true`. A rule that holds no lock answers 409; a host that does not answer answers 503 `host_unavailable`.
+         * @description Lifts the lock this rule holds on its account. Trading opens again at once if no other lock is held; the rule is suspended until its next reset (for a session rule, until the closed window ends), and a `max_drawdown` rule restarts from the current equity. Send `confirm: true`. A rule that holds no lock answers 409; if the account cannot be reached, this answers 503 `host_unavailable`.
          */
         post: operations["lift_rule_lock"];
         delete?: never;
@@ -1230,7 +1230,7 @@ export interface paths {
         head?: never;
         /**
          * Update a Journal day
-         * @description Writes a date's premarket and debrief notes and ticks its routine. A field left out keeps its value, a note is replaced whole, and sending the same values changes nothing. The date is from 2000-01-01 to a year from today. The change is recorded as the workspace owner's.
+         * @description Writes a date's premarket and debrief notes and checks off its routine. A field left out keeps its value, a note is replaced whole, and sending the same values changes nothing. The date is from 2000-01-01 to a year from today. The change is recorded as the workspace owner's.
          */
         patch: operations["update_journal_day"];
         trace?: never;
@@ -1310,7 +1310,7 @@ export interface paths {
         };
         /**
          * Read the newest terminal log lines
-         * @description The newest lines of the account's Experts or Journal log, oldest first. Query: `since_ms`, `current_run=true` to start at `launch_started_ms`, `chart` by chart id, `problems_only=true`, and `limit` (default 100, 1 to 300). Each line is `{ at_ms, raw }`; `at_ms` is null when its time isn't known. An account whose runner holds nothing yet has no lines. Reads are limited to 120 a minute per workspace.
+         * @description The newest lines of the account's Experts or Journal log, oldest first. Query: `since_ms`, `current_run=true` to start at `launch_started_ms`, `chart` by chart id, `problems_only=true`, and `limit` (default 100, 1 to 300). Each line is `{ at_ms, raw }`; `at_ms` is null when its time isn't known. An account with no recorded logs yet has no lines. Reads are limited to 120 a minute per workspace.
          */
         get: operations["get_hosted_ea_logs"];
         put?: never;
@@ -1360,7 +1360,7 @@ export interface paths {
         put?: never;
         /**
          * Attach an EA to an account
-         * @description Attaches an uploaded EA with optional indicators, WebRequest URLs and charts; the first upload of a trial or free account takes its runner slot. Bodies are at most 64 KiB, and its files reach the upload service as described in `create_ea_upload_url` (upload first, `PUT` each file with its grant, then attach). New charts can't trade unless `allow_trading` is true on the chart: a chart that doesn't name it starts observe-only (`false`). `launch_started_ms` is when the terminal started. Changes are limited to 30 a minute per workspace.
+         * @description Attaches an uploaded EA with optional indicators, WebRequest URLs and charts; the first upload of a trial or free account takes its hosted EA slot. Bodies are at most 64 KiB, and its files reach the upload service as described in `create_ea_upload_url` (upload first, `PUT` each file with its grant, then attach). New charts can't trade unless `allow_trading` is true on the chart: a chart that doesn't name it starts observe-only (`false`). `launch_started_ms` is when the terminal started. Changes are limited to 30 a minute per workspace.
          */
         post: operations["attach_hosted_ea"];
         delete?: never;
@@ -1585,10 +1585,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /**
-         * @description The account, from the engine and its terminal's last report. Figures from the terminal are null
-         *     until it has reported.
-         */
+        /** @description The account, with the figures from its last report. They are null until it has reported. */
         AccountView: {
             /** @description The account's id. */
             id: string;
@@ -1605,22 +1602,20 @@ export interface components {
              */
             platform: components["schemas"]["Platform"];
             /**
-             * @description What the engine knows of the account's terminal: `starting`, `connected`, `disconnected`,
+             * @description The account's status: `starting`, `connected`, `disconnected`,
              *     `unreachable` (the broker's server can't be reached; it keeps trying), `stopped`, or a status
              *     someone has to act on: `auth_failed` (the broker refused the login), `server_not_found`,
              *     `login_unknown` or `refused`.
              */
             status: string;
-            /** @description Whether the terminal reports a connection to the trade server. */
+            /** @description Whether the account is connected to the trade server. */
             connected: boolean;
-            /**
-             * @description Whether the terminal allows trading: the terminal, the account and automated trading all allow
-             *     it. False for an investor (read-only) login.
-             */
+            /** @description Whether the account can trade: the account and automated trading both allow it. False for an investor (read-only) login or a cTrader account with read-only access. */
             trade_allowed?: boolean | null;
             /**
-             * @description Whether the account is logged in with an investor (read-only) password: it can be read, and
-             *     every trade answers 403 `read_only`. Null until its login is known.
+             * @description Whether the account is logged in with an investor (read-only) password, or is a cTrader
+             *     account connected with read-only access: it can be read, and every trade answers 403
+             *     `read_only`. Null until its login is known.
              */
             read_only?: boolean | null;
             /** @description The broker. */
@@ -1680,7 +1675,7 @@ export interface components {
             tick_volume: number;
             /**
              * Format: int64
-             * @description The bar's spread, in points, as the terminal records it.
+             * @description The bar's spread, in points.
              */
             spread: number;
             /**
@@ -1786,7 +1781,7 @@ export interface components {
          */
         CloseAllOutcome: {
             /**
-             * @description None of this call's positions in a fresh read of the account afterwards. With
+             * @description None of this call's positions in a fresh read of the account afterward. With
              *     `cancel_pending`, that read must find no open position and no pending order at all. No trade
              *     that could add exposure may be without a known outcome either (`unknown` ones included). So
              *     `remaining` and `orders_remaining` can be 0 while `flat` is false, and then `message` names
@@ -1800,14 +1795,14 @@ export interface components {
              */
             closed: components["schemas"]["SweptPosition"][];
             /**
-             * @description Each of this call's positions nothing reached the broker for, and why; a recorded close the
-             *     terminal never sent is here too. Send the call again (with the same `Idempotency-Key` when
+             * @description Each of this call's positions nothing reached the broker for, and why; a recorded close that
+             *     was never sent is here too. Send the call again (with the same `Idempotency-Key` when
              *     there was one: only these are retried, never positions opened since) to retry them.
              */
             failed: components["schemas"]["ClosingRefused"][];
             /**
              * Format: int64
-             * @description How many of this call's positions a fresh read found still open afterwards; null when the
+             * @description How many of this call's positions a fresh read found still open afterward; null when the
              *     read was skipped for time or failed. With `cancel_pending` it counts every open position that
              *     read found, not only this call's.
              */
@@ -1827,7 +1822,7 @@ export interface components {
             cancel_failed?: components["schemas"]["CancelRefused"][];
             /**
              * Format: int64
-             * @description How many pending orders a fresh read found afterwards, all of the account's. Null when the
+             * @description How many pending orders a fresh read found afterward, all of the account's. Null when the
              *     read was skipped for time or failed. Only with `cancel_pending`.
              */
             orders_remaining?: number | null;
@@ -1864,7 +1859,7 @@ export interface components {
             type_filling?: components["schemas"]["Filling"] | null;
             /**
              * @description Cancel every pending order first, then close every position open after that (an order may
-             *     fill while it is cancelled), and read the account again to check both are gone. It flattens
+             *     fill while it is canceled), and read the account again to check both are gone. It flattens
              *     the whole account, so it takes no `symbol`, `side` or `magic`. False if left out.
              */
             cancel_pending?: boolean;
@@ -2025,7 +2020,7 @@ export interface components {
         };
         /**
          * @description MT5's `ENUM_ORDER_TYPE_FILLING`: `fok` (`ORDER_FILLING_FOK`, all or nothing), `ioc`
-         *     (`ORDER_FILLING_IOC`, what is available now, the rest cancelled), `return` (`ORDER_FILLING_RETURN`,
+         *     (`ORDER_FILLING_IOC`, what is available now, the rest canceled), `return` (`ORDER_FILLING_RETURN`,
          *     what is available now, the rest left as an order) and `boc` (`ORDER_FILLING_BOC`, book or cancel).
          *     Each symbol allows its own modes: see `filling_modes` on the symbol.
          * @enum {string}
@@ -2104,9 +2099,12 @@ export interface components {
             /** @description Why it is on, in a sentence. */
             message: string;
         };
-        /** @description The kill switch engaged, but the terminal did not answer, so nothing was closed. */
+        /**
+         * @description The kill switch engaged, but nothing was closed: the account did not answer, or its hosted EAs could
+         *     not be stopped.
+         */
         KillSwitchNotConnected: {
-            /** @description `account_not_connected`. */
+            /** @description `account_not_connected` or `hosted_ea_not_stopped`. */
             error: string;
             kill_switch: components["schemas"]["KillSwitchView"];
             message: string;
@@ -2122,13 +2120,13 @@ export interface components {
             cancelled: components["schemas"]["SweptOrder"][];
             /**
              * @description Each position and the close sent for it (or the one already waiting for its answer), with
-             *     what the close realised so far.
+             *     what the close realized so far.
              */
             closed: components["schemas"]["SweptPosition"][];
             remaining?: components["schemas"]["Remaining"] | null;
             /**
              * @description Ids of requests sent before the switch engaged that could add exposure and have no known
-             *     outcome. If one fills and the terminal reports it, the switch closes what it opened.
+             *     outcome. If one fills, the switch closes what it opened.
              */
             unanswered: string[];
             kill_switch: components["schemas"]["KillSwitchView"];
@@ -2136,9 +2134,8 @@ export interface components {
             message: string;
         };
         /**
-         * @description Engaging the kill switch answered 503: either a refusal that engaged nothing (the gateway's, or
-         *     `hosted_ea_not_stopped` when the account's hosted EAs could not be stopped first), or the switch
-         *     engaged while the terminal did not answer.
+         * @description Engaging the kill switch answered 503: either a refusal, or with `kill_switch` the switch engaged
+         *     and closed nothing, as the account did not answer or its hosted EAs could not be stopped first.
          */
         KillSwitchUnavailable: components["schemas"]["ErrorBody"] | components["schemas"]["KillSwitchNotConnected"];
         /** @description Whether the account's kill switch is engaged. */
@@ -2163,8 +2160,8 @@ export interface components {
             message?: string;
         };
         /**
-         * @description A pending order's new levels. `price`, `sl`, `tp` and `type_time` are all required, as the terminal
-         *     replaces every level: give the ones you keep as they are.
+         * @description A pending order's new levels. `price`, `sl`, `tp` and `type_time` are all required, as every level
+         *     is replaced: give the ones you keep as they are.
          */
         ModifyOrder: {
             /**
@@ -2310,8 +2307,8 @@ export interface components {
          */
         Platform: "mt5" | "mt4" | "ctrader" | (string & {});
         /**
-         * @description A position's stop loss and take profit. Both are required, as the terminal sets both: give the one
-         *     you keep as it is.
+         * @description A position's stop loss and take profit. Both are required, as both are set: give the one you keep
+         *     as it is.
          */
         PositionLevels: {
             /**
@@ -2366,25 +2363,23 @@ export interface components {
             time_msc: number;
             /**
              * Format: double
-             * @description The price the position is valued at now. Null from terminals on bridges older than protocol
-             *     v4.
+             * @description The price the position is valued at now. Null when the account does not report it.
              */
             price_current?: number | null;
             /**
              * Format: double
-             * @description Floating profit in the account's currency at `price_current`, swap not included. Null from
-             *     terminals on bridges older than protocol v4.
+             * @description Floating profit in the account's currency at `price_current`, swap not included. Null when
+             *     the account does not report it.
              */
             profit?: number | null;
             /**
              * Format: double
-             * @description Swap charged so far, in the account's currency. Null from terminals on bridges older than
-             *     protocol v4.
+             * @description Swap charged so far, in the account's currency. Null when the account does not report it.
              */
             swap?: number | null;
         };
         /**
-         * @description What a request realised: the totals of the broker's deals that closed volume for it once they are
+         * @description What a request realized: the totals of the broker's deals that closed volume for it once they are
          *     all known, else the deals known so far.
          */
         Realised: components["schemas"]["RealisedKnown"] | components["schemas"]["RealisedAwaited"];
@@ -2398,7 +2393,7 @@ export interface components {
              * @description `pending` means the request has no answer yet, or the broker has not reported all of its deals
              *     (or their amounts) yet. The totals appear once it has. `unknown` means its deals cannot be told
              *     apart, because the request executed or its outcome is `unknown` without its order on record. It
-             *     changes only once the terminal's answer or the account's records name that order.
+             *     changes only once a late answer or the account's records name that order.
              * @enum {string}
              */
             status: "pending" | "unknown" | (string & {});
@@ -2445,17 +2440,17 @@ export interface components {
         };
         RequestResult: components["schemas"]["TradeResult"] | components["schemas"]["ErrorBody"] | components["schemas"]["HandSettlement"];
         /**
-         * @description A trade request's state. The terminal answered: `completed` (`TRADE_RETCODE_DONE`, 10009), `placed`
+         * @description A trade request's state. Answered: `completed` (`TRADE_RETCODE_DONE`, 10009), `placed`
          *     (`TRADE_RETCODE_PLACED`, 10008), `partial` (`TRADE_RETCODE_DONE_PARTIAL`, 10010) or `rejected`
-         *     (any other retcode, from the trade server or from the terminal refusing to send it). No answer
+         *     (any other retcode, from the trade server or because it was refused before it was sent). No answer
          *     yet: `pending` (sent, never sent again) or `unknown` (no answer within 130 seconds: it may have
          *     executed, so it blocks conflicting trades on its symbol until its outcome is known). `not_sent`:
-         *     the terminal did not send it. For one that was `unknown`: `not_executed` or `executed`, as
+         *     it was not sent to the trade server. For one that was `unknown`: `not_executed` or `executed`, as
          *     `settlement` says who found it.
          * @enum {string}
          */
         RequestState: "completed" | "placed" | "partial" | "rejected" | "pending" | "unknown" | "not_sent" | "not_executed" | "executed" | (string & {});
-        /** @description A trade request: the request as recorded for the terminal (`sent`), its state, and the terminal's answer. */
+        /** @description A trade request: the request as recorded (`sent`), its state, and the answer to it. */
         RequestView: {
             /** @description The request's id (`req_...`): look it up with `GET /requests/{request}`. */
             request: string;
@@ -2463,7 +2458,7 @@ export interface components {
             sent: components["schemas"]["TradeRequest"];
             result?: components["schemas"]["RequestResult"] | null;
             /**
-             * @description What the request realised, totalled from the broker's closing deals. A close and a close by
+             * @description What the request realized, totaled from the broker's closing deals. A close and a close by
              *     carry it. On a netting account, so does a market order naming no position, or a pending order
              *     once it fills, since either may reduce, close or reverse the symbol's position. It is left out
              *     when the request is known to have closed nothing. That is any other request, one `rejected`,
@@ -2485,8 +2480,8 @@ export interface components {
             settlement?: components["schemas"]["Settlement"] | null;
         };
         /**
-         * @description Who settled an `unknown` request: `evidence` (the terminal's own records prove it never passed
-         *     the request to the trade server) or `operator` (the account's owner or an admin, after checking the broker:
+         * @description Who settled an `unknown` request: `evidence` (the account's own records prove it was never
+         *     sent to the trade server) or `operator` (the account's owner or an admin, after checking the broker:
          *     their finding, which can be wrong; `result` says who and why).
          * @enum {string}
          */
@@ -2528,7 +2523,7 @@ export interface components {
             description: string;
             /** @description Where it sits in the broker's symbol tree. */
             path: string;
-            /** @description Whether the terminal could read its properties. */
+            /** @description Whether its properties could be read. */
             available: boolean;
             /** Format: int64 */
             digits: number;
@@ -2548,13 +2543,13 @@ export interface components {
             volume_max: number;
             /** Format: double */
             volume_step: number;
-            /** @description Whether it is in the terminal's Market Watch. */
+            /** @description Whether it is in the account's Market Watch. */
             in_market_watch: boolean;
         };
         /** @description A symbol's specification (MT5's `SYMBOL_*` properties), with its mode flags spelled out. */
         SymbolView: {
             name: string;
-            /** @description Whether the terminal could read its properties; when false the rest are empty values. */
+            /** @description Whether its properties could be read; when false the rest are empty values. */
             available: boolean;
             description: string;
             /** Format: int64 */
@@ -2641,8 +2636,8 @@ export interface components {
             trading?: "disabled" | "long_only" | "short_only" | "close_only" | "full" | null | (string & {});
         };
         /**
-         * @description A symbol's latest tick (MT5's `MqlTick`). `time_msc`, `last`, `volume` and `flags` are null from
-         *     terminals on bridges older than 2.02.
+         * @description A symbol's latest tick (MT5's `MqlTick`). `time_msc`, `last`, `volume` and `flags` are null when
+         *     the account does not report them.
          */
         TickView: {
             symbol: string;
@@ -2678,16 +2673,16 @@ export interface components {
         TradeConflict: components["schemas"]["SymbolBusy"] | components["schemas"]["RequestView"];
         /**
          * @description A trade call answered 403 `read_only`: either a refusal (nothing was recorded), or a stored request
-         *     the terminal did not send, for one made just as the terminal logged in.
+         *     that was not sent, for one made just as the account logged in.
          */
         TradeReadOnly: components["schemas"]["ErrorBody"] | components["schemas"]["RequestView"];
         /**
-         * @description A trade call answered 422: either a refusal (nothing was sent or recorded), or a stored request the
-         *     trade server or the terminal rejected (`trade_rejected`).
+         * @description A trade call answered 422: either a refusal (nothing was sent or recorded), or a stored request that
+         *     was rejected (`trade_rejected`).
          */
         TradeRejected: components["schemas"]["ErrorBody"] | components["schemas"]["RequestView"];
         /**
-         * @description MT5's `MqlTradeRequest`, field for field, exactly as recorded to send to the terminal (MT4 accounts
+         * @description MT5's `MqlTradeRequest`, field for field, exactly as recorded to send to the broker (MT4 accounts
          *     too): the request's `state` and `result` say whether it reached the trade server. Fields the call
          *     does not use carry the request's empty values (0, "", `fok`, `gtc`).
          */
@@ -2734,7 +2729,7 @@ export interface components {
             type_time: components["schemas"]["TypeTimeOpen"];
             /**
              * Format: int64
-             * @description Broker server time, seconds since 1970, as the terminal takes it.
+             * @description Broker server time, seconds since 1970.
              */
             expiration: number;
             /**
@@ -2761,7 +2756,7 @@ export interface components {
             comment: string;
         };
         /**
-         * @description MT5's `MqlTradeResult`, as the trade server (or the terminal, refusing to send) answered. MT4 accounts
+         * @description MT5's `MqlTradeResult`, as the trade server answered, or as the request was refused before it was sent. MT4 accounts
          *     answer in the same shape, with MT4's own error in `mt4_error`, and cTrader accounts too, with
          *     cTrader's error in `ctrader_error`.
          */
@@ -2858,12 +2853,12 @@ export interface components {
             ctrader_error_text?: string | null;
         };
         /**
-         * @description A trade call answered 503: either a refusal (the request was not recorded), or a stored request the
-         *     terminal did not send (`not_sent`).
+         * @description A trade call answered 503: either a refusal (the request was not recorded), or a stored request
+         *     that was not sent to the trade server (`not_sent`).
          */
         TradeUnavailable: components["schemas"]["ErrorBody"] | components["schemas"]["RequestView"];
         /**
-         * @description MT5's `ENUM_ORDER_TYPE_TIME`: `gtc` (`ORDER_TIME_GTC`, until cancelled), `day` (`ORDER_TIME_DAY`,
+         * @description MT5's `ENUM_ORDER_TYPE_TIME`: `gtc` (`ORDER_TIME_GTC`, until canceled), `day` (`ORDER_TIME_DAY`,
          *     the trading day), `specified` (`ORDER_TIME_SPECIFIED`, until `expiration`) and `specified_day`
          *     (`ORDER_TIME_SPECIFIED_DAY`, until the end of `expiration`'s day).
          * @enum {string}
@@ -2904,7 +2899,7 @@ export interface components {
              * @enum {string}
              */
             platform: "mt5" | "mt4" | (string & {});
-            /** @description The region its host is in. */
+            /** @description The region the account runs in. */
             region: string;
             /** @description Whether it is a trial account. */
             trial: boolean;
@@ -2913,7 +2908,7 @@ export interface components {
             /** @description What must be paid before the EAs can run again, or `null`. Until then a change that could start them is 402. */
             payment_due: components["schemas"]["EaPaymentDue"] | null;
             /**
-             * @description Its hosted EA status. `unplaced` is an account that takes its runner slot with its first upload.
+             * @description Its hosted EA status. `unplaced` is an account that takes its hosted EA slot with its first upload.
              * @enum {string}
              */
             status: "enabled" | "paused" | "kill_switch" | "billing_hold" | "resource_limit_reached" | "pending_checkout" | "unplaced" | (string & {});
@@ -2928,9 +2923,9 @@ export interface components {
             active_charts: number;
             /** @description Unpaused charts whose EA failed. */
             failed_charts: number;
-            /** @description The terminal's AutoTrading, or `null` when its runner did not answer. */
+            /** @description The terminal's AutoTrading, or `null` when the account did not answer. */
             auto_trading: boolean | null;
-            /** @description Whether its runner could not be read. */
+            /** @description Whether the account's hosted EA state could not be read. */
             runner_unavailable: boolean;
             /** @description Whether its terminal is enabled and reconnecting to the broker. */
             reconnecting: boolean;
@@ -2948,7 +2943,7 @@ export interface components {
              * @enum {string}
              */
             platform: "mt5" | "mt4" | (string & {});
-            /** @description The region its host is in. */
+            /** @description The region the account runs in. */
             region: string;
             /** @description Whether it is a trial account. */
             trial: boolean;
@@ -3019,7 +3014,7 @@ export interface components {
             /** @description The line. */
             message: string;
         };
-        /** @description Where a chart's EA stands, as its runner reports it. */
+        /** @description Where a chart's EA stands, as Brokersocket reports it. */
         EaChartReport: {
             /**
              * @description The chart's state.
@@ -3073,7 +3068,7 @@ export interface components {
             charts: components["schemas"]["EaChart"][];
             /** @description The HTTPS origins it may call with `WebRequest`. */
             urls: string[];
-            /** @description The active build's size in bytes, or `null` from an older runner. */
+            /** @description The active build's size in bytes, or `null` when unavailable. */
             size: number | null;
             /**
              * Format: date-time
@@ -3110,13 +3105,13 @@ export interface components {
             startup: components["schemas"]["EaStartup"] | null;
             /** @description When the terminal last started, or `null`. */
             launch_started_ms: number | null;
-            /** @description The terminal's AutoTrading, or `null` when its runner did not answer. */
+            /** @description The terminal's AutoTrading, or `null` when the account did not answer. */
             auto_trading: boolean | null;
             /** @description Seconds the terminal has been up, or `null`. */
             uptime_seconds: number | null;
             /** @description Whether its terminal is enabled and reconnecting to the broker. */
             reconnecting: boolean;
-            /** @description Whether its runner could not be read. */
+            /** @description Whether the account's hosted EA state could not be read. */
             runner_unavailable: boolean;
             /** @description The account's EAs. */
             files: components["schemas"]["EaFile"][];
@@ -3317,7 +3312,7 @@ export interface components {
             upload: string;
             file: components["schemas"]["EaDataFileRef"];
         };
-        /** @description An answer the gateway at api.brokersocket.com gives before the call reaches the copier and webhook service: a missing or unknown API key, a rate limit, a body that is too large or not JSON, or the service not answering. */
+        /** @description An error response from api.brokersocket.com: a missing or unknown API key, a rate limit, a body that is too large or not JSON, or a temporary outage. */
         GatewayError: {
             /** @description A stable code, such as `rate_limited`. */
             error: string;
@@ -3338,7 +3333,7 @@ export interface components {
                 [key: string]: string[];
             };
         };
-        /** @description An account as the copier sees it: its broker login and the host it runs on. */
+        /** @description An account as the copier sees it: its broker login and where it runs. */
         CopierAccount: {
             /** @description The account's id (`acc_...`). */
             id: string;
@@ -3351,12 +3346,12 @@ export interface components {
              * @enum {string}
              */
             platform: "mt5" | "mt4" | "ctrader" | (string & {});
-            /** @description The region of the account's host, such as `london`. */
+            /** @description The region where the account runs, such as `london`. */
             region: string;
-            /** @description Where the account's host is, such as `London`. */
+            /** @description Where the account runs, such as `London`. */
             location: string;
             /**
-             * @description The kind of host the account runs on.
+             * @description Whether the account runs on shared or dedicated infrastructure.
              * @enum {string}
              */
             host_kind: "shared" | "dedicated" | "internal" | "sandbox" | (string & {});
@@ -3479,20 +3474,20 @@ export interface components {
             /** @description How many times the Follower was resumed (`resume: true`). */
             resume_seq: number;
             /**
-             * @description `same_host` when the Follower runs on the Master's host, otherwise `cross_host`.
+             * @description `same_host` when the Follower runs on the same server as the Master, otherwise `cross_host`.
              * @enum {string}
              */
             hop: "same_host" | "cross_host" | (string & {});
             /**
-             * @description What the Follower's host last reported, or `null` before it has. `equity_protector` appears only in older history (the copier's former daily drawdown limit).
+             * @description What Brokersocket last reported for this Follower, or `null` before it has. `equity_protector` appears only in older history (the copier's former daily drawdown limit).
              * @enum {string|null}
              */
             engine_status: "synced" | "paused" | "conflict" | "spec_drift" | "stalled" | "equity_protector" | "kill_switch" | "billing_hold" | "disconnected" | null | (string & {});
-            /** @description Why, when the host said. */
+            /** @description Why, when Brokersocket reported a reason. */
             engine_reason: string | null;
             /** @description The symbol the status is about, when it is one symbol's. */
             engine_symbol: string | null;
-            /** @description When the host reported the status, in Unix milliseconds. */
+            /** @description When Brokersocket last reported the status, in Unix milliseconds. */
             engine_status_at: number | null;
             symbols: components["schemas"]["CopierSymbolCounts"];
         };
@@ -3511,9 +3506,9 @@ export interface components {
             kill_switch: boolean;
             /** @description When the kill switch was engaged, in Unix milliseconds, or `null` while it is not. */
             kill_switch_at: number | null;
-            /** @description The version of the copier's setup its hosts run, which `applied` compares against. It goes up when the copier is paused or resumed, its kill switch is engaged or lifted, a Follower is added, changed or removed, symbol mappings change, or one of its accounts gets new broker details. A rename alone doesn't raise it. */
+            /** @description The version of the copier's active configuration, which `applied` compares against. It goes up when the copier is paused or resumed, its kill switch is engaged or lifted, a Follower is added, changed or removed, symbol mappings change, or one of its accounts gets new broker details. A rename alone doesn't raise it. */
             revision: number;
-            /** @description `true` once every host the copier involves has taken the current revision. */
+            /** @description `true` once every account in the copier has taken the current revision. */
             applied: boolean;
             master: components["schemas"]["CopierAccount"];
             /** @description Its Followers. */
@@ -3539,11 +3534,11 @@ export interface components {
             kill_switch: boolean;
             /** @description When the kill switch was engaged, in Unix milliseconds, or `null` while it is not. */
             kill_switch_at: number | null;
-            /** @description The version of the copier's setup its hosts run, which `applied` compares against. It goes up when the copier is paused or resumed, its kill switch is engaged or lifted, a Follower is added, changed or removed, symbol mappings change, or one of its accounts gets new broker details. A rename alone doesn't raise it. */
+            /** @description The version of the copier's active configuration, which `applied` compares against. It goes up when the copier is paused or resumed, its kill switch is engaged or lifted, a Follower is added, changed or removed, symbol mappings change, or one of its accounts gets new broker details. A rename alone doesn't raise it. */
             revision: number;
-            /** @description `true` once every host the copier involves has taken the current revision. */
+            /** @description `true` once every account in the copier has taken the current revision. */
             applied: boolean;
-            /** @description The hosts that haven't taken the current revision yet; they are retried until they do. */
+            /** @description The region of each server that hasn't taken the current revision yet; they are retried until they do. */
             pending_hosts: string[];
             master: components["schemas"]["CopierAccount"];
             /** @description Its Followers, up to 20; none once the last one is removed. */
@@ -3614,13 +3609,13 @@ export interface components {
             max_lots: number | null;
             /** @description The sizing factor before contract sizes, or `null` when it can't be known (risk % needs the Master's stop, a ratio both balances). */
             factor: number | null;
-            /** @description `null` when the Master's host didn't answer. */
+            /** @description `null` when the Master didn't answer. */
             master_balance: number | null;
-            /** @description `null` when the Follower's host didn't answer. */
+            /** @description `null` when the Follower didn't answer. */
             follower_balance: number | null;
-            /** @description `null` when the Master's host didn't answer. */
+            /** @description `null` when the Master didn't answer. */
             master_equity: number | null;
-            /** @description `null` when the Follower's host didn't answer. */
+            /** @description `null` when the Follower didn't answer. */
             follower_equity: number | null;
             /** @description `null` while unknown. */
             master_currency: string | null;
@@ -3673,9 +3668,9 @@ export interface components {
              * @enum {string}
              */
             source: "traded" | "fx_major" | "stored" | (string & {});
-            /** @description The Master symbol's specification now, or `null` when its host didn't answer. */
+            /** @description The Master symbol's specification now, or `null` when the Master didn't answer. */
             master_spec: components["schemas"]["CopierSymbolSpec"] | null;
-            /** @description The Follower symbol's specification now, or `null` (unmapped, or its host didn't answer). */
+            /** @description The Follower symbol's specification now, or `null` (unmapped, or the Follower didn't answer). */
             follower_spec: components["schemas"]["CopierSymbolSpec"] | null;
             /** @description The Master symbol's contract when it was mapped, or when you unmapped it. `null` when no match was found. */
             master_fingerprint: components["schemas"]["CopierSymbolFingerprint"] | null;
@@ -3703,7 +3698,7 @@ export interface components {
             /** @description By Master symbol. */
             mappings: components["schemas"]["CopierSymbolMapping"][];
             counts: components["schemas"]["CopierSymbolCounts"];
-            /** @description Every symbol the Follower's broker lists, to map one by hand; empty when its host didn't answer. */
+            /** @description Every symbol the Follower's broker lists, to map one by hand; empty when Brokersocket couldn't reach the Follower. */
             follower_symbols: string[];
             /** @description `false` when the Master's symbols couldn't be read: only stored mappings are returned, new symbols may be missing and `counts` is partial. Read again. */
             master_specs_read: boolean;
@@ -3745,14 +3740,14 @@ export interface components {
             tp: number | null;
             /** @description The floating profit in the account currency. */
             profit: number | null;
-            /** @description The swap charged or paid so far, in the account currency. `profit` doesn't include it. `null` when the terminal doesn't report it. */
+            /** @description The swap charged or paid so far, in the account currency. `profit` doesn't include it. `null` when the broker doesn't report it. */
             swap: number | null;
         };
-        /** @description The Master as its host reports it now. */
+        /** @description The Master's live state. */
         CopierMasterLive: {
             /** @description The Master's account id. */
             account: string;
-            /** @description Whether its terminal is connected to the broker. */
+            /** @description Whether the account is connected to the broker. */
             connected: boolean;
             /** @description `null` while unknown. */
             balance: number | null;
@@ -3765,30 +3760,31 @@ export interface components {
             /** @description Its open positions. */
             positions: components["schemas"]["CopierPosition"][];
             /**
-             * @description How the host learns of the Master's trades: `push` as they happen, or `poll` on a timer on older hosts. `null` when the host didn't say.
+             * @deprecated
+             * @description Deprecated. Always `null`.
              * @enum {string|null}
              */
             feed: "push" | "poll" | null | (string & {});
         };
-        /** @description A symbol the Follower's host is holding back. */
+        /** @description A symbol Brokersocket is holding back on the Follower. */
         CopierSymbolBlock: {
             /** @description The symbol. */
             symbol: string;
             /** @description Why it is held back, such as `conflict`, `spec_drift` or `stalled`. */
             status: string;
-            /** @description More about it, when the host said. */
+            /** @description More about it, when reported. */
             reason: string | null;
         };
-        /** @description A Follower as its host reports it now. */
+        /** @description A Follower's live state. */
         CopierFollowerLive: {
             /** @description The Follower's id (`cf_...`). */
             follower: string;
             /** @description The Follower's account id. */
             account: string;
-            /** @description Whether its terminal is connected to the broker. `false` too when its host didn't answer, or has no word on it yet. */
+            /** @description Whether the account is connected to the broker. `false` too when Brokersocket couldn't reach the account or has no live status for it yet. */
             connected: boolean;
             /**
-             * @description Its copy status. `disconnected` too when its host didn't answer, or has no word on it yet. `equity_protector` appears only in older history (the copier's former daily drawdown limit).
+             * @description Its copy status. `disconnected` too when Brokersocket couldn't reach the Follower, or has no word on it yet. `equity_protector` appears only in older history (the copier's former daily drawdown limit).
              * @enum {string}
              */
             status: "synced" | "paused" | "conflict" | "spec_drift" | "stalled" | "equity_protector" | "kill_switch" | "billing_hold" | "disconnected" | (string & {});
@@ -3796,7 +3792,7 @@ export interface components {
             reason: string | null;
             /** @description The symbol the status is about, when it is one symbol's. */
             symbol: string | null;
-            /** @description Symbols its host is holding back. */
+            /** @description Symbols Brokersocket is holding back on this Follower. */
             symbols: components["schemas"]["CopierSymbolBlock"][];
             /** @description `null` while unknown. */
             balance: number | null;
@@ -3806,29 +3802,29 @@ export interface components {
             currency: string | null;
             /** @description How many copied positions are open. */
             open_positions: number;
-            /** @description How many copies its host holds open, or `null` while unknown (its host didn't answer, or doesn't count them yet). */
+            /** @description How many copies are open on this Follower, or `null` while unknown. */
             open_copies: number | null;
             /** @description Every open position on the account, copied or not. */
             positions: components["schemas"]["CopierPosition"][];
-            /** @description When the host last read the account, in Unix milliseconds. */
+            /** @description When Brokersocket last read the account, in Unix milliseconds. */
             last_snapshot_ms: number | null;
             /**
-             * @description `same_host` when the Follower runs on the Master's host, otherwise `cross_host`.
+             * @description `same_host` when the Follower runs on the same server as the Master, otherwise `cross_host`.
              * @enum {string}
              */
             hop: "same_host" | "cross_host" | (string & {});
         };
-        /** @description A copier's live status, from every host it involves. */
+        /** @description A copier's live status across all accounts it involves. */
         CopierStatus: {
             /** @description The copier's id. */
             copier: string;
-            /** @description The lowest revision the answering hosts hold, or `null` when none answered. */
+            /** @description The lowest revision across the accounts that answered, or `null` when none answered. */
             revision: number | null;
-            /** @description `null` when the Master's host didn't answer. */
+            /** @description `null` when the Master didn't answer. */
             master: components["schemas"]["CopierMasterLive"] | null;
             /** @description Each Follower. */
             followers: components["schemas"]["CopierFollowerLive"][];
-            /** @description The hosts that didn't answer within 3 seconds. */
+            /** @description The region of each server that didn't answer within 3 seconds. */
             unanswered_hosts: string[];
             /** @description When the status was read, in Unix milliseconds. */
             checked_ms: number;
@@ -3862,7 +3858,7 @@ export interface components {
              */
             side: "buy" | "sell" | (string & {});
             /**
-             * @description The Master's side, or `null` from a host from before it was recorded.
+             * @description The Master's side, or `null` for older traces from before it was recorded.
              * @enum {string|null}
              */
             master_side: "buy" | "sell" | null | (string & {});
@@ -3950,7 +3946,7 @@ export interface components {
              */
             side: "buy" | "sell" | (string & {});
             /**
-             * @description The Master's side, or `null` from a host from before it was recorded.
+             * @description The Master's side, or `null` for older traces from before it was recorded.
              * @enum {string|null}
              */
             master_side: "buy" | "sell" | null | (string & {});
@@ -4024,7 +4020,7 @@ export interface components {
             avg_slippage_money: number | null;
             /** @description That currency. */
             currency: string | null;
-            /** @description When a Follower's host last read its account, in Unix milliseconds. */
+            /** @description When Brokersocket last read a Follower's account, in Unix milliseconds. */
             last_snapshot_ms: number | null;
         };
         /** @description A Follower to add. */
@@ -4499,7 +4495,7 @@ export interface components {
          */
         RuleTemplate: "breakeven" | "trailing_stop" | "profit_ladder" | "default_levels" | "max_hold" | "daily_loss" | "daily_profit" | "consistency" | "max_drawdown" | "overtrading" | "session" | "custom";
         /**
-         * @description The rule's status: `locked` while it holds a lock, `attention` when it needs you, `paused` while it is off, `pending` until the account's host has taken the current revision, `suspended` after someone lifted its lock, until `suspended_until`, then `dry_run` (monitor only) or `active`.
+         * @description The rule's status: `locked` while it holds a lock, `attention` when it needs you, `paused` while it is off, `pending` until the account has taken the current revision, `suspended` after someone lifted its lock, until `suspended_until`, then `dry_run` (monitor only) or `active`.
          * @enum {string}
          */
         RuleState: "active" | "dry_run" | "paused" | "locked" | "attention" | "pending" | "suspended" | (string & {});
@@ -4532,7 +4528,7 @@ export interface components {
             /** @description Whether it is the workspace's sandbox account. */
             sandbox: boolean;
         };
-        /** @description The lock a rule holds on its account, as the control plane last recorded it. */
+        /** @description The lock a rule holds on its account, as last recorded. */
         RuleLock: {
             /** @description When the lock was recorded, in RFC 3339. */
             locked_at: string;
@@ -4577,7 +4573,7 @@ export interface components {
             /** @description Every lock holding it, the manual lock and each rule's lock. */
             locks: components["schemas"]["RuleKillSwitchLock"][];
         };
-        /** @description One measured limit of an account rule, as its engine last evaluated it. */
+        /** @description One measured limit of an account rule, as Brokersocket last evaluated it. */
         RuleMeter: {
             /**
              * @description Which limit is measured. `profit_lock` is the daily profit or pullback guard; `losses_in_a_row`, `trades_today`, `open_positions` and `open_lots` are the overtrading limits.
@@ -4606,7 +4602,7 @@ export interface components {
             /** @description Whether the day's start was worked out after the day had begun. */
             estimated: boolean;
         };
-        /** @description Why a rule needs attention, as its engine reports it. */
+        /** @description Why a rule needs attention, as Brokersocket reports it. */
         RuleEngineAttention: {
             /** @description When it first needed attention, in Unix milliseconds. */
             since_ms: number;
@@ -4615,12 +4611,12 @@ export interface components {
             /** @description What it needs attention for. */
             message: string;
         };
-        /** @description One rule as its account's engine last reported it. When the engine does not answer, the control plane fills it in from the stored rule and reports no meters. */
+        /** @description One rule's latest live state. When the account can't be reached, it falls back to the stored rule with no meters. */
         RuleStatus: {
             /** @description The rule's id (`rl_...`). */
             rule: string;
             /**
-             * @description The engine's live state: `watching`, `waiting` for a trigger or data, `dry_run`, `locked`, `suspended` until the next reset after a lift, `attention` or `paused`.
+             * @description The rule's live state: `watching`, `waiting` for a trigger or data, `dry_run`, `locked`, `suspended` until the next reset after a lift, `attention` or `paused`.
              * @enum {string}
              */
             state: "watching" | "waiting" | "dry_run" | "locked" | "suspended" | "attention" | "paused" | (string & {});
@@ -4639,18 +4635,18 @@ export interface components {
             /** @description When the rule last ran, in Unix milliseconds, or `null`. */
             last_run_ms: number | null;
         };
-        /** @description How one account's rules stand now, as its engine answers or as stored when it doesn't. */
+        /** @description How one account's rules stand now, live or as stored when the account didn't answer. */
         RuleAccountStatus: {
             account: components["schemas"]["RuleAccount"];
-            /** @description Whether the account's terminal is connected to the broker. */
+            /** @description Whether the account is connected to the broker. */
             connected: boolean;
-            /** @description The account's currency, or `null` when its host did not answer. */
+            /** @description The account's currency, or `null` when the account did not answer. */
             currency: string | null;
-            /** @description The account's balance, or `null` when its host did not answer. */
+            /** @description The account's balance, or `null` when the account did not answer. */
             balance: number | null;
-            /** @description The account's equity, or `null` when its host did not answer. */
+            /** @description The account's equity, or `null` when the account did not answer. */
             equity: number | null;
-            /** @description Whether the account's host answered. `false`: the figures are empty and the rules are as stored. */
+            /** @description Whether the account answered. `false`: the figures are empty and the rules are as stored. */
             answered: boolean;
             kill_switch: components["schemas"]["RuleKillSwitch"] | null;
             /** @description Each rule's live state. */
@@ -4909,7 +4905,7 @@ export interface components {
             /** @description The buffer share, above 0 and at most 100. */
             buffer_percent: number;
         };
-        /** @description Account trigger: today's profit reaches a share of all profit since `cycle_start` (00:00 in the reset's time zone, today included). With `p = percent × buffer_percent / 10000`, the cap is `p × C / (1 - p)`, where `C` is realised profit since `cycle_start` before today. `C <= 0` means no cap yet. `percent` is above 0 and below 100; `buffer_percent` is above 0 and at most 100. */
+        /** @description Account trigger: today's profit reaches a share of all profit since `cycle_start` (00:00 in the reset's time zone, today included). With `p = percent × buffer_percent / 10000`, the cap is `p × C / (1 - p)`, where `C` is realized profit since `cycle_start` before today. `C <= 0` means no cap yet. `percent` is above 0 and below 100; `buffer_percent` is above 0 and at most 100. */
         RuleWhenConsistencyDynamic: {
             /**
              * @description Always `consistency_dynamic`.
@@ -4979,7 +4975,7 @@ export interface components {
         };
         /** @description When a rule acts: a position trigger for position rules, or an account trigger for account rules. */
         RuleTrigger: components["schemas"]["RuleWhenOpened"] | components["schemas"]["RuleWhenProfit"] | components["schemas"]["RuleWhenHeld"] | components["schemas"]["RuleWhenDailyLoss"] | components["schemas"]["RuleWhenDailyProfit"] | components["schemas"]["RuleWhenDailyProfitPullback"] | components["schemas"]["RuleWhenConsistencyTarget"] | components["schemas"]["RuleWhenConsistencyDynamic"] | components["schemas"]["RuleWhenMaxDrawdown"] | components["schemas"]["RuleWhenOvertrading"] | components["schemas"]["RuleWhenSession"];
-        /** @description Position action: moves the stop loss to entry plus `offset` in the position's favour, once. It never moves a stop further against the position. */
+        /** @description Position action: moves the stop loss to entry plus `offset` in the position's favor, once. It never moves a stop further against the position. */
         RuleActionBreakeven: {
             /**
              * @description Always `breakeven`.
@@ -5127,7 +5123,7 @@ export interface components {
             /** @description Rises with each edit of its definition; pausing does not raise it. */
             version: number;
             status: components["schemas"]["RuleState"];
-            /** @description Whether the account's host has taken the current rules revision. */
+            /** @description Whether the account has taken the current rules revision. */
             applied: boolean;
             lock: components["schemas"]["RuleLock"] | null;
             /** @description When the rule acts again after someone lifted its lock, in RFC 3339, or `null` when it is not suspended. A `max_drawdown` rule is never suspended. */
@@ -5340,7 +5336,7 @@ export interface components {
             /** @description When the rule acts again after someone lifted the lock, in Unix milliseconds, or `null`. */
             suspended_until_ms: number | null;
         };
-        /** @description One rule event from the Execution log: what a rule did or reported, as its engine journaled it. Kept 90 days. */
+        /** @description One rule event from the Execution log: what a rule did or reported. Kept 90 days. */
         RuleExecution: {
             /** @description The event's id. Use it for `GET /v1/rules/executions/{execution}`. */
             id: string;
@@ -5412,7 +5408,7 @@ export interface components {
             retcode_name: string | null;
             /** @description The trade request's id, or `null`. */
             request: string | null;
-            /** @description When the engine acted, in Unix milliseconds, or `null`. */
+            /** @description When Brokersocket acted, in Unix milliseconds, or `null`. */
             engine_ms: number | null;
             /** @description When the broker answered, in Unix milliseconds, or `null`. */
             broker_ms: number | null;
@@ -5573,7 +5569,7 @@ export interface components {
             entry_price: number | null;
             /** @description The average exit price, or `null` while nothing is closed. */
             exit_price: number | null;
-            /** @description The realised profit or loss, `fees` included. */
+            /** @description The realized profit or loss, `fees` included. */
             net: number;
             /** @description Commission, swap and fees, negative when they cost money. */
             fees: number;
@@ -5584,7 +5580,7 @@ export interface components {
             /** @description What the trade risked, in the account's currency, or `null` when it has no risk. */
             risk: number | null;
             /**
-             * @description Where `risk` comes from. `auto` is measured from the first stop loss the broker had within a minute of the entry, so no one can choose it afterwards. `edited` was entered by the trader. `r` uses either one. Verified R counts only trades with `verified` true and `risk_source` `auto`: a risk entered by hand never counts towards it. `null` when there is no risk.
+             * @description Where `risk` comes from. `auto` is measured from the first stop loss the broker had within a minute of the entry, so no one can choose it afterward. `edited` was entered by the trader. `r` uses either one. Verified R counts only trades with `verified` true and `risk_source` `auto`: a risk entered by hand never counts toward it. `null` when there is no risk.
              * @enum {string|null}
              */
             risk_source: "auto" | "edited" | null | (string & {});
@@ -5773,7 +5769,7 @@ export interface components {
             entry_price: number | null;
             /** @description The average exit price, or `null` while nothing is closed. */
             exit_price: number | null;
-            /** @description The realised profit or loss, `fees` included. */
+            /** @description The realized profit or loss, `fees` included. */
             net: number;
             /** @description Commission, swap and fees, negative when they cost money. */
             fees: number;
@@ -5784,7 +5780,7 @@ export interface components {
             /** @description What the trade risked, in the account's currency, or `null` when it has no risk. */
             risk: number | null;
             /**
-             * @description Where `risk` comes from. `auto` is measured from the first stop loss the broker had within a minute of the entry, so no one can choose it afterwards. `edited` was entered by the trader. `r` uses either one. Verified R counts only trades with `verified` true and `risk_source` `auto`: a risk entered by hand never counts towards it. `null` when there is no risk.
+             * @description Where `risk` comes from. `auto` is measured from the first stop loss the broker had within a minute of the entry, so no one can choose it afterward. `edited` was entered by the trader. `r` uses either one. Verified R counts only trades with `verified` true and `risk_source` `auto`: a risk entered by hand never counts toward it. `null` when there is no risk.
              * @enum {string|null}
              */
             risk_source: "auto" | "edited" | null | (string & {});
@@ -6005,9 +6001,9 @@ export interface components {
             id: string;
             /** @description What it says. */
             label: string;
-            /** @description Whether it was ticked on this date. */
+            /** @description Whether it was checked off on this date. */
             done: boolean;
-            /** @description Whether it has left the routine since. It still shows on the dates it was ticked. */
+            /** @description Whether it has left the routine since. It still shows on the dates it was checked off. */
             archived: boolean;
         };
         /** @description The trader's notes on a date, empty strings when there are none. */
@@ -6196,7 +6192,7 @@ export interface components {
             /** @description The distance, above 0. */
             value: number;
         };
-        /** @description Position action: moves the stop loss to entry plus `offset` in the position's favour, once. It never moves a stop further against the position. */
+        /** @description Position action: moves the stop loss to entry plus `offset` in the position's favor, once. It never moves a stop further against the position. */
         RuleActionBreakevenOpen: {
             /**
              * @description Always `breakeven`.
@@ -6462,7 +6458,7 @@ export interface components {
             value: number;
         };
         /**
-         * @description MT5's `ENUM_ORDER_TYPE_TIME`: `gtc` (`ORDER_TIME_GTC`, until cancelled), `day` (`ORDER_TIME_DAY`,
+         * @description MT5's `ENUM_ORDER_TYPE_TIME`: `gtc` (`ORDER_TIME_GTC`, until canceled), `day` (`ORDER_TIME_DAY`,
          *     the trading day), `specified` (`ORDER_TIME_SPECIFIED`, until `expiration`) and `specified_day`
          *     (`ORDER_TIME_SPECIFIED_DAY`, until the end of `expiration`'s day).
          * @enum {string}
@@ -6470,7 +6466,7 @@ export interface components {
         TypeTimeOpen: "gtc" | "day" | "specified" | "specified_day" | (string & {});
         /**
          * @description MT5's `ENUM_ORDER_TYPE_FILLING`: `fok` (`ORDER_FILLING_FOK`, all or nothing), `ioc`
-         *     (`ORDER_FILLING_IOC`, what is available now, the rest cancelled), `return` (`ORDER_FILLING_RETURN`,
+         *     (`ORDER_FILLING_IOC`, what is available now, the rest canceled), `return` (`ORDER_FILLING_RETURN`,
          *     what is available now, the rest left as an order) and `boc` (`ORDER_FILLING_BOC`, book or cancel).
          *     Each symbol allows its own modes: see `filling_modes` on the symbol.
          * @enum {string}
@@ -6534,7 +6530,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -6546,8 +6542,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -6557,7 +6553,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `engine_timeout`: The account's engine did not answer within 30 seconds. */
+            /** @description - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`. */
             504: {
                 headers: {
                     [name: string]: unknown;
@@ -6610,7 +6606,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -6622,9 +6618,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -6637,8 +6633,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -6713,7 +6709,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, or is a cTrader account connected with read-only access, so it can never trade. Nothing was sent, and sending it again changes nothing until the account has its trading (master) password, or its cTrader ID is connected again with trading access. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6736,7 +6732,7 @@ export interface operations {
             };
             /**
              * @description - `symbol_busy`: An earlier request on the same symbol that this one would conflict with has no outcome yet (`blocking` lists them). Nothing was sent (`not_sent`). One still waiting for the trade server clears within seconds: retry after `Retry-After`. An `unknown` one blocks until its outcome is known: look it up instead of retrying.
-             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
+             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the account's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
              */
             409: {
                 headers: {
@@ -6749,12 +6745,12 @@ export interface operations {
                 };
             };
             /**
-             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
+             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code.
              *     - `not_supported_on_mt4`: The account is MT4 and the request uses something MT4 cannot do: an order check, a stop-limit order or price, or an expiry at the day's end.
              *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
              *     - `magic_reserved`: `magic` is in a range Brokersocket keeps for its own orders: 2^52 to 2^53 - 1 on MT5 and cTrader, and 2000000000 to 2147483647 on MT4. Nothing was sent.
-             *     - `filling_unavailable`: An MT5 order or close without `type_filling` whose symbol's details the terminal could not read (a pending order as well as a market order or close), or a market order or close whose symbol leaves no filling mode to pick: market execution with neither `fok` nor `ioc` allowed. Nothing was sent: name `type_filling`.
-             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `filling_unavailable`: An MT5 order or close without `type_filling` whose symbol's details could not be read (a pending order as well as a market order or close), or a market order or close whose symbol leaves no filling mode to pick: market execution with neither `fok` nor `ioc` allowed. Nothing was sent: name `type_filling`.
+             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -6766,7 +6762,7 @@ export interface operations {
             };
             /**
              * @description - `kill_switch_engaged`: The account's kill switch is engaged: new orders and changes to pending orders are refused until it is lifted. When an automation rule engaged it, the message names the rule and when it lifts. Nothing was sent.
-             *     - `rule_blocked`: An automation rule on the account limits how much it may take on, and this order would go past it. The message names the rule and its limit. Closing positions, cancelling orders and setting stops still work. Nothing was sent.
+             *     - `rule_blocked`: An automation rule on the account limits how much it may take on, and this order would go past it. The message names the rule and its limit. Closing positions, canceling orders and setting stops still work. Nothing was sent.
              *     - `billing_hold`: The account is close-only because the workspace's payment is overdue: new orders and changes to pending orders are refused until the payment goes through (update the card on the dashboard's Billing page). Lifting the kill switch doesn't lift it. Nothing was sent.
              */
             423: {
@@ -6777,7 +6773,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -6789,13 +6785,13 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
-             *     - `account_restarting`: The account's terminal is being replaced. Nothing was sent; try again in a minute.
-             *     - `terminal_error`: The terminal did not give the answer asked for.
-             *     - `not_sent`: The terminal did not send the request, for example `busy` with 1,000 trades already waiting for the trade server (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
+             *     - `account_restarting`: The account is restarting. Nothing was sent; try again in a minute.
+             *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
+             *     - `not_sent`: The request was not sent to the trade server, for example `busy` with 1,000 of the account's trades already waiting for it (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -6806,8 +6802,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -6878,10 +6874,10 @@ export interface operations {
                 };
             };
             /**
-             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
+             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code.
              *     - `not_supported_on_mt4`: The account is MT4 and the request uses something MT4 cannot do: an order check, a stop-limit order or price, or an expiry at the day's end.
              *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
-             *     - `filling_unavailable`: An MT5 order or close without `type_filling` whose symbol's details the terminal could not read (a pending order as well as a market order or close), or a market order or close whose symbol leaves no filling mode to pick: market execution with neither `fok` nor `ioc` allowed. Nothing was sent: name `type_filling`.
+             *     - `filling_unavailable`: An MT5 order or close without `type_filling` whose symbol's details could not be read (a pending order as well as a market order or close), or a market order or close whose symbol leaves no filling mode to pick: market execution with neither `fok` nor `ioc` allowed. Nothing was sent: name `type_filling`.
              */
             422: {
                 headers: {
@@ -6891,7 +6887,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -6903,12 +6899,12 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
-             *     - `bad_command`: The terminal refused the command, for example a negative `expiration`, or a history range the terminal can't select.
-             *     - `terminal_error`: The terminal did not give the answer asked for.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
+             *     - `bad_command`: A value in the request can't be used, for example a negative `expiration`, or a history range that can't be selected.
+             *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -6921,8 +6917,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -6977,12 +6973,14 @@ export interface operations {
                     "application/json": components["schemas"]["RequestView"];
                 };
             };
-            /** @description The ticket in the path is not a whole number. No body. */
+            /** @description - `invalid_request`: The ticket in the path is not a whole number. Nothing was sent. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /**
              * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
@@ -6996,7 +6994,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, or is a cTrader account connected with read-only access, so it can never trade. Nothing was sent, and sending it again changes nothing until the account has its trading (master) password, or its cTrader ID is connected again with trading access. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7007,7 +7005,7 @@ export interface operations {
             };
             /**
              * @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same.
-             *     - `no_such_order`: The account has no pending order with that ticket (read fresh from the terminal).
+             *     - `no_such_order`: The account has no pending order with that ticket (read fresh).
              */
             404: {
                 headers: {
@@ -7019,7 +7017,7 @@ export interface operations {
             };
             /**
              * @description - `symbol_busy`: An earlier request on the same symbol that this one would conflict with has no outcome yet (`blocking` lists them). Nothing was sent (`not_sent`). One still waiting for the trade server clears within seconds: retry after `Retry-After`. An `unknown` one blocks until its outcome is known: look it up instead of retrying.
-             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
+             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the account's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
              */
             409: {
                 headers: {
@@ -7032,8 +7030,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
-             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code.
+             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -7043,7 +7041,7 @@ export interface operations {
                     "application/json": components["schemas"]["TradeRejected"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -7055,12 +7053,12 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
-             *     - `account_restarting`: The account's terminal is being replaced. Nothing was sent; try again in a minute.
-             *     - `not_sent`: The terminal did not send the request, for example `busy` with 1,000 trades already waiting for the trade server (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
+             *     - `account_restarting`: The account is restarting. Nothing was sent; try again in a minute.
+             *     - `not_sent`: The request was not sent to the trade server, for example `busy` with 1,000 of the account's trades already waiting for it (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -7071,8 +7069,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -7139,12 +7137,14 @@ export interface operations {
                     "application/json": components["schemas"]["RequestView"];
                 };
             };
-            /** @description The ticket in the path is not a whole number. No body. */
+            /** @description - `invalid_request`: The ticket in the path is not a whole number. Nothing was sent. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /**
              * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
@@ -7158,7 +7158,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, or is a cTrader account connected with read-only access, so it can never trade. Nothing was sent, and sending it again changes nothing until the account has its trading (master) password, or its cTrader ID is connected again with trading access. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7169,7 +7169,7 @@ export interface operations {
             };
             /**
              * @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same.
-             *     - `no_such_order`: The account has no pending order with that ticket (read fresh from the terminal).
+             *     - `no_such_order`: The account has no pending order with that ticket (read fresh).
              */
             404: {
                 headers: {
@@ -7181,7 +7181,7 @@ export interface operations {
             };
             /**
              * @description - `symbol_busy`: An earlier request on the same symbol that this one would conflict with has no outcome yet (`blocking` lists them). Nothing was sent (`not_sent`). One still waiting for the trade server clears within seconds: retry after `Retry-After`. An `unknown` one blocks until its outcome is known: look it up instead of retrying.
-             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
+             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the account's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
              */
             409: {
                 headers: {
@@ -7194,10 +7194,10 @@ export interface operations {
                 };
             };
             /**
-             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
+             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code.
              *     - `not_supported_on_mt4`: The account is MT4 and the request uses something MT4 cannot do: an order check, a stop-limit order or price, or an expiry at the day's end.
              *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
-             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -7219,7 +7219,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -7231,12 +7231,12 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
-             *     - `account_restarting`: The account's terminal is being replaced. Nothing was sent; try again in a minute.
-             *     - `not_sent`: The terminal did not send the request, for example `busy` with 1,000 trades already waiting for the trade server (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
+             *     - `account_restarting`: The account is restarting. Nothing was sent; try again in a minute.
+             *     - `not_sent`: The request was not sent to the trade server, for example `busy` with 1,000 of the account's trades already waiting for it (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -7247,8 +7247,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -7302,7 +7302,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -7314,9 +7314,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -7329,8 +7329,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -7373,7 +7373,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Each close (and with `cancel_pending`, each cancellation) recorded and sent, with the terminal's answer and, for a close, what it realised so far; the positions (and orders) nothing reached the broker for, with why; and how many positions (and pending orders) are still open afterwards. */
+            /** @description Each close (and with `cancel_pending`, each cancellation) recorded and sent, with the answer to it and, for a close, what it realized so far; the positions (and orders) nothing reached the broker for, with why; and how many positions (and pending orders) are still open afterward. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7394,7 +7394,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, or is a cTrader account connected with read-only access, so it can never trade. Nothing was sent, and sending it again changes nothing until the account has its trading (master) password, or its cTrader ID is connected again with trading access. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7422,7 +7422,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
+             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code.
              *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
              *     - `idempotency_key_reused`: The `Idempotency-Key` was used before for a close-all with another body (other filters, or another `cancel_pending`, `deviation`, `comment` or `type_filling`). Nothing was sent: send the same body, or use a new key.
              */
@@ -7434,7 +7434,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -7446,9 +7446,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -7459,8 +7459,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -7525,12 +7525,14 @@ export interface operations {
                     "application/json": components["schemas"]["RequestView"];
                 };
             };
-            /** @description The ticket in the path is not a whole number. No body. */
+            /** @description - `invalid_request`: The ticket in the path is not a whole number. Nothing was sent. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /**
              * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
@@ -7544,7 +7546,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, or is a cTrader account connected with read-only access, so it can never trade. Nothing was sent, and sending it again changes nothing until the account has its trading (master) password, or its cTrader ID is connected again with trading access. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7555,7 +7557,7 @@ export interface operations {
             };
             /**
              * @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same.
-             *     - `no_such_position`: The account has no open position with that ticket (read fresh from the terminal).
+             *     - `no_such_position`: The account has no open position with that ticket (read fresh).
              */
             404: {
                 headers: {
@@ -7567,7 +7569,7 @@ export interface operations {
             };
             /**
              * @description - `symbol_busy`: An earlier request on the same symbol that this one would conflict with has no outcome yet (`blocking` lists them). Nothing was sent (`not_sent`). One still waiting for the trade server clears within seconds: retry after `Retry-After`. An `unknown` one blocks until its outcome is known: look it up instead of retrying.
-             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
+             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the account's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
              */
             409: {
                 headers: {
@@ -7580,8 +7582,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
-             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code.
+             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -7591,7 +7593,7 @@ export interface operations {
                     "application/json": components["schemas"]["TradeRejected"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -7603,12 +7605,12 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
-             *     - `account_restarting`: The account's terminal is being replaced. Nothing was sent; try again in a minute.
-             *     - `not_sent`: The terminal did not send the request, for example `busy` with 1,000 trades already waiting for the trade server (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
+             *     - `account_restarting`: The account is restarting. Nothing was sent; try again in a minute.
+             *     - `not_sent`: The request was not sent to the trade server, for example `busy` with 1,000 of the account's trades already waiting for it (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -7619,8 +7621,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -7684,12 +7686,14 @@ export interface operations {
                     "application/json": components["schemas"]["RequestView"];
                 };
             };
-            /** @description The ticket in the path is not a whole number. No body. */
+            /** @description - `invalid_request`: The ticket in the path is not a whole number. Nothing was sent. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /**
              * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
@@ -7703,7 +7707,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, or is a cTrader account connected with read-only access, so it can never trade. Nothing was sent, and sending it again changes nothing until the account has its trading (master) password, or its cTrader ID is connected again with trading access. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7714,7 +7718,7 @@ export interface operations {
             };
             /**
              * @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same.
-             *     - `no_such_position`: The account has no open position with that ticket (read fresh from the terminal).
+             *     - `no_such_position`: The account has no open position with that ticket (read fresh).
              *     - `no_such_symbol`: The broker has no symbol by that name.
              */
             404: {
@@ -7727,7 +7731,7 @@ export interface operations {
             };
             /**
              * @description - `symbol_busy`: An earlier request on the same symbol that this one would conflict with has no outcome yet (`blocking` lists them). Nothing was sent (`not_sent`). One still waiting for the trade server clears within seconds: retry after `Retry-After`. An `unknown` one blocks until its outcome is known: look it up instead of retrying.
-             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
+             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the account's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
              */
             409: {
                 headers: {
@@ -7740,11 +7744,11 @@ export interface operations {
                 };
             };
             /**
-             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
+             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code.
              *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
              *     - `magic_reserved`: `magic` is in a range Brokersocket keeps for its own orders: 2^52 to 2^53 - 1 on MT5 and cTrader, and 2000000000 to 2147483647 on MT4. Nothing was sent.
-             *     - `filling_unavailable`: An MT5 order or close without `type_filling` whose symbol's details the terminal could not read (a pending order as well as a market order or close), or a market order or close whose symbol leaves no filling mode to pick: market execution with neither `fok` nor `ioc` allowed. Nothing was sent: name `type_filling`.
-             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `filling_unavailable`: An MT5 order or close without `type_filling` whose symbol's details could not be read (a pending order as well as a market order or close), or a market order or close whose symbol leaves no filling mode to pick: market execution with neither `fok` nor `ioc` allowed. Nothing was sent: name `type_filling`.
+             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -7754,7 +7758,7 @@ export interface operations {
                     "application/json": components["schemas"]["TradeRejected"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -7766,13 +7770,13 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
-             *     - `account_restarting`: The account's terminal is being replaced. Nothing was sent; try again in a minute.
-             *     - `terminal_error`: The terminal did not give the answer asked for.
-             *     - `not_sent`: The terminal did not send the request, for example `busy` with 1,000 trades already waiting for the trade server (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
+             *     - `account_restarting`: The account is restarting. Nothing was sent; try again in a minute.
+             *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
+             *     - `not_sent`: The request was not sent to the trade server, for example `busy` with 1,000 of the account's trades already waiting for it (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -7783,8 +7787,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -7848,12 +7852,14 @@ export interface operations {
                     "application/json": components["schemas"]["RequestView"];
                 };
             };
-            /** @description The ticket in the path is not a whole number. No body. */
+            /** @description - `invalid_request`: The ticket in the path is not a whole number. Nothing was sent. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
             /**
              * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
@@ -7867,7 +7873,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, or is a cTrader account connected with read-only access, so it can never trade. Nothing was sent, and sending it again changes nothing until the account has its trading (master) password, or its cTrader ID is connected again with trading access. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7878,7 +7884,7 @@ export interface operations {
             };
             /**
              * @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same.
-             *     - `no_such_position`: The account has no open position with that ticket (read fresh from the terminal).
+             *     - `no_such_position`: The account has no open position with that ticket (read fresh).
              */
             404: {
                 headers: {
@@ -7890,7 +7896,7 @@ export interface operations {
             };
             /**
              * @description - `symbol_busy`: An earlier request on the same symbol that this one would conflict with has no outcome yet (`blocking` lists them). Nothing was sent (`not_sent`). One still waiting for the trade server clears within seconds: retry after `Retry-After`. An `unknown` one blocks until its outcome is known: look it up instead of retrying.
-             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the terminal's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
+             *     - `not_executed`: The key's request was `unknown`, and was settled as never executed (it never reached the trade server): by the account's own records, or by the account's owner after checking the broker (`settlement` says which). An owner's finding can be wrong: check positions and history before sending a new request, with a new `Idempotency-Key`.
              */
             409: {
                 headers: {
@@ -7903,9 +7909,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
+             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code.
              *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
-             *     - `trade_rejected`: The trade server rejected the request, or the terminal refused to send it: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -7915,7 +7921,7 @@ export interface operations {
                     "application/json": components["schemas"]["TradeRejected"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -7927,12 +7933,12 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
-             *     - `account_restarting`: The account's terminal is being replaced. Nothing was sent; try again in a minute.
-             *     - `not_sent`: The terminal did not send the request, for example `busy` with 1,000 trades already waiting for the trade server (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
+             *     - `account_restarting`: The account is restarting. Nothing was sent; try again in a minute.
+             *     - `not_sent`: The request was not sent to the trade server, for example `busy` with 1,000 of the account's trades already waiting for it (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -7943,8 +7949,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -8006,7 +8012,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -8018,8 +8024,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -8029,7 +8035,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `engine_timeout`: The account's engine did not answer within 30 seconds. */
+            /** @description - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`. */
             504: {
                 headers: {
                     [name: string]: unknown;
@@ -8082,7 +8088,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -8094,11 +8100,11 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `terminal_error`: The terminal did not give the answer asked for.
-             *     - `symbol_too_large`: One symbol's entry is too large for the terminal to list.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
+             *     - `symbol_too_large`: One of the account's symbols has too much detail to list.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -8111,8 +8117,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -8174,7 +8180,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -8186,10 +8192,10 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `terminal_error`: The terminal did not give the answer asked for.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -8202,8 +8208,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -8265,7 +8271,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -8277,11 +8283,11 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `terminal_error`: The terminal did not give the answer asked for.
-             *     - `no_price`: The terminal has no price for the symbol yet (it waited 2 seconds).
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
+             *     - `no_price`: There is no price for the symbol yet (the call waited 2 seconds for one).
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -8294,8 +8300,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -8380,8 +8386,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
-             *     - `history_limit`: The range starts before the oldest bar the terminal keeps. The message says what it keeps: ask for a later range.
+             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code.
+             *     - `history_limit`: The range starts before the oldest bar available: ask for a later range.
              */
             422: {
                 headers: {
@@ -8391,7 +8397,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -8403,14 +8409,14 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `bridge_outdated`: The account's terminal runs an older bridge without this call: restart the account to update it. Nothing was sent.
-             *     - `bad_command`: The terminal refused the command, for example a negative `expiration`, or a history range the terminal can't select.
-             *     - `history_syncing`: The terminal is still loading the symbol's history for that bar size from the broker (the first ask for it starts the download). Ask again after `Retry-After`.
-             *     - `symbol_unavailable`: The terminal could not add the symbol to Market Watch, so it has no bars for it. Nothing was done.
-             *     - `terminal_error`: The terminal did not give the answer asked for.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
+             *     - `bad_command`: A value in the request can't be used, for example a negative `expiration`, or a history range that can't be selected.
+             *     - `history_syncing`: The history asked for is still loading from the broker (for bars, the first ask for a symbol and bar size starts the download). Ask again after `Retry-After` seconds, or in a few seconds when it is left out.
+             *     - `symbol_unavailable`: The symbol could not be added to the account's Market Watch, so there are no bars for it. Nothing was done.
+             *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -8423,8 +8429,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -8490,7 +8496,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
+             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code.
              *     - `range_too_large`: The history range holds more than one answer can carry: ask for a shorter range.
              */
             422: {
@@ -8501,7 +8507,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -8513,11 +8519,11 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `bad_command`: The terminal refused the command, for example a negative `expiration`, or a history range the terminal can't select.
-             *     - `terminal_error`: The terminal did not give the answer asked for.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `bad_command`: A value in the request can't be used, for example a negative `expiration`, or a history range that can't be selected.
+             *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -8530,8 +8536,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -8597,7 +8603,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent.
+             * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code.
              *     - `range_too_large`: The history range holds more than one answer can carry: ask for a shorter range.
              */
             422: {
@@ -8608,7 +8614,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -8620,11 +8626,11 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account's terminal is not connected to the engine (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
-             *     - `bad_command`: The terminal refused the command, for example a negative `expiration`, or a history range the terminal can't select.
-             *     - `terminal_error`: The terminal did not give the answer asked for.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             *     - `bad_command`: A value in the request can't be used, for example a negative `expiration`, or a history range that can't be selected.
+             *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -8637,8 +8643,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `terminal_timeout`: The account's terminal did not answer within 5 seconds.
-             *     - `engine_timeout`: The account's engine did not answer within 30 seconds.
+             * @description - `terminal_timeout`: The account did not answer within 5 seconds.
+             *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
             504: {
                 headers: {
@@ -8692,7 +8698,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -8704,8 +8710,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -8715,7 +8721,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `engine_timeout`: The account's engine did not answer within 30 seconds. */
+            /** @description - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`. */
             504: {
                 headers: {
                     [name: string]: unknown;
@@ -8747,7 +8753,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The switch is engaged; each request it sent, with the terminal's answer (and for a close, what it realised so far), and whether the account is now flat. */
+            /** @description The switch is engaged; each request it sent, with the answer to it (and for a close, what it realized so far), and whether the account is now flat. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8768,7 +8774,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `read_only`: The account is logged in with an investor (read-only) password, which can never trade. Nothing was sent, and sending it again changes nothing until the account's password is changed to its trading (master) password. */
+            /** @description - `read_only`: The account is logged in with an investor (read-only) password, or is a cTrader account connected with read-only access, so it can never trade. Nothing was sent, and sending it again changes nothing until the account has its trading (master) password, or its cTrader ID is connected again with trading access. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8786,7 +8792,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. */
+            /** @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8795,7 +8801,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -8807,10 +8813,10 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`, with `kill_switch`: the switch is engaged (and stays engaged), but the terminal stopped answering: no position was closed, though pending orders may already have been deleted. Engage it again once the terminal is connected; a sweep also runs when it reconnects.
-             *     - `hosted_ea_not_stopped`: The account runs Hosted EAs, which stop before its kill switch engages, and they could not be stopped. Unlike `account_not_connected`, the switch is not engaged: nothing was blocked, deleted or closed, and the EAs may still be trading. Engage it again shortly.
-             *     - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `account_not_connected`, with `kill_switch`: the switch is engaged (and stays engaged), but the account stopped answering: no position was closed, though pending orders may already have been deleted. Engage it again once the account is connected; it also closes what is left when the account reconnects.
+             *     - `hosted_ea_not_stopped`: The account runs Hosted EAs, which must stop before its kill switch closes anything, and they could not be stopped. The switch is engaged and blocks new orders, but the EAs may still trade and nothing was canceled or closed. Engage it again shortly to stop them and close what is open.
+             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -8820,7 +8826,7 @@ export interface operations {
                     "application/json": components["schemas"]["KillSwitchUnavailable"];
                 };
             };
-            /** @description - `engine_timeout`: The account's engine did not answer within 30 seconds. */
+            /** @description - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`. */
             504: {
                 headers: {
                     [name: string]: unknown;
@@ -8873,7 +8879,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. */
+            /** @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8882,7 +8888,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account's terminal, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
+            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Whole seconds to wait before sending the call again, at least 1. */
@@ -8894,8 +8900,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `engine_busy`: The account's host has as many calls in progress as it takes (for reads from its accounts' terminals, 192 at once). Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: The account's engine host is not connected to Brokersocket, or disconnected while the call waited. A trade it already had is still settled: look it up.
+             * @description - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
+             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
             503: {
                 headers: {
@@ -8905,7 +8911,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description - `engine_timeout`: The account's engine did not answer within 30 seconds. */
+            /** @description - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`. */
             504: {
                 headers: {
                     [name: string]: unknown;
@@ -8946,7 +8952,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -8958,8 +8964,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -9013,7 +9019,7 @@ export interface operations {
                     "application/json": components["schemas"]["Copier"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9073,7 +9079,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -9085,8 +9091,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -9172,7 +9178,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -9184,8 +9190,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -9233,7 +9239,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9242,7 +9248,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -9254,8 +9260,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -9291,7 +9297,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierDeleted"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9312,7 +9318,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9339,7 +9345,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -9351,8 +9357,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -9398,7 +9404,7 @@ export interface operations {
                     "application/json": components["schemas"]["Copier"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9419,7 +9425,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9449,7 +9455,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -9461,8 +9467,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -9498,7 +9504,7 @@ export interface operations {
                     "application/json": components["schemas"]["Copier"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9519,7 +9525,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9546,7 +9552,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -9558,8 +9564,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -9595,7 +9601,7 @@ export interface operations {
                     "application/json": components["schemas"]["Copier"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9616,7 +9622,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9643,7 +9649,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -9655,8 +9661,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -9707,7 +9713,7 @@ export interface operations {
                     "application/json": components["schemas"]["Copier"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9728,7 +9734,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: In this workspace, no such copier, no such account: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            /** @description - `not_found`: In this workspace, no such copier, no such account: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9767,7 +9773,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -9779,8 +9785,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -9821,7 +9827,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierFollowerRemoved"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9842,7 +9848,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9869,7 +9875,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -9881,8 +9887,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -9939,7 +9945,7 @@ export interface operations {
                     "application/json": components["schemas"]["Copier"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9960,7 +9966,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier, no such account: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier, no such account: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9990,7 +9996,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -10002,8 +10008,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -10056,7 +10062,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier, no such account: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier, no such account: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10065,7 +10071,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -10077,8 +10083,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -10144,7 +10150,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierFollowerSymbols"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -10165,7 +10171,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier, no such account: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier, no such account: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10195,7 +10201,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -10207,9 +10213,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: An account's host didn't answer, so the symbols can't be checked. Nothing was saved.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `host_unavailable`: Brokersocket couldn't reach one of the accounts, so the symbols can't be checked. Nothing was saved.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -10250,7 +10256,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierFollowerSymbols"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -10271,7 +10277,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier, no such account: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            /** @description - `not_found`: In this workspace, no such copier, no such Follower (`cf_...`) of this copier, no such account: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10298,7 +10304,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -10310,8 +10316,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -10359,7 +10365,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10368,7 +10374,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -10380,8 +10386,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -10455,7 +10461,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10473,7 +10479,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -10485,8 +10491,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -10539,7 +10545,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: In this workspace, no such copier, no such trace of this copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            /** @description - `not_found`: In this workspace, no such copier, no such trace of this copier: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10548,7 +10554,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -10560,8 +10566,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -10620,7 +10626,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. From the gateway, "No such route." for an id with anything but letters, digits, `_` and `-`. */
+            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10638,7 +10644,7 @@ export interface operations {
                     "application/json": components["schemas"]["CopierRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -10650,8 +10656,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the copier service, or it didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
              */
             503: {
                 headers: {
@@ -10693,7 +10699,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -10705,8 +10711,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
              */
             503: {
                 headers: {
@@ -10751,7 +10757,7 @@ export interface operations {
                     "application/json": components["schemas"]["Webhook"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -10799,7 +10805,7 @@ export interface operations {
                     "application/json": components["schemas"]["WebhookRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -10811,8 +10817,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
              */
             503: {
                 headers: {
@@ -10860,7 +10866,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets `not_found` ("No such route."). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10869,7 +10875,7 @@ export interface operations {
                     "application/json": components["schemas"]["WebhookRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -10881,8 +10887,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
              */
             503: {
                 headers: {
@@ -10918,7 +10924,7 @@ export interface operations {
                     "application/json": components["schemas"]["WebhookDeleted"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -10939,7 +10945,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets `not_found` ("No such route."). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10966,7 +10972,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -10978,8 +10984,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
              */
             503: {
                 headers: {
@@ -11028,7 +11034,7 @@ export interface operations {
                     "application/json": components["schemas"]["Webhook"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11049,7 +11055,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets `not_found` ("No such route."). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11076,7 +11082,7 @@ export interface operations {
                     "application/json": components["schemas"]["WebhookRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -11088,8 +11094,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
              */
             503: {
                 headers: {
@@ -11125,7 +11131,7 @@ export interface operations {
                     "application/json": components["schemas"]["Webhook"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11146,7 +11152,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets `not_found` ("No such route."). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11173,7 +11179,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -11185,8 +11191,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
              */
             503: {
                 headers: {
@@ -11222,7 +11228,7 @@ export interface operations {
                     "application/json": components["schemas"]["Webhook"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11243,7 +11249,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets `not_found` ("No such route."). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11270,7 +11276,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -11282,8 +11288,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
              */
             503: {
                 headers: {
@@ -11319,7 +11325,7 @@ export interface operations {
                     "application/json": components["schemas"]["Webhook"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11340,7 +11346,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets `not_found` ("No such route."). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11367,7 +11373,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -11379,8 +11385,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
              */
             503: {
                 headers: {
@@ -11425,7 +11431,7 @@ export interface operations {
                     "application/json": components["schemas"]["WebhookTestOutcome"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11446,7 +11452,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets `not_found` ("No such route."). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11473,7 +11479,7 @@ export interface operations {
                     "application/json": components["schemas"]["WebhookRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -11485,8 +11491,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
              */
             503: {
                 headers: {
@@ -11560,7 +11566,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            /** @description - `not_found`: There is no such webhook in the key's workspace. An id with characters other than letters, digits, `_` and `-` gets `not_found` ("No such route."). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11578,7 +11584,7 @@ export interface operations {
                     "application/json": components["schemas"]["WebhookRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -11590,8 +11596,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
              */
             503: {
                 headers: {
@@ -11644,7 +11650,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: There is no such delivery for this webhook in the key's workspace ("There is no such delivery."). An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            /** @description - `not_found`: There is no such delivery for this webhook in the key's workspace ("There is no such delivery."). An id with characters other than letters, digits, `_` and `-` gets `not_found` ("No such route."). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11653,7 +11659,7 @@ export interface operations {
                     "application/json": components["schemas"]["WebhookRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -11665,8 +11671,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
              */
             503: {
                 headers: {
@@ -11707,7 +11713,7 @@ export interface operations {
                     "application/json": components["schemas"]["WebhookDeliveryDetail"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11728,7 +11734,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: There is no such delivery for this webhook in the key's workspace ("There is no such delivery."). An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            /** @description - `not_found`: There is no such delivery for this webhook in the key's workspace ("There is no such delivery."). An id with characters other than letters, digits, `_` and `-` gets `not_found` ("No such route."). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11767,7 +11773,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -11779,8 +11785,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
              */
             503: {
                 headers: {
@@ -11821,7 +11827,7 @@ export interface operations {
                     "application/json": components["schemas"]["WebhookDeliveryDetail"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11842,7 +11848,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `not_found`: There is no such delivery for this webhook in the key's workspace ("There is no such delivery."). An id with characters other than letters, digits, `_` and `-` gets the gateway's `not_found` ("No such route."). */
+            /** @description - `not_found`: There is no such delivery for this webhook in the key's workspace ("There is no such delivery."). An id with characters other than letters, digits, `_` and `-` gets `not_found` ("No such route."). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11881,7 +11887,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -11893,8 +11899,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the webhook service, or it didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. A change, test, replay or retry may still have been made: read the webhook or the delivery before you send it again.
              */
             503: {
                 headers: {
@@ -11970,7 +11976,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -11982,8 +11988,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
              */
             503: {
                 headers: {
@@ -12071,7 +12077,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleSaved"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -12122,7 +12128,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -12134,8 +12140,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
              */
             503: {
                 headers: {
@@ -12220,7 +12226,7 @@ export interface operations {
                     "application/json": components["schemas"]["RulePreview"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -12271,7 +12277,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -12283,8 +12289,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
              */
             503: {
                 headers: {
@@ -12326,7 +12332,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -12338,8 +12344,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
              */
             503: {
                 headers: {
@@ -12390,7 +12396,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleSavedAll"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -12441,7 +12447,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -12453,8 +12459,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
              */
             503: {
                 headers: {
@@ -12499,7 +12505,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleSavedAll"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -12550,7 +12556,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -12562,8 +12568,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
              */
             503: {
                 headers: {
@@ -12645,7 +12651,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -12657,8 +12663,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
              */
             503: {
                 headers: {
@@ -12715,7 +12721,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -12727,8 +12733,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
              */
             503: {
                 headers: {
@@ -12785,7 +12791,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -12797,8 +12803,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
              */
             503: {
                 headers: {
@@ -12855,7 +12861,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -12867,8 +12873,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
              */
             503: {
                 headers: {
@@ -12904,7 +12910,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleDeleted"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -12961,7 +12967,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -12973,8 +12979,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
              */
             503: {
                 headers: {
@@ -13019,7 +13025,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleSaved"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13070,7 +13076,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -13082,8 +13088,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
              */
             503: {
                 headers: {
@@ -13128,7 +13134,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleLifted"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13158,7 +13164,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleRefusal"];
                 };
             };
-            /** @description - `conflict`: This rule holds no lock on the account, or the engine refused the lift. */
+            /** @description - `conflict`: This rule holds no lock on the account, or the lift was refused. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -13188,7 +13194,7 @@ export interface operations {
                     "application/json": components["schemas"]["RuleRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -13200,9 +13206,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The account's host did not answer, so the lock's state is unknown. Check the rule before trying again.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
+             * @description - `host_unavailable`: Brokersocket couldn't reach the account, so the lock's state is unknown. Check the rule before trying again.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the rule before you send it again.
              */
             503: {
                 headers: {
@@ -13338,7 +13344,7 @@ export interface operations {
                     "application/json": components["schemas"]["JournalRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -13350,8 +13356,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. Try again shortly.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. Try again shortly.
              */
             503: {
                 headers: {
@@ -13408,7 +13414,7 @@ export interface operations {
                     "application/json": components["schemas"]["JournalRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -13420,8 +13426,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. Try again shortly.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. Try again shortly.
              */
             503: {
                 headers: {
@@ -13479,7 +13485,7 @@ export interface operations {
                     "application/json": components["schemas"]["JournalTradeShown"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13539,7 +13545,7 @@ export interface operations {
                     "application/json": components["schemas"]["JournalRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -13551,8 +13557,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. A change may still have been made: read the trade before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. A change may still have been made: read the trade before you send it again.
              */
             503: {
                 headers: {
@@ -13678,7 +13684,7 @@ export interface operations {
                     "application/json": components["schemas"]["JournalRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -13690,8 +13696,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. Try again shortly.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. Try again shortly.
              */
             503: {
                 headers: {
@@ -13733,7 +13739,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -13745,8 +13751,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. Try again shortly.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. Try again shortly.
              */
             503: {
                 headers: {
@@ -13788,7 +13794,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -13800,8 +13806,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. Try again shortly.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. Try again shortly.
              */
             503: {
                 headers: {
@@ -13878,7 +13884,7 @@ export interface operations {
                     "application/json": components["schemas"]["JournalRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -13890,8 +13896,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. Try again shortly.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. Try again shortly.
              */
             503: {
                 headers: {
@@ -13950,7 +13956,7 @@ export interface operations {
                     "application/json": components["schemas"]["JournalDayShown"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14001,7 +14007,7 @@ export interface operations {
                     "application/json": components["schemas"]["JournalRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -14013,8 +14019,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. A change may still have been made: read the day before you send it again.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. A change may still have been made: read the day before you send it again.
              */
             503: {
                 headers: {
@@ -14054,7 +14060,7 @@ export interface operations {
                     "application/json": components["schemas"]["EaCompileUrl"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14096,7 +14102,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -14109,8 +14115,8 @@ export interface operations {
             };
             /**
              * @description - `compiler_unavailable`: The compile service is not available. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 30 seconds. Call again: an unused grant does nothing.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 30 seconds. Call again: an unused grant does nothing.
              */
             503: {
                 headers: {
@@ -14152,7 +14158,7 @@ export interface operations {
                     "application/json": components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -14164,8 +14170,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -14222,7 +14228,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -14234,8 +14240,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -14332,7 +14338,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -14344,9 +14350,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -14398,7 +14404,7 @@ export interface operations {
                     "application/json": components["schemas"]["EaUploadGrants"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14467,7 +14473,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -14479,9 +14485,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -14553,7 +14559,7 @@ export interface operations {
                     "application/json": components["schemas"]["EaChange"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14622,7 +14628,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -14634,9 +14640,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -14701,7 +14707,7 @@ export interface operations {
                     "application/json": components["schemas"]["EaChange"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14770,7 +14776,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -14782,9 +14788,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -14834,7 +14840,7 @@ export interface operations {
                     "application/json": components["schemas"]["EaChange"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14903,7 +14909,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -14915,9 +14921,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -14970,7 +14976,7 @@ export interface operations {
                     "application/json": components["schemas"]["EaChange"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15039,7 +15045,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -15051,9 +15057,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -15133,7 +15139,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -15145,9 +15151,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -15204,7 +15210,7 @@ export interface operations {
                     "application/json": components["schemas"]["EaChange"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15273,7 +15279,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -15285,9 +15291,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -15343,7 +15349,7 @@ export interface operations {
                     "application/json": components["schemas"]["EaChange"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15412,7 +15418,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -15424,9 +15430,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -15506,7 +15512,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -15518,9 +15524,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -15565,7 +15571,7 @@ export interface operations {
                     "application/json": components["schemas"]["EaChange"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15634,7 +15640,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -15646,9 +15652,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -15693,7 +15699,7 @@ export interface operations {
                     "application/json": components["schemas"]["EaChange"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15762,7 +15768,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -15774,9 +15780,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -15833,7 +15839,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -15845,9 +15851,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -15898,7 +15904,7 @@ export interface operations {
                     "application/json": components["schemas"]["EaChange"];
                 };
             };
-            /** @description - `invalid_request`: The gateway couldn't read the request body (the connection broke while it was sent). */
+            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15967,7 +15973,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"] | components["schemas"]["GatewayError"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -15979,9 +15985,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -16066,7 +16072,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -16078,9 +16084,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {
@@ -16161,7 +16167,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the gateway's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
+            /** @description - `rate_limited`: Over this API's limit for the workspace (120 reads a minute and 30 changes a minute, counted apart), or the overall per-key or per-IP limit. Wait the seconds in `Retry-After`. */
             429: {
                 headers: {
                     /** @description Seconds to wait before the next call. */
@@ -16173,9 +16179,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `host_unavailable`: The EA runner or another service is not available right now. Try again later.
-             *     - `not_ready`: The gateway has just started and hasn't loaded its routing table yet. Try again shortly.
-             *     - `control_unavailable`: The gateway couldn't reach the control plane, or it didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
+             * @description - `host_unavailable`: EA hosting is not available right now. Try again later.
+             *     - `not_ready`: The API has just started. Try again shortly.
+             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. Call again: a change that had not started did nothing, and one that did is reported by the same call's status.
              */
             503: {
                 headers: {

@@ -267,7 +267,7 @@ export class Sender {
         // attempt() throws only the caller's abort reason.
         throw cancelled(reason);
       }
-      // A call cancelled while its attempt ran ends with the caller's reason, whatever came back.
+      // A call canceled while its attempt ran ends with the caller's reason, whatever came back.
       if (signal?.aborted) throw cancelled(signal.reason);
       const verdict = interpret(result, spec.call, key, documented, spec.successJson);
       if (verdict.kind === "request") return verdict.request;

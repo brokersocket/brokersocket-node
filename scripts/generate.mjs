@@ -288,6 +288,9 @@ export function renderTables(doc) {
       for (const [status, codes] of Object.entries(refusals)) {
         for (const code of codes) {
           if (!(code in errors)) throw new Error(`${id} documents ${code}, which x-brokersocket.errors lacks.`);
+          // A ticket in the path that is not a whole number answers 400 with `invalid_request`, which is
+          // 422 everywhere else.
+          if (code === "invalid_request" && status === "400") continue;
           if (String(errors[code]) !== status) {
             throw new Error(`${id} documents ${code} as ${status}; x-brokersocket.errors says ${errors[code]}.`);
           }

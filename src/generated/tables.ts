@@ -356,6 +356,9 @@ export const OPERATIONS = [
       "trade_rejected"
     ],
     "refusals": {
+      "400": [
+        "invalid_request"
+      ],
       "401": [
         "invalid_api_key",
         "missing_api_key"
@@ -422,6 +425,9 @@ export const OPERATIONS = [
       "trade_rejected"
     ],
     "refusals": {
+      "400": [
+        "invalid_request"
+      ],
       "401": [
         "invalid_api_key",
         "missing_api_key"
@@ -582,6 +588,9 @@ export const OPERATIONS = [
       "trade_rejected"
     ],
     "refusals": {
+      "400": [
+        "invalid_request"
+      ],
       "401": [
         "invalid_api_key",
         "missing_api_key"
@@ -649,6 +658,9 @@ export const OPERATIONS = [
       "trade_rejected"
     ],
     "refusals": {
+      "400": [
+        "invalid_request"
+      ],
       "401": [
         "invalid_api_key",
         "missing_api_key"
@@ -717,6 +729,9 @@ export const OPERATIONS = [
       "trade_rejected"
     ],
     "refusals": {
+      "400": [
+        "invalid_request"
+      ],
       "401": [
         "invalid_api_key",
         "missing_api_key"

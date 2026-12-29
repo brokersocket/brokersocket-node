@@ -193,7 +193,7 @@ describe("per-call options", () => {
   });
 });
 
-describe("cancelling a call with an AbortSignal", () => {
+describe("canceling a call with an AbortSignal", () => {
   const reasons: Array<[string, () => unknown]> = [
     ["an error", () => new Error("caller stopped")],
     ["a string", () => "caller stopped"],
@@ -253,7 +253,7 @@ test("a body that breaks off keeps what did arrive on the error", async () => {
     .account(ACCOUNT_ID)
     .positions.list()
     .catch((e) => e);
-  // A connection that failed part way through the answer: the status and what arrived are kept.
+  // A connection that failed partway through the answer: the status and what arrived are kept.
   expect(error).toBeInstanceOf(APIConnectionError);
   expect(error).toMatchObject({ status: 200, raw: '{"request":"req_' });
 });

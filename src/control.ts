@@ -144,7 +144,7 @@ export class Copiers {
     return this.#write("PATCH", `/${segment("The copier id", id)}`, body, options);
   }
 
-  /** Deletes a copier. Copied positions stay open, and nothing manages them any more. */
+  /** Deletes a copier. Copied positions stay open, and nothing manages them anymore. */
   async delete(id: string, options?: WriteOptions): Promise<CopierDeleted> {
     return this.#write("DELETE", `/${segment("The copier id", id)}`, undefined, options);
   }
@@ -177,7 +177,7 @@ export class Copiers {
     return this.#write("PATCH", followerPath(id, followerId), body, options);
   }
 
-  /** Removes a Follower. Its copied positions stay open, and nothing manages them any more. */
+  /** Removes a Follower. Its copied positions stay open, and nothing manages them anymore. */
   async removeFollower(id: string, followerId: string, options?: WriteOptions): Promise<CopierFollowerRemoved> {
     return this.#write("DELETE", followerPath(id, followerId), undefined, options);
   }

@@ -102,7 +102,7 @@ export interface PartnerAccountsQuery {
   cursor?: string;
 }
 
-/** A broker server in the catalogue. */
+/** A broker server in the catalog. */
 export interface PartnerServer {
   server: string;
   company: string | null;

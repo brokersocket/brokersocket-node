@@ -124,6 +124,16 @@ describe("the key on errors", () => {
     expect(error.idempotencyKey).toBe(fake.sent[0]?.headers["idempotency-key"]);
   });
 
+  test("a 400 invalid_request with a JSON body raises InvalidRequest at once, with the key", async () => {
+    const body = { error: "invalid_request", message: "The ticket in the path must be a whole number." };
+    const { fake, acct } = setUp([answer(400, body)]);
+    const error = await acct.orders.cancel(881402377).catch((e) => e);
+    expect(error).toBeInstanceOf(InvalidRequest);
+    expect(error).toMatchObject({ status: 400, code: "invalid_request", body });
+    expect(error.idempotencyKey).toBe(fake.sent[0]?.headers["idempotency-key"]);
+    expect(fake.sent).toHaveLength(1);
+  });
+
   test("423 rule_blocked is refused at once with the key, and after a lost answer it ends as OutcomeUnknown", async () => {
     const first = setUp([answer(423, { error: "rule_blocked", message: "Daily loss rule blocks this order." })]);
     const error = await first.acct.orders.place(ORDER).catch((e) => e);
@@ -223,7 +233,7 @@ describe("MT4 accounts", () => {
   });
 });
 
-describe("cancelling a trade call", () => {
+describe("canceling a trade call", () => {
   test("an Error reason passes through unchanged, carrying the key; nothing more is sent", async () => {
     const controller = new AbortController();
     const reason = new Error("shutting down");

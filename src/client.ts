@@ -302,10 +302,10 @@ export class Account {
     /**
      * Closes every open position that matches the filters (all of them with none). Pending orders are
      * left alone unless the body has `cancel_pending: true`, which flattens the whole account: it
-     * cancels every pending order, closes every position (one an order opened while cancelled too),
-     * and the answer adds `cancellations`, `cancel_failed` and `orders_remaining`. On MT5, without
-     * `type_filling` each close takes its symbol's mode as `close` does, but is never refused for it:
-     * when the symbol can't decide, the close goes with `return`.
+     * cancels every pending order, closes every position (one an order opened while it was being
+     * canceled too), and the answer adds `cancellations`, `cancel_failed` and `orders_remaining`.
+     * On MT5, without `type_filling` each close takes its symbol's mode as `close` does, but is
+     * never refused for it: when the symbol can't decide, the close goes with `return`.
      *
      * Sending the same `idempotencyKey` (and the same body) again sends only what never reached the
      * broker (`failed`, `cancel_failed`), never a second close or removal, and never touches anything
@@ -392,7 +392,7 @@ export class Account {
   };
 
   readonly requests = {
-    /** A recorded trade request, by id, whatever its state, with what it realised so far. */
+    /** A recorded trade request, by id, whatever its state, with what it realized so far. */
     get: async (id: string, options?: CallOptions): Promise<TradeRequest> =>
       this.#reconcile(
         (await this.#send(
@@ -499,15 +499,16 @@ export class Account {
     get: async (options?: CallOptions): Promise<KillSwitchView> =>
       this.#send({ call: "read", method: "GET", path: "/kill-switch" }, options) as Promise<KillSwitchView>,
     /**
-     * Blocks new exposure, then deletes every pending order and closes every position. On MT5 each
-     * close takes its symbol's filling mode, or `return` when the symbol can't decide one: it is
-     * never held back for it. It takes no key and is safe to repeat: engaging again retries whatever
-     * is left. Each close in `closed` carries what it realised so far:
-     * `toTradeRequest(item.request).realised` types it.
+     * Blocks new exposure first, then stops any Hosted EAs, then deletes every pending order and
+     * closes every position. On MT5 each close takes its symbol's filling mode, or `return` when
+     * the symbol can't decide one: it is never held back for it. It takes no key and is safe to
+     * repeat: engaging again retries whatever is left. Each close in `closed` carries what it
+     * realized so far: `toTradeRequest(item.request).realised` types it.
      *
-     * An account's Hosted EAs are stopped first. When they can't be, it throws `Unavailable` with
-     * the code `hosted_ea_not_stopped` after the retries: the switch is not engaged, nothing was
-     * closed, and the EAs may still be trading, so engage it again shortly.
+     * When the account's Hosted EAs can't be stopped, it throws `Unavailable` with the code
+     * `hosted_ea_not_stopped` after the retries: the switch is engaged and blocks new orders, but
+     * the EAs may still trade and nothing was canceled or closed. The view is in
+     * `error.body.kill_switch`; engage it again shortly to stop them and close what is open.
      */
     engage: async (body?: EngageKillSwitchBody, options?: CallOptions): Promise<KillSwitchOutcome> => {
       const spec: CallSpec = { call: "read", method: "POST", path: "/kill-switch" };

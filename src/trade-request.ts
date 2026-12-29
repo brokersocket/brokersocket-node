@@ -6,7 +6,7 @@ import type { ErrorBody, HandSettlement, RealisedKnown, RequestView, SentRequest
 export type TradeRequestKind = RequestState | "unrecognised";
 
 /**
- * `kind` of what a request realised: `known` once every closing deal is known, `pending` or `unknown`
+ * `kind` of what a request realized: `known` once every closing deal is known, `pending` or `unknown`
  * while they aren't (no amounts then), or `"unrecognised"` for a status added later.
  */
 export type RealisedKind = "known" | "pending" | "unknown" | "unrecognised";
@@ -23,7 +23,7 @@ interface RealisedBase<Kind extends RealisedKind> {
 }
 
 /**
- * What a request realised, from the broker's closing deals: a request's `realised`. A close and a close
+ * What a request realized, from the broker's closing deals: a request's `realised`. A close and a close
  * by carry it, and on a netting account so do a market order and a filled pending order. `pending`
  * and `unknown` never carry amounts (never 0 in their place): look the request up again later.
  */
@@ -54,7 +54,7 @@ interface TradeRequestBase<Kind extends TradeRequestKind, Result> {
   error?: string | null;
   settlement?: RequestView["settlement"];
   /**
-   * What the request realised, as the answer had it. Left out when the request is known to have closed
+   * What the request realized, as the answer had it. Left out when the request is known to have closed
    * nothing (or was recorded before the API reported it).
    */
   realised?: RealisedOutcome;
