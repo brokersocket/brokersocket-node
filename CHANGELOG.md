@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.1 (unreleased)
+## 0.9.1 (Dec 29, 2026)
 
 No call, type name or field changed.
 
