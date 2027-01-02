@@ -41,7 +41,7 @@ export interface paths {
         put?: never;
         /**
          * Place an order
-         * @description Sends one trade request (MT5's `TRADE_ACTION_DEAL` for `buy` and `sell`, `TRADE_ACTION_PENDING` for the rest) to the account's broker, with the stop loss and take profit in the same request, and waits up to 5 seconds for the trade server's answer. The request goes as you send it: nothing is split, retried, rounded or adjusted. On MT5, an order without `type_filling` takes the symbol's filling mode (see `type_filling`), and `sent.type_filling` shows the mode sent. On a netting account an order can reduce, close or reverse the symbol's position. Its answer then carries what it realized (`realised`). For a pending order, look the request up once it fills.
+         * @description Sends one trade request (MT5's `TRADE_ACTION_DEAL` for `buy` and `sell`, `TRADE_ACTION_PENDING` for the rest) to the account's broker, with the stop loss and take profit in the same request, and waits up to 5 seconds for the trade server's answer. The request goes as you send it: nothing is split, retried, rounded or adjusted. On MT5, an order without `type_filling` takes the symbol's filling mode (see `type_filling`), and `sent.type_filling` shows the mode sent. A symbol the broker does not have is refused 404 `no_such_symbol` with nothing sent, `type_filling` given or not. On a netting account an order can reduce, close or reverse the symbol's position. Its answer then carries what it realized (`realised`). For a pending order, look the request up once it fills.
          */
         post: operations["place_order"];
         delete?: never;
@@ -64,7 +64,7 @@ export interface paths {
         put?: never;
         /**
          * Check an order
-         * @description MT5's `OrderCheck`: whether the order would pass, and the margin it would take. Nothing is sent to the trade server. Takes the same body as Place an order: an order without `type_filling` is checked with the mode Place an order would send, or refused as it would be, and `sent.type_filling` shows the mode checked. MT4 accounts answer 422 `not_supported_on_mt4`, and cTrader accounts 422 `not_supported_on_ctrader`.
+         * @description MT5's `OrderCheck`: whether the order would pass, and the margin it would take. Nothing is sent to the trade server. Takes the same body as Place an order: an order without `type_filling` is checked with the mode Place an order would send, or refused as it would be, and `sent.type_filling` shows the mode checked. A symbol the broker does not have is refused 404 `no_such_symbol`. MT4 accounts answer 422 `not_supported_on_mt4`, and cTrader accounts 422 `not_supported_on_ctrader`.
          */
         post: operations["check_order"];
         delete?: never;
@@ -137,9 +137,9 @@ export interface paths {
         put?: never;
         /**
          * Close all positions
-         * @description Closes every open position that matches the filters. An empty body or `{}` matches them all. Each close is a deal the other way for the position's whole volume at the current price, sent once like `POST /positions/{position}/close`. On MT5, without `type_filling` each close takes its symbol's filling mode as a single close does, but it is never refused for it: when the symbol's details can't be read or allow no mode, the close goes with `return` and MT5 says if that will not do. The body is optional. When there is one, it must be JSON (Content-Type: application/json, else 415) and a filters object (else 422). Positions are read fresh first, and the whole call answers within 12 seconds. It works while the kill switch is engaged or the account is close-only.
+         * @description Closes every open position that matches the filters. An empty body or `{}` matches them all. Each close is a deal the other way for the position's whole volume at the current price, sent once like `POST /positions/{position}/close`. On MT5, without `type_filling` each close takes its symbol's filling mode as a single close does, but it is never refused for it: when the symbol's details can't be read or allow no mode, the close goes with `return` and MT5 says if that will not do. The body is optional. When there is one, it must be JSON (Content-Type: application/json, else 415) and a filters object (else 422). Positions are read fresh first, and the whole call answers within 12 seconds. It works while an automation rule locks the account or the account is close-only.
          *
-         *     Unlike the kill switch, it does not block new orders, during the call or after it. Pending orders are left alone unless `cancel_pending` is true. It is false if left out.
+         *     It does not block new orders, during the call or after it. Pending orders are left alone unless `cancel_pending` is true. It is false if left out.
          *
          *     `closed` lists each close sent, with its request and what it realized so far. A close there may still be rejected, or have no answer yet. `failed` lists the positions nothing was sent for, and why.
          *
@@ -193,7 +193,7 @@ export interface paths {
         put?: never;
         /**
          * Close a position
-         * @description Closes all or part of an open position: a deal the other way for the volume given, naming the position (`TRADE_ACTION_DEAL` with `position`). On MT5, a close without `type_filling` gets the filling mode a market order on the same symbol would get. It is refused with nothing sent when the symbol's details can't be read or leave no usable mode (see `type_filling`). A close that names `type_filling` sends it as given, with no mode picked. `sent.symbol` and `sent.type_filling` show the symbol and mode sent. The answer's `realised` totals the profit, commission, swap and fee of the broker's closing deals. While `realised.status` is `pending` or `unknown` it has no amounts yet, so look the request up again later (`GET /requests/{request}`).
+         * @description Closes all or part of an open position: a deal the other way for the volume given, naming the position (`TRADE_ACTION_DEAL` with `position`). On MT5, a close without `type_filling` gets the filling mode a market order on the same symbol would get. It is refused with nothing sent when the symbol's details can't be read or leave no usable mode (see `type_filling`). A symbol the broker does not have is 404 `no_such_symbol`, `type_filling` given or not. A close that names `type_filling` sends it as given, with no mode picked. `sent.symbol` and `sent.type_filling` show the symbol and mode sent. The answer's `realised` totals the profit, commission, swap and fee of the broker's closing deals. While `realised.status` is `pending` or `unknown` it has no amounts yet, so look the request up again later (`GET /requests/{request}`).
          */
         post: operations["close_position"];
         delete?: never;
@@ -386,37 +386,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/accounts/{account}/kill-switch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
-                account: string;
-            };
-            cookie?: never;
-        };
-        /**
-         * Get the kill switch
-         * @description Whether the account's kill switch is engaged.
-         */
-        get: operations["kill_switch"];
-        put?: never;
-        /**
-         * Engage the kill switch
-         * @description Blocks new exposure first (new orders and changes to pending orders are refused with 423 until it is lifted; the block stays on when the account restarts), then deletes every pending order and closes every position, each as one request sent once. On MT5 each close takes its symbol's filling mode as a single close without `type_filling` does, but is never held back for it: when the symbol's details can't be read or allow no mode, it goes with `return`. It first waits up to 6 seconds for trades still being sent. Engaging it again retries whatever is left. While it is engaged, a position opened or added to on the account by any means, by hand in the broker's own app included, is closed too. Closing, close by, canceling and setting stops still work while it is engaged. On an account with Hosted EAs, new exposure is blocked first and nothing is closed until the EAs are stopped, which can take up to 50 seconds. When they can't be stopped, it answers 503 `hosted_ea_not_stopped`: the switch keeps blocking new orders, but the EAs may still trade and nothing was closed. Engage it again shortly to stop them and close what is open. Once started, engaging runs to its end even when the caller disconnects.
-         */
-        post: operations["engage_kill_switch"];
-        /**
-         * Lift the kill switch
-         * @description Lifts the account's kill switch: new orders and changes to pending orders are accepted again, unless the account is close-only for an overdue payment (`billing_hold`), which lifting the kill switch doesn't lift. It takes off only the lock put on by engaging the switch. When a rule holds the switch too, it stays engaged: the answer has `engaged` true, the rules in `locks`, and a `message` naming them. Lifting a switch that is not engaged changes nothing.
-         */
-        delete: operations["lift_kill_switch"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/copiers": {
         parameters: {
             query?: never;
@@ -487,30 +456,6 @@ export interface paths {
          * @description Renames, pauses or resumes a copier. Pausing stops new copies; closes and reductions of copied positions still reach the Followers. Send either field or both.
          */
         patch: operations["update_copier"];
-        trace?: never;
-    };
-    "/v1/copiers/{copier}/kill-switch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Engage a copier's kill switch
-         * @description Engages the copier's kill switch: every copied position on every Follower is closed, and new copies are skipped `kill_switch` until it is lifted. The Master is not touched. Engaging it when it is engaged already changes nothing. The answer has `kill_switch: true` as soon as it is stored; Brokersocket carries it out on each account, and `applied` turns `true` once every account has it. It takes no body. An account's own kill switch is a different call.
-         */
-        post: operations["engage_copier_kill_switch"];
-        /**
-         * Lift a copier's kill switch
-         * @description Lifts the copier's kill switch: the Master's next trades copy again, and nothing closed is reopened. Lifting it when it isn't engaged changes nothing. It takes no body.
-         */
-        delete: operations["lift_copier_kill_switch"];
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/v1/copiers/{copier}/followers": {
@@ -1048,7 +993,7 @@ export interface paths {
         };
         /**
          * Get rule status
-         * @description How the workspace's rules stand now: for each account that has rules (or only the one `account` names), its live connection, currency, balance, equity, kill switch, each rule's state, meters and lock. An account that does not answer is shown as stored, with `answered: false` and empty figures. This reads live account state, so it can wait a few seconds.
+         * @description How the workspace's rules stand now: for each account that has rules (or only the one `account` names), its live connection, currency, balance, equity, lock, each rule's state, meters and lock. An account that does not answer is shown as stored, with `answered: false` and empty figures. This reads live account state, so it can wait a few seconds.
          */
         get: operations["rule_status"];
         put?: never;
@@ -1270,7 +1215,7 @@ export interface paths {
         };
         /**
          * List hosted and eligible accounts
-         * @description Lists the workspace's accounts that host EAs and the eligible accounts that could host one, with status, platform, chart counts and AutoTrading. Reads of this API are limited to 120 a minute per workspace.
+         * @description Lists the workspace's accounts that host EAs and the eligible accounts that could host one, with status, placement, whether it waits for capacity, platform, chart counts and AutoTrading. Reads of this API are limited to 120 a minute per workspace.
          */
         get: operations["list_hosted_eas"];
         put?: never;
@@ -1290,7 +1235,7 @@ export interface paths {
         };
         /**
          * Get one hosted account
-         * @description The full hosted state of one account: status, startup, `launch_started_ms`, AutoTrading, uptime, files with their URLs, deployed builds and build history, charts with their reports and inputs, and indicators. New charts can't trade unless `allow_trading` is true on the chart. Another workspace's account is 404. Reads are limited to 120 a minute per workspace.
+         * @description The full hosted state of one account: status, placement, whether it waits for capacity, startup, `launch_started_ms`, AutoTrading, uptime, `auto_failover`, its last saved copy and any recent recovery, files with their URLs, deployed builds and build history, charts with their reports and inputs, and indicators. New charts can't trade unless `allow_trading` is true on the chart. Another workspace's account is 404. Reads are limited to 120 a minute per workspace.
          */
         get: operations["get_hosted_ea"];
         put?: never;
@@ -1310,7 +1255,7 @@ export interface paths {
         };
         /**
          * Read the newest terminal log lines
-         * @description The newest lines of the account's Experts or Journal log, oldest first. Query: `since_ms`, `current_run=true` to start at `launch_started_ms`, `chart` by chart id, `problems_only=true`, and `limit` (default 100, 1 to 300). Each line is `{ at_ms, raw }`; `at_ms` is null when its time isn't known. An account with no recorded logs yet has no lines. Reads are limited to 120 a minute per workspace.
+         * @description The newest lines of the account's Experts or Journal log, oldest first. Query: `since_ms`, `current_run=true` to start at `launch_started_ms` (no lines when it is null, as after a saved run that never started), `chart` by chart id, `problems_only=true`, and `limit` (default 100, 1 to 300). Each line is `{ at_ms, raw }`; `at_ms` is null when its time isn't known. An account with no recorded logs yet has no lines. Reads are limited to 120 a minute per workspace.
          */
         get: operations["get_hosted_ea_logs"];
         put?: never;
@@ -1360,7 +1305,7 @@ export interface paths {
         put?: never;
         /**
          * Attach an EA to an account
-         * @description Attaches an uploaded EA with optional indicators, WebRequest URLs and charts; the first upload of a trial or free account takes its hosted EA slot. Bodies are at most 64 KiB, and its files reach the upload service as described in `create_ea_upload_url` (upload first, `PUT` each file with its grant, then attach). New charts can't trade unless `allow_trading` is true on the chart: a chart that doesn't name it starts observe-only (`false`). `launch_started_ms` is when the terminal started. Changes are limited to 30 a minute per workspace.
+         * @description Attaches an uploaded EA with optional indicators, WebRequest URLs and charts; the first upload of a trial or free account takes its hosted EA slot. Bodies are at most 64 KiB, and its files reach the upload service as described in `create_ea_upload_url` (upload first, `PUT` each file with its grant, then attach). New charts can't trade unless `allow_trading` is true on the chart: a chart that doesn't name it starts observe-only (`false`). `launch_started_ms` is when the terminal started, or `null` while a start is under way after the first EA is attached or a change starts stopped EAs. Changes are limited to 30 a minute per workspace.
          */
         post: operations["attach_hosted_ea"];
         delete?: never;
@@ -1380,7 +1325,7 @@ export interface paths {
         put?: never;
         /**
          * Replace an EA build
-         * @description Replaces an EA's build, keeping its charts, inputs and trading switches. Optional `indicators` add or replace indicators, and optional `urls` replaces its WebRequest URLs; omit `urls` to keep them, or send `[]` to clear them. The outgoing build goes into its history for rollback. Bodies are at most 64 KiB. Upload the files first as described in `create_ea_upload_url`. `launch_started_ms` is when the terminal started, or null when nothing restarted. Changes are limited to 30 a minute per workspace.
+         * @description Replaces an EA's build, keeping its charts, inputs and trading switches. Optional `indicators` add or replace indicators, and optional `urls` replaces its WebRequest URLs; omit `urls` to keep them, or send `[]` to clear them. The outgoing build goes into its history for rollback. Bodies are at most 64 KiB. Upload the files first as described in `create_ea_upload_url`. `launch_started_ms` is when the terminal started, or `null` while a start is under way after the first EA is attached or a change starts stopped EAs, or when nothing restarted. Changes are limited to 30 a minute per workspace.
          */
         post: operations["replace_hosted_ea"];
         delete?: never;
@@ -1400,7 +1345,7 @@ export interface paths {
         put?: never;
         /**
          * Roll back an EA build
-         * @description Reverts an EA to a build in its history, by `sha256`, or the newest previous build when the body is empty or `sha256` is left out. Charts, inputs and trading switches stay as they are; the outgoing build enters history. Bodies are at most 64 KiB. `launch_started_ms` is when the terminal started. Changes are limited to 30 a minute per workspace.
+         * @description Reverts an EA to a build in its history, by `sha256`, or the newest previous build when the body is empty or `sha256` is left out. Charts, inputs and trading switches stay as they are; the outgoing build enters history. Bodies are at most 64 KiB. `launch_started_ms` is when the terminal started, or `null` while a start is under way after the first EA is attached or a change starts stopped EAs. Changes are limited to 30 a minute per workspace.
          */
         post: operations["rollback_hosted_ea"];
         delete?: never;
@@ -1419,7 +1364,7 @@ export interface paths {
         get?: never;
         /**
          * Update an EA's WebRequest URLs
-         * @description Sets every HTTPS origin the EA may call with `WebRequest`, in place and without changing its build. The terminal restarts to apply them. Bodies are at most 64 KiB. `launch_started_ms` is when the terminal started. Changes are limited to 30 a minute per workspace.
+         * @description Sets every HTTPS origin the EA may call with `WebRequest`, in place and without changing its build. The terminal restarts to apply them. Bodies are at most 64 KiB. `launch_started_ms` is when the terminal started, or `null` while a start is under way after the first EA is attached or a change starts stopped EAs. Changes are limited to 30 a minute per workspace.
          */
         put: operations["update_hosted_ea_urls"];
         post?: never;
@@ -1441,7 +1386,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an EA
-         * @description Deletes an EA with its charts and any indicator no other EA uses. Open positions stay open. No body is sent. `launch_started_ms` is when the terminal started. Changes are limited to 30 a minute per workspace.
+         * @description Deletes an EA with its charts and any indicator no other EA uses. Open positions stay open. No body is sent. `launch_started_ms` is when the terminal started, or `null` while a start is under way after the first EA is attached or a change starts stopped EAs. Changes are limited to 30 a minute per workspace.
          */
         delete: operations["delete_hosted_ea"];
         options?: never;
@@ -1460,7 +1405,7 @@ export interface paths {
         put?: never;
         /**
          * Attach an EA to another chart
-         * @description Attaches an existing EA to another symbol and timeframe. Bodies are at most 64 KiB. New charts can't trade unless `allow_trading` is true on the chart: a chart that doesn't name it starts observe-only (`false`). `launch_started_ms` is when the terminal started. Changes are limited to 30 a minute per workspace.
+         * @description Attaches an existing EA to another symbol and timeframe. Bodies are at most 64 KiB. New charts can't trade unless `allow_trading` is true on the chart: a chart that doesn't name it starts observe-only (`false`). `launch_started_ms` is when the terminal started, or `null` while a start is under way after the first EA is attached or a change starts stopped EAs. Changes are limited to 30 a minute per workspace.
          */
         post: operations["attach_hosted_ea_chart"];
         delete?: never;
@@ -1479,13 +1424,13 @@ export interface paths {
         get?: never;
         /**
          * Edit a chart
-         * @description Edits a chart. Every field is optional and an omitted field stays as it is: `symbol`, `timeframe`, `preset` (`null` takes it off), `paused`, `allow_trading`, and `inputs`. `inputs` merges into the chart's inputs; send `replace_inputs: true` with `inputs` to replace them all. Bodies are at most 64 KiB. A change that may start a chart also needs the account paid and its kill switch off. `launch_started_ms` is when the terminal started. Changes are limited to 30 a minute per workspace.
+         * @description Edits a chart. Every field is optional and an omitted field stays as it is: `symbol`, `timeframe`, `preset` (`null` takes it off), `paused`, `allow_trading`, and `inputs`. `inputs` merges into the chart's inputs; send `replace_inputs: true` with `inputs` to replace them all. Bodies are at most 64 KiB. A change that may start a chart also needs the account paid and not locked by a rule. `launch_started_ms` is when the terminal started, or `null` while a start is under way after the first EA is attached or a change starts stopped EAs. Changes are limited to 30 a minute per workspace.
          */
         put: operations["update_hosted_ea_chart"];
         post?: never;
         /**
          * Remove a chart
-         * @description Removes an EA from one chart. The EA binary and open positions stay. No body is sent. `launch_started_ms` is when the terminal started. Changes are limited to 30 a minute per workspace.
+         * @description Removes an EA from one chart. The EA binary and open positions stay. No body is sent. `launch_started_ms` is when the terminal started, or `null` while a start is under way after the first EA is attached or a change starts stopped EAs. Changes are limited to 30 a minute per workspace.
          */
         delete: operations["delete_hosted_ea_chart"];
         options?: never;
@@ -1503,7 +1448,7 @@ export interface paths {
         get?: never;
         /**
          * Turn AutoTrading on or off
-         * @description Turns the terminal-wide AutoTrading on or off. Turning it on needs the account paid and its kill switch off. Bodies are at most 64 KiB. `launch_started_ms` is when the terminal started. Changes are limited to 30 a minute per workspace.
+         * @description Turns the terminal-wide AutoTrading on or off. Turning it on needs the account paid and not locked by a rule. Bodies are at most 64 KiB. `launch_started_ms` is when the terminal started, or `null` while a start is under way after the first EA is attached or a change starts stopped EAs. Changes are limited to 30 a minute per workspace.
          */
         put: operations["update_hosted_ea_auto_trading"];
         post?: never;
@@ -1524,7 +1469,7 @@ export interface paths {
         put?: never;
         /**
          * Pause, resume or restart an account's EAs
-         * @description Pauses, resumes or restarts the account's EAs. `pause` keeps them stopped until resumed; `resume` starts them again when billing allows and the kill switch is off; `restart` restarts the terminal. The kill switch, paying for Hosted EAs and turning EA hosting on or off stay dashboard-only and are refused here. Bodies are at most 64 KiB. `launch_started_ms` is when the terminal started; a pause leaves it out. Changes are limited to 30 a minute per workspace.
+         * @description Pauses, resumes or restarts the account's EAs. `pause` keeps them stopped until resumed; `resume` starts them again when billing allows and no rule locks the account, answering at once with `launch_started_ms: null` while they start (read the account's `placement` and `startup` to see how far they are); `restart` restarts the terminal. Paying for Hosted EAs and turning EA hosting on or off stay dashboard-only and are refused here. Bodies are at most 64 KiB. `launch_started_ms` is when the terminal started; a pause leaves it out. Changes are limited to 30 a minute per workspace.
          */
         post: operations["control_hosted_ea"];
         delete?: never;
@@ -1548,7 +1493,7 @@ export interface paths {
         put?: never;
         /**
          * Commit an uploaded data file
-         * @description Puts an uploaded, malware-scanned text data file in the terminal's `MQL5/Files` or `MQL4/Files` folder, replacing a file already there. First upload the file with a `kind: "data_file"` grant from `create_ea_upload_url` and `PUT` it to the upload service; then send its `upload`, `name`, `path`, `size` and `sha256` here. Allowed extensions are `.json`, `.csv`, `.tsv`, `.txt`, `.ini`, `.cfg`, `.set`, `.xml`, `.yaml` and `.yml`, at most 1 MiB, with no restart. Bodies are at most 64 KiB. Changes are limited to 30 a minute per workspace.
+         * @description Puts an uploaded, malware-scanned text data file in the terminal's `MQL5/Files` or `MQL4/Files` folder, replacing a file already there. First upload the file with a `kind: "data_file"` grant from `create_ea_upload_url` and `PUT` it to the upload service; then send its `upload`, `name`, `path`, `size` and `sha256` here. Allowed extensions are `.json`, `.csv`, `.tsv`, `.txt`, `.ini`, `.cfg`, `.set`, `.xml`, `.yaml` and `.yml`, at most 1 MiB, with no restart. A write is 409 while the EAs are starting or saving files. Bodies are at most 64 KiB. Changes are limited to 30 a minute per workspace.
          */
         post: operations["commit_hosted_ea_data_file"];
         delete?: never;
@@ -1573,7 +1518,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a data file
-         * @description Deletes one file from the terminal's `MQL5/Files` or `MQL4/Files` folder, never a directory outside it. The path is a query parameter. No body is sent. Changes are limited to 30 a minute per workspace.
+         * @description Deletes one file from the terminal's `MQL5/Files` or `MQL4/Files` folder, never a directory outside it. The path is a query parameter. No body is sent. A delete is 409 while the EAs are starting or saving files. Changes are limited to 30 a minute per workspace.
          */
         delete: operations["delete_hosted_ea_data_file"];
         options?: never;
@@ -1585,6 +1530,24 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description Whether automation rules lock the account: new orders and changes to pending orders are then
+         *     refused with 423 `account_locked`.
+         */
+        AccountLockView: {
+            locked: boolean;
+            /**
+             * Format: int64
+             * @description When the first of its locks was put on: seconds since 1970 (UTC). Null when it is not
+             *     locked.
+             */
+            since?: number | null;
+            /**
+             * @description The rules that lock it, oldest first: it stays locked until each lock is lifted, in Rules or
+             *     on its own time. Empty when it is not locked.
+             */
+            locks: components["schemas"]["RuleLockView"][];
+        };
         /** @description The account, with the figures from its last report. They are null until it has reported. */
         AccountView: {
             /** @description The account's id. */
@@ -1643,7 +1606,7 @@ export interface components {
              * @description The trade server's time at the last report: broker server time, seconds since 1970.
              */
             server_time?: number | null;
-            kill_switch: components["schemas"]["KillSwitchView"];
+            account_lock: components["schemas"]["AccountLockView"];
         };
         /**
          * @description MT5's `ENUM_TRADE_REQUEST_ACTIONS`: `deal` (`TRADE_ACTION_DEAL`, a market order or a close),
@@ -1889,12 +1852,11 @@ export interface components {
              *     account is still read to find the position. Left out on MT5, the mode is picked from the
              *     details of the position's symbol, as for a market order: `fok` if the symbol allows it, else
              *     `ioc` if it allows that, else `fok` under instant or request execution and `return` under
-             *     exchange execution. The close is refused with nothing sent when the broker has no such symbol
-             *     (404 `no_such_symbol`), when its details can't be read (422 `filling_unavailable`), or under
-             *     market execution allowing neither `fok` nor `ioc` (422 `filling_unavailable`): name a mode
-             *     then. `sent.type_filling` in the answer is the mode sent. Close all positions and the kill
-             *     switch pick the same way but are never refused for it: without a usable mode they send
-             *     `return`.
+             *     exchange execution. The close is then refused, with nothing sent, when the symbol's details
+             *     can't be read, or under market execution allowing neither `fok` nor `ioc` (422
+             *     `filling_unavailable`): name a mode then. `sent.type_filling` in the answer is the mode sent.
+             *     Close all positions picks the same way but is never refused for it: without a usable mode it
+             *     sends `return`.
              */
             type_filling?: components["schemas"]["Filling"] | null;
             /**
@@ -1997,18 +1959,6 @@ export interface components {
             time_msc: number;
         };
         /**
-         * @description Engaging the kill switch may carry the deviation (in points) for its closing deals, which brokers
-         *     with instant or request execution need; the empty value, 0, otherwise.
-         */
-        EngageKillSwitch: {
-            /**
-             * Format: int64
-             * @description The largest difference from the current price the closing deals accept, in points, for
-             *     instant or request execution. 0 if left out.
-             */
-            deviation?: number | null;
-        };
-        /**
          * @description A refusal: a code to act on, and a message for people. Nothing else, so a recorded request (which
          *     also has `error` and `message`) never fits it.
          */
@@ -2068,97 +2018,6 @@ export interface components {
              */
             time_done_msc: number;
         };
-        /** @description One thing holding the account's kill switch. */
-        KillSwitchLockView: {
-            /**
-             * @description `manual` (the API, the dashboard or a TradingView alert engaged it) or `rule` (an automation
-             *     rule did).
-             */
-            source: string;
-            /** @description The automation rule's id. Null for the manual lock, as are `name` and `template`. */
-            rule?: string | null;
-            /** @description The rule's name. */
-            name?: string | null;
-            /** @description The rule's template, for example `daily_loss`. */
-            template?: string | null;
-            /**
-             * Format: int64
-             * @description When it was put on: milliseconds since 1970 (UTC).
-             */
-            since_ms: number;
-            /**
-             * Format: int64
-             * @description When the rule lifts it by itself: milliseconds since 1970 (UTC). Null when only a person does.
-             */
-            auto_lift_at_ms?: number | null;
-            /**
-             * @description Whether the kill switch closes positions and cancels pending orders while this holds it. When
-             *     no lock does, it only refuses new orders and changes to pending orders.
-             */
-            flatten: boolean;
-            /** @description Why it is on, in a sentence. */
-            message: string;
-        };
-        /**
-         * @description The kill switch engaged, but nothing was closed: the account did not answer, or its hosted EAs could
-         *     not be stopped.
-         */
-        KillSwitchNotConnected: {
-            /** @description `account_not_connected` or `hosted_ea_not_stopped`. */
-            error: string;
-            kill_switch: components["schemas"]["KillSwitchView"];
-            message: string;
-        };
-        /** @description What engaging the kill switch did. */
-        KillSwitchOutcome: {
-            /**
-             * @description No positions or pending orders in a fresh read of the account, and no trade that could add
-             *     exposure without a known outcome (`unknown` included).
-             */
-            flat: boolean;
-            /** @description Each pending order and the removal sent for it (or the one already waiting for its answer). */
-            cancelled: components["schemas"]["SweptOrder"][];
-            /**
-             * @description Each position and the close sent for it (or the one already waiting for its answer), with
-             *     what the close realized so far.
-             */
-            closed: components["schemas"]["SweptPosition"][];
-            remaining?: components["schemas"]["Remaining"] | null;
-            /**
-             * @description Ids of requests sent before the switch engaged that could add exposure and have no known
-             *     outcome. If one fills, the switch closes what it opened.
-             */
-            unanswered: string[];
-            kill_switch: components["schemas"]["KillSwitchView"];
-            /** @description What the outcome means, in a sentence. */
-            message: string;
-        };
-        /**
-         * @description Engaging the kill switch answered 503: either a refusal, or with `kill_switch` the switch engaged
-         *     and closed nothing, as the account did not answer or its hosted EAs could not be stopped first.
-         */
-        KillSwitchUnavailable: components["schemas"]["ErrorBody"] | components["schemas"]["KillSwitchNotConnected"];
-        /** @description Whether the account's kill switch is engaged. */
-        KillSwitchView: {
-            engaged: boolean;
-            /**
-             * Format: int64
-             * @description When it was engaged: seconds since 1970 (UTC). Null when it is not engaged.
-             */
-            since?: number | null;
-            /**
-             * Format: int64
-             * @description The deviation, in points, its closing deals carry. Null when it is not engaged.
-             */
-            deviation?: number | null;
-            /**
-             * @description What holds it, oldest first: it stays engaged until each is lifted. Empty when it is not
-             *     engaged.
-             */
-            locks: components["schemas"]["KillSwitchLockView"][];
-            /** @description Only when lifting the kill switch left it engaged: which automation rule still holds it. */
-            message?: string;
-        };
         /**
          * @description A pending order's new levels. `price`, `sl`, `tp` and `type_time` are all required, as every level
          *     is replaced: give the ones you keep as they are.
@@ -2194,6 +2053,23 @@ export interface components {
              */
             expiration?: number | null;
         };
+        /** @description 404 `no_such_symbol`: the broker has no symbol by that name. Nothing was sent. */
+        NoSuchSymbol: {
+            /** @description `no_such_symbol`. */
+            error: string;
+            /** @description What went wrong, for people. Its wording may change. */
+            message: string;
+            /**
+             * @description Up to 5 of the account's symbols with a similar name, best match first. Empty when none is
+             *     similar.
+             */
+            suggestions: string[];
+        };
+        /**
+         * @description A 404: either a refusal, or a symbol the broker does not have, with the account's similar
+         *     symbols.
+         */
+        NotFound: components["schemas"]["ErrorBody"] | components["schemas"]["NoSuchSymbol"];
         /**
          * @description MT5's `ENUM_ORDER_TYPE`: `buy` and `sell` are market orders (`ORDER_TYPE_BUY`, `ORDER_TYPE_SELL`);
          *     `buy_limit`, `sell_limit`, `buy_stop`, `sell_stop`, `buy_stop_limit` and `sell_stop_limit` are
@@ -2249,9 +2125,8 @@ export interface components {
              *     given is sent as it is, and nothing is read for it. Left out on MT5, the symbol's details are
              *     read and decide, as for hooks: a pending order sends `return`; a market order sends `fok` if
              *     the symbol allows it, else `ioc` if it allows that, else `fok` under instant or request
-             *     execution and `return` under exchange execution. The order is refused, with nothing sent,
-             *     when the broker has no such symbol (404 `no_such_symbol`), when the symbol's details can't be
-             *     read (422 `filling_unavailable`), or for a market order under market execution allowing
+             *     execution and `return` under exchange execution. The order is then refused, with nothing sent,
+             *     when the symbol's details can't be read, or for a market order under market execution allowing
              *     neither `fok` nor `ioc` (422 `filling_unavailable`). The answer's `sent.type_filling` is the
              *     mode sent.
              */
@@ -2432,13 +2307,7 @@ export interface components {
             /** @description The closing deals' tickets, as `GET /history/deals` lists them. */
             deals: number[];
         };
-        Remaining: {
-            /** Format: int64 */
-            positions: number;
-            /** Format: int64 */
-            orders: number;
-        };
-        RequestResult: components["schemas"]["TradeResult"] | components["schemas"]["ErrorBody"] | components["schemas"]["HandSettlement"];
+        RequestResult: components["schemas"]["TradeResult"] | components["schemas"]["ErrorBody"] | components["schemas"]["NoSuchSymbol"] | components["schemas"]["HandSettlement"];
         /**
          * @description A trade request's state. Answered: `completed` (`TRADE_RETCODE_DONE`, 10009), `placed`
          *     (`TRADE_RETCODE_PLACED`, 10008), `partial` (`TRADE_RETCODE_DONE_PARTIAL`, 10010) or `rejected`
@@ -2466,18 +2335,53 @@ export interface components {
              *     or added.
              *
              *     A trade call's answer (and its `Idempotency-Key` replay), `GET /requests/{request}`, each
-             *     request in a close-all's or the kill switch's `closed`, and the stream's request events carry
-             *     it. Each shows it as it stood when it was made. A stream event is not sent again when the
-             *     deals arrive, so look the request up for them. A request recorded before `realised` existed
-             *     may have none, or stay `pending` or `unknown` for good. Read its deals in
-             *     `GET /history/deals` instead.
+             *     request in a close-all's `closed`, and the stream's request events carry it. Each shows it
+             *     as it stood when it was made. A stream event is not sent again when the deals arrive, so
+             *     look the request up for them. A request recorded before `realised` existed may have none, or
+             *     stay `pending` or `unknown` for good. Read its deals in `GET /history/deals` instead.
              */
             realised?: components["schemas"]["Realised"];
             /** @description What the answer means, in a sentence. */
             message: string;
-            /** @description Set when the request did not go through: `trade_rejected`, `not_sent` or `not_executed`. */
+            /**
+             * @description Set when the request did not go through: `trade_rejected`, `not_sent`, `not_executed` or
+             *     `no_such_symbol`.
+             */
             error?: string | null;
+            /**
+             * @description Only with `no_such_symbol`: up to 5 of the account's symbols with a similar name, best match
+             *     first. Empty when none is similar.
+             */
+            suggestions?: string[];
             settlement?: components["schemas"]["Settlement"] | null;
+        };
+        /** @description One automation rule's lock on the account. */
+        RuleLockView: {
+            /** @description What locked the account: always `rule`. */
+            source: string;
+            /** @description The automation rule's id. */
+            rule: string;
+            /** @description The rule's name. */
+            name: string;
+            /** @description The rule's template, for example `daily_loss`. */
+            template: string;
+            /**
+             * Format: int64
+             * @description When it was put on: milliseconds since 1970 (UTC).
+             */
+            since_ms: number;
+            /**
+             * Format: int64
+             * @description When the rule lifts it by itself: milliseconds since 1970 (UTC). Null when only a person does.
+             */
+            auto_lift_at_ms?: number | null;
+            /**
+             * @description Whether positions are closed and pending orders canceled while it is on. When no lock does
+             *     that, the account only refuses new orders and changes to pending orders.
+             */
+            flatten: boolean;
+            /** @description Why it is on, in a sentence. */
+            message: string;
         };
         /**
          * @description Who settled an `unknown` request: `evidence` (the account's own records prove it was never
@@ -2671,6 +2575,11 @@ export interface components {
          *     settled as never executed (`not_executed`).
          */
         TradeConflict: components["schemas"]["SymbolBusy"] | components["schemas"]["RequestView"];
+        /**
+         * @description A trade call answered 404: either a refusal (nothing was recorded), or a stored request refused
+         *     for a symbol the broker does not have (`no_such_symbol`).
+         */
+        TradeNotFound: components["schemas"]["ErrorBody"] | components["schemas"]["NoSuchSymbol"] | components["schemas"]["RequestView"];
         /**
          * @description A trade call answered 403 `read_only`: either a refusal (nothing was recorded), or a stored request
          *     that was not sent, for one made just as the account logged in.
@@ -2886,6 +2795,39 @@ export interface components {
             /** @description Whether a charge was tried. `false` when the accounts plan itself was behind, so none could be. */
             attempted: boolean;
         };
+        /**
+         * @description Where the account's EAs are: `parked` on no server, `preparing` starting on one, `running`, `stopping` or `saving` their files before parking.
+         * @enum {string}
+         */
+        EaPlacement: "parked" | "preparing" | "running" | "stopping" | "saving" | (string & {});
+        /** @description The files the last saved copy left out, and why. */
+        EaCheckpointWarning: {
+            /** @description The files left out, or empty when the caller can't manage the account. */
+            skipped: {
+                /** @description Its path in the terminal's Files folder. */
+                path: string;
+                /** @description Its size in bytes. */
+                size: number;
+                /**
+                 * @description Why it was left out: `too_large` (over 50 MB), `total_too_large` (past 100 MB in total), `too_many` (past 2,000 files), `changing` (changed while it was being saved), `name_conflict` (another file has the same name in different case), `unreadable` (can't be read), `bad_name` (its name can't be saved) or `path_not_kept` (its path can't be kept).
+                 * @enum {string}
+                 */
+                reason: "too_large" | "total_too_large" | "too_many" | "changing" | "name_conflict" | "unreadable" | "bad_name" | "path_not_kept" | (string & {});
+            }[];
+        };
+        /** @description A recent restore after the account's server failed, sent for 7 days. */
+        EaRecovery: {
+            /**
+             * Format: date-time
+             * @description When it was restored.
+             */
+            recovered_at: string;
+            /**
+             * Format: date-time
+             * @description When the saved copy it was restored from was made, or `null`.
+             */
+            checkpoint_at: string | null;
+        };
         /** @description A hosted account as the list shows it. */
         EaAccountSummary: {
             /** @description The account's id (`acc_...`). */
@@ -2908,10 +2850,13 @@ export interface components {
             /** @description What must be paid before the EAs can run again, or `null`. Until then a change that could start them is 402. */
             payment_due: components["schemas"]["EaPaymentDue"] | null;
             /**
-             * @description Its hosted EA status. `unplaced` is an account that takes its hosted EA slot with its first upload.
+             * @description Its hosted EA status. `locked`: its EAs were stopped when a rule locked the account, and stay stopped once the lock has ended until they are resumed. `unplaced` is an account that takes its hosted EA slot with its first upload.
              * @enum {string}
              */
-            status: "enabled" | "paused" | "kill_switch" | "billing_hold" | "resource_limit_reached" | "pending_checkout" | "unplaced" | (string & {});
+            status: "enabled" | "paused" | "locked" | "billing_hold" | "resource_limit_reached" | "pending_checkout" | "unplaced" | (string & {});
+            placement: components["schemas"]["EaPlacement"];
+            /** @description Whether enabled EAs that should run have no free place on a server yet. */
+            waiting_for_capacity: boolean;
             /**
              * @description While its terminal starts or failed to, what kind of start it is; otherwise `null`.
              * @enum {string|null}
@@ -3092,10 +3037,13 @@ export interface components {
              */
             platform: "mt5" | "mt4" | (string & {});
             /**
-             * @description Its hosted EA status.
+             * @description Its hosted EA status. `locked`: its EAs were stopped when a rule locked the account, and stay stopped once the lock has ended until they are resumed.
              * @enum {string}
              */
-            status: "enabled" | "paused" | "kill_switch" | "billing_hold" | "resource_limit_reached" | "pending_checkout" | "unplaced" | (string & {});
+            status: "enabled" | "paused" | "locked" | "billing_hold" | "resource_limit_reached" | "pending_checkout" | "unplaced" | (string & {});
+            placement: components["schemas"]["EaPlacement"];
+            /** @description Whether enabled EAs that should run have no free place on a server yet. */
+            waiting_for_capacity: boolean;
             /** @description The Hosted EAs trial running on this account, or `null`. */
             ea_trial: components["schemas"]["EaTrial"] | null;
             /** @description What must be paid before the EAs can run again, or `null`. Until then a change that could start them is 402. */
@@ -3113,6 +3061,17 @@ export interface components {
             reconnecting: boolean;
             /** @description Whether the account's hosted EA state could not be read. */
             runner_unavailable: boolean;
+            /** @description Whether its EAs start on another server when restored after a server failure, rather than staying paused. */
+            auto_failover: boolean;
+            /**
+             * Format: date-time
+             * @description When the last saved copy of its data files was made, or `null`.
+             */
+            checkpoint_at: string | null;
+            /** @description The files the last saved copy left out, or `null`. */
+            checkpoint_warning: components["schemas"]["EaCheckpointWarning"] | null;
+            /** @description A recent restore after its server failed, or `null`. */
+            recovery: components["schemas"]["EaRecovery"] | null;
             /** @description The account's EAs. */
             files: components["schemas"]["EaFile"][];
             /** @description Its custom indicators. */
@@ -3158,11 +3117,11 @@ export interface components {
             /** @description One grant for each file, in the order sent. */
             files: components["schemas"]["EaGrantFile"][];
         };
-        /** @description A change that worked. `launch_started_ms` is when the terminal started, or `null` when nothing restarted; a pause and data file changes leave it out. */
+        /** @description A change that worked. `launch_started_ms` is when the terminal started, `null` while a start is under way (after the first EA is attached and after a change that starts stopped EAs) or when nothing restarted; a pause and data file changes leave it out. */
         EaChange: {
             /** @constant */
             ok: true;
-            /** @description When the terminal started after the change, or `null`. */
+            /** @description When the terminal started after the change. `null` while a start is under way (after the first EA is attached and after a change that starts stopped EAs), or left out when nothing restarted. */
             launch_started_ms?: number | null;
             /** @description The new EA's id, from GET /v1/ea/accounts/{account}, on attach. */
             file_id?: string;
@@ -3290,7 +3249,7 @@ export interface components {
         /** @description What to do to the account's EAs. */
         EaAction: {
             /**
-             * @description `pause`, `resume` or `restart`. The kill switch, paying for Hosted EAs and turning EA hosting on or off are dashboard-only.
+             * @description `pause`, `resume` or `restart`. Paying for Hosted EAs and turning EA hosting on or off are dashboard-only.
              * @enum {string}
              */
             action: "pause" | "resume" | "restart";
@@ -3479,7 +3438,7 @@ export interface components {
              */
             hop: "same_host" | "cross_host" | (string & {});
             /**
-             * @description What Brokersocket last reported for this Follower, or `null` before it has. `equity_protector` appears only in older history (the copier's former daily drawdown limit).
+             * @description What Brokersocket last reported for this Follower, or `null` before it has. `equity_protector` and `kill_switch` appear only in older history (the copier's former daily drawdown limit and kill switch).
              * @enum {string|null}
              */
             engine_status: "synced" | "paused" | "conflict" | "spec_drift" | "stalled" | "equity_protector" | "kill_switch" | "billing_hold" | "disconnected" | null | (string & {});
@@ -3502,11 +3461,7 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "paused" | (string & {});
-            /** @description Whether the copier's kill switch is engaged. */
-            kill_switch: boolean;
-            /** @description When the kill switch was engaged, in Unix milliseconds, or `null` while it is not. */
-            kill_switch_at: number | null;
-            /** @description The version of the copier's active configuration, which `applied` compares against. It goes up when the copier is paused or resumed, its kill switch is engaged or lifted, a Follower is added, changed or removed, symbol mappings change, or one of its accounts gets new broker details. A rename alone doesn't raise it. */
+            /** @description The version of the copier's active configuration, which `applied` compares against. It goes up when the copier is paused or resumed, a Follower is added, changed or removed, symbol mappings change, or one of its accounts gets new broker details. A rename alone doesn't raise it. */
             revision: number;
             /** @description `true` once every account in the copier has taken the current revision. */
             applied: boolean;
@@ -3530,11 +3485,7 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "paused" | (string & {});
-            /** @description Whether the copier's kill switch is engaged. */
-            kill_switch: boolean;
-            /** @description When the kill switch was engaged, in Unix milliseconds, or `null` while it is not. */
-            kill_switch_at: number | null;
-            /** @description The version of the copier's active configuration, which `applied` compares against. It goes up when the copier is paused or resumed, its kill switch is engaged or lifted, a Follower is added, changed or removed, symbol mappings change, or one of its accounts gets new broker details. A rename alone doesn't raise it. */
+            /** @description The version of the copier's active configuration, which `applied` compares against. It goes up when the copier is paused or resumed, a Follower is added, changed or removed, symbol mappings change, or one of its accounts gets new broker details. A rename alone doesn't raise it. */
             revision: number;
             /** @description `true` once every account in the copier has taken the current revision. */
             applied: boolean;
@@ -3784,7 +3735,7 @@ export interface components {
             /** @description Whether the account is connected to the broker. `false` too when Brokersocket couldn't reach the account or has no live status for it yet. */
             connected: boolean;
             /**
-             * @description Its copy status. `disconnected` too when Brokersocket couldn't reach the Follower, or has no word on it yet. `equity_protector` appears only in older history (the copier's former daily drawdown limit).
+             * @description Its copy status. `disconnected` too when Brokersocket couldn't reach the Follower, or has no word on it yet. `equity_protector` and `kill_switch` appear only in older history (the copier's former daily drawdown limit and kill switch).
              * @enum {string}
              */
             status: "synced" | "paused" | "conflict" | "spec_drift" | "stalled" | "equity_protector" | "kill_switch" | "billing_hold" | "disconnected" | (string & {});
@@ -3872,10 +3823,10 @@ export interface components {
              */
             result: "filled" | "skipped" | "failed" | "pending" | (string & {});
             /**
-             * @description Why: `copied` and `max_lots` (capped) are fills; the rest say why a copy was skipped or failed. `equity_protector` appears only in older history (the copier's former daily drawdown limit).
+             * @description Why: `copied` and `max_lots` (capped) are fills; the rest say why a copy was skipped or failed. `account_locked`: a rule locks the Follower's account. `equity_protector` and `kill_switch` appear only in older history (the copier's former daily drawdown limit and kill switch).
              * @enum {string}
              */
-            code: "copied" | "max_lots" | "stale_price" | "stale_age" | "unmapped_symbol" | "kill_switch" | "conflict" | "follower_unreachable" | "billing_hold" | "spec_drift" | "paused" | "equity_protector" | "below_min_lot" | "sizing_refused" | "broker_rejected" | "unknown_outcome" | "not_copied_existing" | (string & {});
+            code: "copied" | "max_lots" | "stale_price" | "stale_age" | "unmapped_symbol" | "account_locked" | "kill_switch" | "conflict" | "follower_unreachable" | "billing_hold" | "spec_drift" | "paused" | "equity_protector" | "below_min_lot" | "sizing_refused" | "broker_rejected" | "unknown_outcome" | "not_copied_existing" | (string & {});
             /** @description More about a skip or a failure, such as a broker's retcode. */
             message: string | null;
             /** @description When the Master's trade filled, in Unix milliseconds. */
@@ -3960,10 +3911,10 @@ export interface components {
              */
             result: "filled" | "skipped" | "failed" | "pending" | (string & {});
             /**
-             * @description Why: `copied` and `max_lots` (capped) are fills; the rest say why a copy was skipped or failed. `equity_protector` appears only in older history (the copier's former daily drawdown limit).
+             * @description Why: `copied` and `max_lots` (capped) are fills; the rest say why a copy was skipped or failed. `account_locked`: a rule locks the Follower's account. `equity_protector` and `kill_switch` appear only in older history (the copier's former daily drawdown limit and kill switch).
              * @enum {string}
              */
-            code: "copied" | "max_lots" | "stale_price" | "stale_age" | "unmapped_symbol" | "kill_switch" | "conflict" | "follower_unreachable" | "billing_hold" | "spec_drift" | "paused" | "equity_protector" | "below_min_lot" | "sizing_refused" | "broker_rejected" | "unknown_outcome" | "not_copied_existing" | (string & {});
+            code: "copied" | "max_lots" | "stale_price" | "stale_age" | "unmapped_symbol" | "account_locked" | "kill_switch" | "conflict" | "follower_unreachable" | "billing_hold" | "spec_drift" | "paused" | "equity_protector" | "below_min_lot" | "sizing_refused" | "broker_rejected" | "unknown_outcome" | "not_copied_existing" | (string & {});
             /** @description More about a skip or a failure, such as a broker's retcode. */
             message: string | null;
             /** @description When the Master's trade filled, in Unix milliseconds. */
@@ -4012,7 +3963,7 @@ export interface components {
             median_delay_ms: number | null;
             /** @description The 95th percentile of the same. */
             p95_delay_ms: number | null;
-            /** @description 0 to 1. Deliberate skips (`paused`, `kill_switch`, `billing_hold`, `equity_protector`, `not_copied_existing`) and mirrored pending orders count neither for nor against it. `equity_protector` appears only in older history (the copier's former daily drawdown limit). */
+            /** @description 0 to 1. Deliberate skips (`paused`, `account_locked`, `billing_hold`, `kill_switch`, `equity_protector`, `not_copied_existing`) and mirrored pending orders count neither for nor against it. `equity_protector` and `kill_switch` appear only in older history (the copier's former daily drawdown limit and kill switch). */
             fill_rate: number | null;
             /** @description The average slippage of filled copies, in pips. */
             avg_slippage_pips: number | null;
@@ -4059,15 +4010,15 @@ export interface components {
             resume?: boolean | null;
         };
         /**
-         * @description One of the 18 webhook event types, in catalog order: Trading, then Account health, then TradingView, then Rules.
+         * @description One of the 16 webhook event types, in catalog order: Trading, then Account health, then TradingView, then Rules.
          * @enum {string}
          */
-        WebhookEventType: "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "rule.triggered" | "rule.warning" | "rule.locked" | "rule.unlocked" | "rule.attention" | (string & {});
+        WebhookEventType: "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "rule.triggered" | "rule.warning" | "rule.locked" | "rule.unlocked" | "rule.attention" | (string & {});
         /**
-         * @description A subscription pattern: `*` for every event, an event type such as `deal.created`, a group (`trading.*`, `account_health.*`, `tradingview.*`, `rules.*`), or a prefix (`deal.*`, `request.*`, `order.*`, `account.*`, `kill_switch.*`, `billing_hold.*`, `alert.*`, `delivery.*`, `rule.*`). `account.*` covers the three `account.` events only, not the whole Account health group. `webhook.test` is not a pattern.
+         * @description A subscription pattern: `*` for every event, an event type such as `deal.created`, a group (`trading.*`, `account_health.*`, `tradingview.*`, `rules.*`), or a prefix (`deal.*`, `request.*`, `order.*`, `account.*`, `billing_hold.*`, `alert.*`, `delivery.*`, `rule.*`). `account.*` covers the three `account.` events only, not the whole Account health group. `webhook.test` is not a pattern.
          * @enum {string}
          */
-        WebhookEventPattern: "*" | "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "rule.triggered" | "rule.warning" | "rule.locked" | "rule.unlocked" | "rule.attention" | "trading.*" | "account_health.*" | "tradingview.*" | "rules.*" | "deal.*" | "request.*" | "order.*" | "account.*" | "kill_switch.*" | "billing_hold.*" | "alert.*" | "delivery.*" | "rule.*";
+        WebhookEventPattern: "*" | "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "rule.triggered" | "rule.warning" | "rule.locked" | "rule.unlocked" | "rule.attention" | "trading.*" | "account_health.*" | "tradingview.*" | "rules.*" | "deal.*" | "request.*" | "order.*" | "account.*" | "billing_hold.*" | "alert.*" | "delivery.*" | "rule.*";
         /** @description A signing secret rotation whose 24 hour window is still open. During it every attempt is signed with the new secret and the previous one. */
         WebhookRotation: {
             /**
@@ -4253,7 +4204,7 @@ export interface components {
             /** @description The event's id, `evt_` and 26 characters: the `Webhook-Id` header. A replay keeps it. */
             event_id: string;
             /**
-             * @description The event's type, or `webhook.test` for a test.
+             * @description The event's type, or `webhook.test` for a test. `kill_switch.engaged` and `kill_switch.lifted` appear only on older deliveries.
              * @enum {string}
              */
             event_type: "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "rule.triggered" | "rule.warning" | "rule.locked" | "rule.unlocked" | "rule.attention" | "webhook.test" | (string & {});
@@ -4393,7 +4344,7 @@ export interface components {
             /** @description The event's id, `evt_` and 26 characters: the `Webhook-Id` header. A replay keeps it. */
             event_id: string;
             /**
-             * @description The event's type, or `webhook.test` for a test.
+             * @description The event's type, or `webhook.test` for a test. `kill_switch.engaged` and `kill_switch.lifted` appear only on older deliveries.
              * @enum {string}
              */
             event_type: "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "rule.triggered" | "rule.warning" | "rule.locked" | "rule.unlocked" | "rule.attention" | "webhook.test" | (string & {});
@@ -4544,18 +4495,18 @@ export interface components {
             /** @description What it needs attention for. */
             message: string;
         };
-        /** @description One lock holding an account's kill switch: a rule's lock or the manual lock. */
-        RuleKillSwitchLock: {
+        /** @description One rule's lock on an account. */
+        RuleHeldLock: {
             /**
-             * @description Whether a rule or a person put the lock on.
-             * @enum {string}
+             * @description What put the lock on. Always `rule`.
+             * @constant
              */
-            source: "manual" | "rule" | (string & {});
-            /** @description The rule's id for a rule's lock, or `null` for the manual lock. */
+            source: "rule";
+            /** @description The rule's id. */
             rule: string | null;
-            /** @description The rule's name, or `null` for the manual lock. */
+            /** @description The rule's name. */
             name: string | null;
-            /** @description The rule's template, or `null` for the manual lock. */
+            /** @description The rule's template. */
             template: string | null;
             /** @description When the lock was put on, in Unix milliseconds. */
             since_ms: number;
@@ -4566,12 +4517,12 @@ export interface components {
             /** @description Why the lock is on. */
             message: string;
         };
-        /** @description An account's kill switch: whether it is engaged, and what holds it on. */
-        RuleKillSwitch: {
-            /** @description Whether the kill switch is engaged. It is engaged while any lock is held. */
-            engaged: boolean;
-            /** @description Every lock holding it, the manual lock and each rule's lock. */
-            locks: components["schemas"]["RuleKillSwitchLock"][];
+        /** @description An account's lock: whether rules lock it, and which. */
+        RuleAccountLock: {
+            /** @description Whether the account is locked. It is locked while any rule holds a lock on it: new orders and changes to pending orders are refused, while closing positions, canceling orders and setting stops still work. */
+            locked: boolean;
+            /** @description Each rule's lock on the account. */
+            locks: components["schemas"]["RuleHeldLock"][];
         };
         /** @description One measured limit of an account rule, as Brokersocket last evaluated it. */
         RuleMeter: {
@@ -4622,7 +4573,7 @@ export interface components {
             state: "watching" | "waiting" | "dry_run" | "locked" | "suspended" | "attention" | "paused" | (string & {});
             /** @description What the rule is waiting for, or `null`. */
             waiting_for: string | null;
-            lock: components["schemas"]["RuleKillSwitchLock"] | null;
+            lock: components["schemas"]["RuleHeldLock"] | null;
             /** @description When a suspended rule resumes, in Unix milliseconds, or `null`. */
             suspended_until_ms: number | null;
             /** @description When the account's next daily reset is, in Unix milliseconds, or `null`. */
@@ -4648,7 +4599,8 @@ export interface components {
             equity: number | null;
             /** @description Whether the account answered. `false`: the figures are empty and the rules are as stored. */
             answered: boolean;
-            kill_switch: components["schemas"]["RuleKillSwitch"] | null;
+            /** @description The account's lock, or `null` when the account did not answer. */
+            account_lock: components["schemas"]["RuleAccountLock"] | null;
             /** @description Each rule's live state. */
             rules: components["schemas"]["RuleStatus"][];
         };
@@ -5041,7 +4993,7 @@ export interface components {
              */
             type: "flatten";
         };
-        /** @description Account action: engages the account's kill switch under this rule's lock, until it lifts at reset or someone lifts it. While a flattening lock is on, any trade opened elsewhere is closed once seen. */
+        /** @description Account action: locks the account under this rule, until the lock lifts at reset or someone lifts it. While a flattening lock is on, any trade opened elsewhere is closed once seen. */
         RuleActionLock: {
             /**
              * @description Always `lock`.
@@ -5434,10 +5386,10 @@ export interface components {
         RuleExecutionShown: {
             execution: components["schemas"]["RuleExecution"];
         };
-        /** @description The rule after its lock was lifted, and the account's kill switch now. */
+        /** @description The rule after its lock was lifted, and the account's lock now. */
         RuleLifted: {
             rule: components["schemas"]["Rule"];
-            kill_switch: components["schemas"]["RuleKillSwitch"];
+            account_lock: components["schemas"]["RuleAccountLock"];
         };
         /** @description A refusal from the Journal API. `errors` comes with `invalid` only: each field's messages. It is empty when the body or query string as a whole isn't the call's shape, and `message` then says what is wrong. */
         JournalRefusal: {
@@ -6433,10 +6385,10 @@ export interface components {
          */
         RuleTemplateOpen: "breakeven" | "trailing_stop" | "profit_ladder" | "default_levels" | "max_hold" | "daily_loss" | "daily_profit" | "consistency" | "max_drawdown" | "overtrading" | "session" | "custom" | (string & {});
         /**
-         * @description A subscription pattern: `*` for every event, an event type such as `deal.created`, a group (`trading.*`, `account_health.*`, `tradingview.*`, `rules.*`), or a prefix (`deal.*`, `request.*`, `order.*`, `account.*`, `kill_switch.*`, `billing_hold.*`, `alert.*`, `delivery.*`, `rule.*`). `account.*` covers the three `account.` events only, not the whole Account health group. `webhook.test` is not a pattern.
+         * @description A subscription pattern: `*` for every event, an event type such as `deal.created`, a group (`trading.*`, `account_health.*`, `tradingview.*`, `rules.*`), or a prefix (`deal.*`, `request.*`, `order.*`, `account.*`, `billing_hold.*`, `alert.*`, `delivery.*`, `rule.*`). `account.*` covers the three `account.` events only, not the whole Account health group. `webhook.test` is not a pattern.
          * @enum {string}
          */
-        WebhookEventPatternOpen: "*" | "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "kill_switch.engaged" | "kill_switch.lifted" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "rule.triggered" | "rule.warning" | "rule.locked" | "rule.unlocked" | "rule.attention" | "trading.*" | "account_health.*" | "tradingview.*" | "rules.*" | "deal.*" | "request.*" | "order.*" | "account.*" | "kill_switch.*" | "billing_hold.*" | "alert.*" | "delivery.*" | "rule.*" | (string & {});
+        WebhookEventPatternOpen: "*" | "deal.created" | "request.settled" | "order.closed" | "account.disconnected" | "account.reconnected" | "account.status" | "billing_hold.on" | "billing_hold.off" | "alert.refused" | "delivery.completed" | "delivery.failed" | "rule.triggered" | "rule.warning" | "rule.locked" | "rule.unlocked" | "rule.attention" | "trading.*" | "account_health.*" | "tradingview.*" | "rules.*" | "deal.*" | "request.*" | "order.*" | "account.*" | "billing_hold.*" | "alert.*" | "delivery.*" | "rule.*" | (string & {});
         /** @description A distance in pips or percent, used by the price guard (`max_price_distance`) and the stop loss buffer (`sl_buffer`). Above 0, at most 10000 pips or 100%. */
         CopierPriceDistanceOpen: {
             /**
@@ -6458,6 +6410,13 @@ export interface components {
             value: number;
         };
         /**
+         * @description MT5's `ENUM_ORDER_TYPE`: `buy` and `sell` are market orders (`ORDER_TYPE_BUY`, `ORDER_TYPE_SELL`);
+         *     `buy_limit`, `sell_limit`, `buy_stop`, `sell_stop`, `buy_stop_limit` and `sell_stop_limit` are
+         *     pending orders (`ORDER_TYPE_BUY_LIMIT` and so on); `close_by` is `ORDER_TYPE_CLOSE_BY`.
+         * @enum {string}
+         */
+        OrderTypeOpen: "buy" | "sell" | "buy_limit" | "sell_limit" | "buy_stop" | "sell_stop" | "buy_stop_limit" | "sell_stop_limit" | "close_by" | (string & {});
+        /**
          * @description MT5's `ENUM_ORDER_TYPE_TIME`: `gtc` (`ORDER_TIME_GTC`, until canceled), `day` (`ORDER_TIME_DAY`,
          *     the trading day), `specified` (`ORDER_TIME_SPECIFIED`, until `expiration`) and `specified_day`
          *     (`ORDER_TIME_SPECIFIED_DAY`, until the end of `expiration`'s day).
@@ -6472,13 +6431,6 @@ export interface components {
          * @enum {string}
          */
         FillingOpen: "fok" | "ioc" | "return" | "boc" | (string & {});
-        /**
-         * @description MT5's `ENUM_ORDER_TYPE`: `buy` and `sell` are market orders (`ORDER_TYPE_BUY`, `ORDER_TYPE_SELL`);
-         *     `buy_limit`, `sell_limit`, `buy_stop`, `sell_stop`, `buy_stop_limit` and `sell_stop_limit` are
-         *     pending orders (`ORDER_TYPE_BUY_LIMIT` and so on); `close_by` is `ORDER_TYPE_CLOSE_BY`.
-         * @enum {string}
-         */
-        OrderTypeOpen: "buy" | "sell" | "buy_limit" | "sell_limit" | "buy_stop" | "sell_stop" | "buy_stop_limit" | "sell_stop_limit" | "close_by" | (string & {});
     };
     responses: never;
     parameters: never;
@@ -6618,7 +6570,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
@@ -6720,14 +6672,14 @@ export interface operations {
             };
             /**
              * @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same.
-             *     - `no_such_symbol`: The broker has no symbol by that name.
+             *     - `no_such_symbol`: The broker has no symbol by that name. Nothing was sent. `suggestions` lists up to 5 of the account's symbols with a similar name, best match first (empty when none is similar). When the body carries `request`, the refusal was recorded: the same `Idempotency-Key` answers it again, so send the corrected order with a new key.
              */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorBody"];
+                    "application/json": components["schemas"]["TradeNotFound"];
                 };
             };
             /**
@@ -6750,7 +6702,7 @@ export interface operations {
              *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
              *     - `magic_reserved`: `magic` is in a range Brokersocket keeps for its own orders: 2^52 to 2^53 - 1 on MT5 and cTrader, and 2000000000 to 2147483647 on MT4. Nothing was sent.
              *     - `filling_unavailable`: An MT5 order or close without `type_filling` whose symbol's details could not be read (a pending order as well as a market order or close), or a market order or close whose symbol leaves no filling mode to pick: market execution with neither `fok` nor `ioc` allowed. Nothing was sent: name `type_filling`.
-             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. `message` adds `result.comment` when the comment says more than the retcode's stock wording. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -6761,9 +6713,9 @@ export interface operations {
                 };
             };
             /**
-             * @description - `kill_switch_engaged`: The account's kill switch is engaged: new orders and changes to pending orders are refused until it is lifted. When an automation rule engaged it, the message names the rule and when it lifts. Nothing was sent.
+             * @description - `account_locked`: An automation rule has locked the account: new orders and changes to pending orders are refused until the lock is lifted. The message names the rule and when it lifts. Nothing was sent.
              *     - `rule_blocked`: An automation rule on the account limits how much it may take on, and this order would go past it. The message names the rule and its limit. Closing positions, canceling orders and setting stops still work. Nothing was sent.
-             *     - `billing_hold`: The account is close-only because the workspace's payment is overdue: new orders and changes to pending orders are refused until the payment goes through (update the card on the dashboard's Billing page). Lifting the kill switch doesn't lift it. Nothing was sent.
+             *     - `billing_hold`: The account is close-only because the workspace's payment is overdue: new orders and changes to pending orders are refused until the payment goes through (update the card on the dashboard's Billing page). Nothing was sent.
              */
             423: {
                 headers: {
@@ -6785,7 +6737,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
              *     - `account_restarting`: The account is restarting. Nothing was sent; try again in a minute.
              *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
@@ -6863,14 +6815,14 @@ export interface operations {
             };
             /**
              * @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same.
-             *     - `no_such_symbol`: The broker has no symbol by that name.
+             *     - `no_such_symbol`: The broker has no symbol by that name. Nothing was sent. `suggestions` lists up to 5 of the account's symbols with a similar name, best match first (empty when none is similar). When the body carries `request`, the refusal was recorded: the same `Idempotency-Key` answers it again, so send the corrected order with a new key.
              */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorBody"];
+                    "application/json": components["schemas"]["NotFound"];
                 };
             };
             /**
@@ -6899,7 +6851,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
              *     - `bad_command`: A value in the request can't be used, for example a negative `expiration`, or a history range that can't be selected.
              *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
@@ -7031,7 +6983,7 @@ export interface operations {
             };
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code.
-             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. `message` adds `result.comment` when the comment says more than the retcode's stock wording. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -7053,7 +7005,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
              *     - `account_restarting`: The account is restarting. Nothing was sent; try again in a minute.
              *     - `not_sent`: The request was not sent to the trade server, for example `busy` with 1,000 of the account's trades already waiting for it (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
@@ -7197,7 +7149,7 @@ export interface operations {
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code.
              *     - `not_supported_on_mt4`: The account is MT4 and the request uses something MT4 cannot do: an order check, a stop-limit order or price, or an expiry at the day's end.
              *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
-             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. `message` adds `result.comment` when the comment says more than the retcode's stock wording. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -7208,8 +7160,8 @@ export interface operations {
                 };
             };
             /**
-             * @description - `kill_switch_engaged`: The account's kill switch is engaged: new orders and changes to pending orders are refused until it is lifted. When an automation rule engaged it, the message names the rule and when it lifts. Nothing was sent.
-             *     - `billing_hold`: The account is close-only because the workspace's payment is overdue: new orders and changes to pending orders are refused until the payment goes through (update the card on the dashboard's Billing page). Lifting the kill switch doesn't lift it. Nothing was sent.
+             * @description - `account_locked`: An automation rule has locked the account: new orders and changes to pending orders are refused until the lock is lifted. The message names the rule and when it lifts. Nothing was sent.
+             *     - `billing_hold`: The account is close-only because the workspace's payment is overdue: new orders and changes to pending orders are refused until the payment goes through (update the card on the dashboard's Billing page). Nothing was sent.
              */
             423: {
                 headers: {
@@ -7231,7 +7183,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
              *     - `account_restarting`: The account is restarting. Nothing was sent; try again in a minute.
              *     - `not_sent`: The request was not sent to the trade server, for example `busy` with 1,000 of the account's trades already waiting for it (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
@@ -7314,7 +7266,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
@@ -7446,7 +7398,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
              */
@@ -7583,7 +7535,7 @@ export interface operations {
             };
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code.
-             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. `message` adds `result.comment` when the comment says more than the retcode's stock wording. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -7605,7 +7557,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
              *     - `account_restarting`: The account is restarting. Nothing was sent; try again in a minute.
              *     - `not_sent`: The request was not sent to the trade server, for example `busy` with 1,000 of the account's trades already waiting for it (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
@@ -7719,14 +7671,14 @@ export interface operations {
             /**
              * @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same.
              *     - `no_such_position`: The account has no open position with that ticket (read fresh).
-             *     - `no_such_symbol`: The broker has no symbol by that name.
+             *     - `no_such_symbol`: The broker has no symbol by that name. Nothing was sent. `suggestions` lists up to 5 of the account's symbols with a similar name, best match first (empty when none is similar). When the body carries `request`, the refusal was recorded: the same `Idempotency-Key` answers it again, so send the corrected order with a new key.
              */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorBody"];
+                    "application/json": components["schemas"]["TradeNotFound"];
                 };
             };
             /**
@@ -7748,7 +7700,7 @@ export interface operations {
              *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
              *     - `magic_reserved`: `magic` is in a range Brokersocket keeps for its own orders: 2^52 to 2^53 - 1 on MT5 and cTrader, and 2000000000 to 2147483647 on MT4. Nothing was sent.
              *     - `filling_unavailable`: An MT5 order or close without `type_filling` whose symbol's details could not be read (a pending order as well as a market order or close), or a market order or close whose symbol leaves no filling mode to pick: market execution with neither `fok` nor `ioc` allowed. Nothing was sent: name `type_filling`.
-             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. `message` adds `result.comment` when the comment says more than the retcode's stock wording. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -7770,7 +7722,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
              *     - `account_restarting`: The account is restarting. Nothing was sent; try again in a minute.
              *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
@@ -7911,7 +7863,7 @@ export interface operations {
             /**
              * @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code.
              *     - `not_supported_on_ctrader`: The account is cTrader and the request uses something cTrader cannot do: an order check, close by, a stop-limit order or price, an expiry at the day's end, filling other than `ioc` on a market order or close, or taking the expiry off a pending order. Nothing was sent.
-             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
+             *     - `trade_rejected`: The trade server rejected the request, or it was refused before it was sent: `result.retcode` says why, on MT4 accounts `result.mt4_error` and `result.mt4_error_text` give MT4's own error, and on cTrader accounts `result.ctrader_error` and `result.ctrader_error_text` give cTrader's. `message` adds `result.comment` when the comment says more than the retcode's stock wording. The body is the request, recorded with its id. It is final: change the request before sending it again, with a new `Idempotency-Key`.
              */
             422: {
                 headers: {
@@ -7933,7 +7885,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
              *     - `account_restarting`: The account is restarting. Nothing was sent; try again in a minute.
              *     - `not_sent`: The request was not sent to the trade server, for example `busy` with 1,000 of the account's trades already waiting for it (`result.error` says why). The body is the request, recorded with its id, and the same `Idempotency-Key` answers it again: send it again with a new key.
@@ -8100,7 +8052,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
              *     - `symbol_too_large`: One of the account's symbols has too much detail to list.
              *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
@@ -8170,14 +8122,14 @@ export interface operations {
             };
             /**
              * @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same.
-             *     - `no_such_symbol`: The broker has no symbol by that name.
+             *     - `no_such_symbol`: The broker has no symbol by that name. Nothing was sent. `suggestions` lists up to 5 of the account's symbols with a similar name, best match first (empty when none is similar). When the body carries `request`, the refusal was recorded: the same `Idempotency-Key` answers it again, so send the corrected order with a new key.
              */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorBody"];
+                    "application/json": components["schemas"]["NotFound"];
                 };
             };
             /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
@@ -8192,7 +8144,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
              *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
              *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
@@ -8261,14 +8213,14 @@ export interface operations {
             };
             /**
              * @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same.
-             *     - `no_such_symbol`: The broker has no symbol by that name.
+             *     - `no_such_symbol`: The broker has no symbol by that name. Nothing was sent. `suggestions` lists up to 5 of the account's symbols with a similar name, best match first (empty when none is similar). When the body carries `request`, the refusal was recorded: the same `Idempotency-Key` answers it again, so send the corrected order with a new key.
              */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorBody"];
+                    "application/json": components["schemas"]["NotFound"];
                 };
             };
             /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
@@ -8283,7 +8235,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
              *     - `no_price`: There is no price for the symbol yet (the call waited 2 seconds for one).
              *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
@@ -8375,14 +8327,14 @@ export interface operations {
             };
             /**
              * @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same.
-             *     - `no_such_symbol`: The broker has no symbol by that name.
+             *     - `no_such_symbol`: The broker has no symbol by that name. Nothing was sent. `suggestions` lists up to 5 of the account's symbols with a similar name, best match first (empty when none is similar). When the body carries `request`, the refusal was recorded: the same `Idempotency-Key` answers it again, so send the corrected order with a new key.
              */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorBody"];
+                    "application/json": components["schemas"]["NotFound"];
                 };
             };
             /**
@@ -8409,7 +8361,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `bridge_outdated`: The account needs a restart before it can take this call: restart it, then try again. Nothing was sent.
              *     - `bad_command`: A value in the request can't be used, for example a negative `expiration`, or a history range that can't be selected.
              *     - `history_syncing`: The history asked for is still loading from the broker (for bars, the first ask for a symbol and bar size starts the download). Ask again after `Retry-After` seconds, or in a few seconds when it is left out.
@@ -8519,7 +8471,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `bad_command`: A value in the request can't be used, for example a negative `expiration`, or a history range that can't be selected.
              *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
              *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
@@ -8626,7 +8578,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent, except by the kill switch: engaging it still engages it, and may already have deleted pending orders.
+             * @description - `account_not_connected`: The account is not connected (stopped, starting, or restarting). Nothing was sent.
              *     - `bad_command`: A value in the request can't be used, for example a negative `expiration`, or a history range that can't be selected.
              *     - `terminal_error`: The account did not give the answer asked for. Try again shortly.
              *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
@@ -8646,272 +8598,6 @@ export interface operations {
              * @description - `terminal_timeout`: The account did not answer within 5 seconds.
              *     - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`.
              */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    kill_switch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
-                account: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The kill switch. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KillSwitchView"];
-                };
-            };
-            /**
-             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
-             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
-             */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
-            429: {
-                headers: {
-                    /** @description Whole seconds to wait before sending the call again, at least 1. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /**
-             * @description - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
-             */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`. */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    engage_kill_switch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
-                account: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                /**
-                 * @example {
-                 *       "deviation": 20
-                 *     }
-                 */
-                "application/json": components["schemas"]["EngageKillSwitch"] | null;
-            };
-        };
-        responses: {
-            /** @description The switch is engaged; each request it sent, with the answer to it (and for a close, what it realized so far), and whether the account is now flat. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KillSwitchOutcome"];
-                };
-            };
-            /**
-             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
-             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
-             */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description - `read_only`: The account is logged in with an investor (read-only) password, or is a cTrader account connected with read-only access, so it can never trade. Nothing was sent, and sending it again changes nothing until the account has its trading (master) password, or its cTrader ID is connected again with trading access. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
-            429: {
-                headers: {
-                    /** @description Whole seconds to wait before sending the call again, at least 1. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /**
-             * @description - `account_not_connected`, with `kill_switch`: the switch is engaged (and stays engaged), but the account stopped answering: no position was closed, though pending orders may already have been deleted. Engage it again once the account is connected; it also closes what is left when the account reconnects.
-             *     - `hosted_ea_not_stopped`: The account runs Hosted EAs, which must stop before its kill switch closes anything, and they could not be stopped. The switch is engaged and blocks new orders, but the EAs may still trade and nothing was canceled or closed. Engage it again shortly to stop them and close what is open.
-             *     - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
-             */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KillSwitchUnavailable"];
-                };
-            };
-            /** @description - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`. */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    lift_kill_switch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The account's id, `acc_` and 32 hex characters, as the dashboard shows it. */
-                account: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The kill switch: lifted, or still engaged by a rule (see `locks`). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KillSwitchView"];
-                };
-            };
-            /**
-             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
-             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
-             */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description - `no_such_account`: No such account, or one the key's workspace doesn't have: the two look the same. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description - `invalid_request`: A field, query parameter or header is missing, malformed or not allowed, or the body is not JSON. Nothing was sent. A ticket in the path that is not a whole number answers 400 with this code. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description - `rate_limited`: Too many calls. Either over the API's request rate, for the key or for the client's IP address (any call), or, on a call that reads from the account, over the reads the account takes at once: 8 bars calls, 1 symbol list and 16 reads in all. Nothing reached the account: send it again after `Retry-After` seconds. */
-            429: {
-                headers: {
-                    /** @description Whole seconds to wait before sending the call again, at least 1. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /**
-             * @description - `engine_busy`: Too many calls are in progress just now. Nothing was done; try again after `Retry-After` seconds, or in a second when it is left out.
-             *     - `engine_unavailable`: Brokersocket couldn't reach the account, or lost its connection to it while the call waited. A trade may have been sent, and is still settled if it was: look it up, or send it again only with the same `Idempotency-Key`.
-             */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description - `engine_timeout`: The account did not answer within 15 seconds. A trade may have been sent: send it again only with the same `Idempotency-Key`. */
             504: {
                 headers: {
                     [name: string]: unknown;
@@ -9453,200 +9139,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CopierRefusal"] | components["schemas"]["GatewayError"];
-                };
-            };
-            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
-            429: {
-                headers: {
-                    /** @description Seconds to wait before the next call. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /**
-             * @description - `not_ready`: The API has just started. Try again shortly.
-             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
-             */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-        };
-    };
-    engage_copier_kill_switch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description The copier's id (`cp_...`).
-                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
-                 */
-                copier: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The copier, its kill switch engaged. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Copier"];
-                };
-            };
-            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /**
-             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
-             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
-             */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CopierRefusal"];
-                };
-            };
-            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /** @description - `invalid_request`: The body is not valid JSON. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
-            429: {
-                headers: {
-                    /** @description Seconds to wait before the next call. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /**
-             * @description - `not_ready`: The API has just started. Try again shortly.
-             *     - `control_unavailable`: Brokersocket didn't answer within 90 seconds. A change may still have been made: read the copier before you send it again.
-             */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-        };
-    };
-    lift_copier_kill_switch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description The copier's id (`cp_...`).
-                 * @example cp_01kc3m9qf2v8s5t6x4b0c1d2e7
-                 */
-                copier: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The copier, its kill switch lifted. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Copier"];
-                };
-            };
-            /** @description - `invalid_request`: The API couldn't read the request body (the connection broke while it was sent). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /**
-             * @description - `missing_api_key`: No API key: send it as `Authorization: Bearer <key>`.
-             *     - `invalid_api_key`: The key is not a workspace's current key (a rolled key stops working within about a minute).
-             */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /** @description - `not_found`: In this workspace, no such copier: another workspace's look the same. `message` says which. Returns "No such route." for an id with anything but letters, digits, `_` and `-`. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CopierRefusal"];
-                };
-            };
-            /** @description - `payload_too_large`: The body is larger than 65536 bytes. */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
-                };
-            };
-            /** @description - `invalid_request`: The body is not valid JSON. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GatewayError"];
                 };
             };
             /** @description - `rate_limited`: Over the API's per-key or per-IP limit. Wait the seconds in `Retry-After`. */
@@ -10408,10 +9900,10 @@ export interface operations {
                  */
                 follower?: string;
                 /**
-                 * @description Only traces with this code. `equity_protector` appears only in older history (the copier's former daily drawdown limit).
+                 * @description Only traces with this code. `account_locked`: a rule locks the Follower's account. `equity_protector` and `kill_switch` appear only in older history (the copier's former daily drawdown limit and kill switch).
                  * @example stale_price
                  */
-                code?: "copied" | "max_lots" | "stale_price" | "stale_age" | "unmapped_symbol" | "kill_switch" | "conflict" | "follower_unreachable" | "billing_hold" | "spec_drift" | "paused" | "equity_protector" | "below_min_lot" | "sizing_refused" | "broker_rejected" | "unknown_outcome" | "not_copied_existing";
+                code?: "copied" | "max_lots" | "stale_price" | "stale_age" | "unmapped_symbol" | "account_locked" | "kill_switch" | "conflict" | "follower_unreachable" | "billing_hold" | "spec_drift" | "paused" | "equity_protector" | "below_min_lot" | "sizing_refused" | "broker_rejected" | "unknown_outcome" | "not_copied_existing";
                 /**
                  * @description Only traces with this outcome.
                  * @example skipped
@@ -11017,7 +10509,7 @@ export interface operations {
                  *       "name": "Trade journal sync (EU)",
                  *       "events": [
                  *         "trading.*",
-                 *         "kill_switch.*"
+                 *         "rule.*"
                  *       ]
                  *     }
                  */
@@ -13125,7 +12617,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The rule and the account's kill switch now. */
+            /** @description The rule and the account's lock now. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -14443,7 +13935,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or the kill switch is on. `message` says why. */
+            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or a rule locks the account. `message` says why. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14598,7 +14090,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or the kill switch is on. `message` says why. */
+            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or a rule locks the account. `message` says why. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14746,7 +14238,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or the kill switch is on. `message` says why. */
+            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or a rule locks the account. `message` says why. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14879,7 +14371,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or the kill switch is on. `message` says why. */
+            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or a rule locks the account. `message` says why. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15015,7 +14507,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or the kill switch is on. `message` says why. */
+            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or a rule locks the account. `message` says why. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15121,7 +14613,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or the kill switch is on. `message` says why. */
+            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or a rule locks the account. `message` says why. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15249,7 +14741,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or the kill switch is on. `message` says why. */
+            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or a rule locks the account. `message` says why. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15388,7 +14880,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or the kill switch is on. `message` says why. */
+            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or a rule locks the account. `message` says why. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15494,7 +14986,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or the kill switch is on. `message` says why. */
+            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or a rule locks the account. `message` says why. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15610,7 +15102,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or the kill switch is on. `message` says why. */
+            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or a rule locks the account. `message` says why. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15738,7 +15230,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or the kill switch is on. `message` says why. */
+            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or a rule locks the account. `message` says why. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15943,7 +15435,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or the kill switch is on. `message` says why. */
+            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, a rule locks the account or its files can't be changed while the EAs start or save. `message` says why. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -16149,7 +15641,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostedEaRefusal"];
                 };
             };
-            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, or the kill switch is on. `message` says why. */
+            /** @description - `conflict`: Another change to these EAs is in progress, the account's status does not allow it, a rule locks the account or its files can't be changed while the EAs start or save. `message` says why. */
             409: {
                 headers: {
                     [name: string]: unknown;
