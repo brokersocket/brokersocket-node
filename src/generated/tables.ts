@@ -23,12 +23,11 @@ export const ERROR_STATUS = {
   "symbol_busy": 409,
   "range_too_large": 422,
   "read_only": 403,
-  "kill_switch_engaged": 423,
+  "account_locked": 423,
   "rule_blocked": 423,
   "billing_hold": 423,
   "rate_limited": 429,
   "account_not_connected": 503,
-  "hosted_ea_not_stopped": 503,
   "bridge_outdated": 503,
   "account_restarting": 503,
   "not_sent": 503,
@@ -200,6 +199,7 @@ export const OPERATIONS = [
     "path": "/v1/accounts/{account}/orders",
     "keyed": true,
     "codes": [
+      "account_locked",
       "account_not_connected",
       "account_restarting",
       "billing_hold",
@@ -210,7 +210,6 @@ export const OPERATIONS = [
       "filling_unavailable",
       "invalid_api_key",
       "invalid_request",
-      "kill_switch_engaged",
       "magic_reserved",
       "missing_api_key",
       "no_such_account",
@@ -252,8 +251,8 @@ export const OPERATIONS = [
         "trade_rejected"
       ],
       "423": [
+        "account_locked",
         "billing_hold",
-        "kill_switch_engaged",
         "rule_blocked"
       ],
       "429": [
@@ -401,6 +400,7 @@ export const OPERATIONS = [
     "path": "/v1/accounts/{account}/orders/{order}",
     "keyed": true,
     "codes": [
+      "account_locked",
       "account_not_connected",
       "account_restarting",
       "billing_hold",
@@ -410,7 +410,6 @@ export const OPERATIONS = [
       "engine_unavailable",
       "invalid_api_key",
       "invalid_request",
-      "kill_switch_engaged",
       "missing_api_key",
       "no_such_account",
       "no_such_order",
@@ -450,8 +449,8 @@ export const OPERATIONS = [
         "trade_rejected"
       ],
       "423": [
-        "billing_hold",
-        "kill_switch_engaged"
+        "account_locked",
+        "billing_hold"
       ],
       "429": [
         "rate_limited"
@@ -1086,124 +1085,6 @@ export const OPERATIONS = [
     }
   },
   {
-    "operationId": "kill_switch",
-    "method": "GET",
-    "path": "/v1/accounts/{account}/kill-switch",
-    "keyed": false,
-    "codes": [
-      "engine_busy",
-      "engine_timeout",
-      "engine_unavailable",
-      "invalid_api_key",
-      "missing_api_key",
-      "no_such_account",
-      "rate_limited"
-    ],
-    "refusals": {
-      "401": [
-        "invalid_api_key",
-        "missing_api_key"
-      ],
-      "404": [
-        "no_such_account"
-      ],
-      "429": [
-        "rate_limited"
-      ],
-      "503": [
-        "engine_busy",
-        "engine_unavailable"
-      ],
-      "504": [
-        "engine_timeout"
-      ]
-    }
-  },
-  {
-    "operationId": "engage_kill_switch",
-    "method": "POST",
-    "path": "/v1/accounts/{account}/kill-switch",
-    "keyed": false,
-    "codes": [
-      "account_not_connected",
-      "engine_busy",
-      "engine_timeout",
-      "engine_unavailable",
-      "hosted_ea_not_stopped",
-      "invalid_api_key",
-      "invalid_request",
-      "missing_api_key",
-      "no_such_account",
-      "rate_limited",
-      "read_only"
-    ],
-    "refusals": {
-      "401": [
-        "invalid_api_key",
-        "missing_api_key"
-      ],
-      "403": [
-        "read_only"
-      ],
-      "404": [
-        "no_such_account"
-      ],
-      "422": [
-        "invalid_request"
-      ],
-      "429": [
-        "rate_limited"
-      ],
-      "503": [
-        "account_not_connected",
-        "engine_busy",
-        "engine_unavailable",
-        "hosted_ea_not_stopped"
-      ],
-      "504": [
-        "engine_timeout"
-      ]
-    }
-  },
-  {
-    "operationId": "lift_kill_switch",
-    "method": "DELETE",
-    "path": "/v1/accounts/{account}/kill-switch",
-    "keyed": false,
-    "codes": [
-      "engine_busy",
-      "engine_timeout",
-      "engine_unavailable",
-      "invalid_api_key",
-      "invalid_request",
-      "missing_api_key",
-      "no_such_account",
-      "rate_limited"
-    ],
-    "refusals": {
-      "401": [
-        "invalid_api_key",
-        "missing_api_key"
-      ],
-      "404": [
-        "no_such_account"
-      ],
-      "422": [
-        "invalid_request"
-      ],
-      "429": [
-        "rate_limited"
-      ],
-      "503": [
-        "engine_busy",
-        "engine_unavailable"
-      ],
-      "504": [
-        "engine_timeout"
-      ]
-    }
-  },
-  {
     "operationId": "list_copiers",
     "method": "GET",
     "path": "/v1/copiers",
@@ -1389,80 +1270,6 @@ export const OPERATIONS = [
       ],
       "422": [
         "invalid",
-        "invalid_request"
-      ],
-      "429": [
-        "rate_limited"
-      ],
-      "503": [
-        "control_unavailable",
-        "not_ready"
-      ]
-    }
-  },
-  {
-    "operationId": "engage_copier_kill_switch",
-    "method": "POST",
-    "path": "/v1/copiers/{copier}/kill-switch",
-    "keyed": false,
-    "codes": [
-      "invalid_api_key",
-      "invalid_request",
-      "missing_api_key",
-      "rate_limited"
-    ],
-    "refusals": {
-      "400": [
-        "invalid_request"
-      ],
-      "401": [
-        "invalid_api_key",
-        "missing_api_key"
-      ],
-      "404": [
-        "not_found"
-      ],
-      "413": [
-        "payload_too_large"
-      ],
-      "422": [
-        "invalid_request"
-      ],
-      "429": [
-        "rate_limited"
-      ],
-      "503": [
-        "control_unavailable",
-        "not_ready"
-      ]
-    }
-  },
-  {
-    "operationId": "lift_copier_kill_switch",
-    "method": "DELETE",
-    "path": "/v1/copiers/{copier}/kill-switch",
-    "keyed": false,
-    "codes": [
-      "invalid_api_key",
-      "invalid_request",
-      "missing_api_key",
-      "rate_limited"
-    ],
-    "refusals": {
-      "400": [
-        "invalid_request"
-      ],
-      "401": [
-        "invalid_api_key",
-        "missing_api_key"
-      ],
-      "404": [
-        "not_found"
-      ],
-      "413": [
-        "payload_too_large"
-      ],
-      "422": [
         "invalid_request"
       ],
       "429": [
